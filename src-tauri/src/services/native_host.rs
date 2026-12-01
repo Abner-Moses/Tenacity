@@ -1,0 +1,300 @@
+//! `nativeHost` channel. Port of the parts of `NativeHostMainService`
+//! (`platform/native/electron-main/nativeHostMainService.ts`) that kept features call.
+//!
+//! The client is `ProxyChannel.toService(channel, { context: windowId })`, so every call's
+//! arguments are `[windowId, ...args]` and every event is `listen(<property name>)`.
+//! Methods not listed in `handle` fail with `NotImplemented`, so the tracer shows what to port next.
+//! macOS only for now (pbcopy/pbpaste, `open`).
+
+use std::collections::HashMap;
+use std::sync::{Arc, Mutex};
+
+use futures::channel::mpsc::{UnboundedSender, unbounded};
+use futures::future::{BoxFuture, FutureExt};
+use futures::stream::StreamExt;
+use serde_json::{Value as Json, json};
+use tauri::{AppHandle, Manager, WebviewWindow, WindowEvent};
+use vscode_ipc::{CallError, EventStream, ServerChannel, Value};
+
+/// shortcut: one window with id 1 (W24); route by window id when multi-window lands (step 6).
+const WINDOW_ID: i32 = 1;
+
+/// Every event of `INativeHostService`. The window-related ones fire from Tauri window events
+/// (`on_window_event`); the rest (power, display, OS) never fire yet.
+const EVENTS: &[&str] = &[
+	"onDidOpenMainWindow",
+	"onDidMaximizeWindow",
+	"onDidUnmaximizeWindow",
+	"onDidFocusMainWindow",
+	"onDidBlurMainWindow",
+	"onDidChangeWindowFullScreen",
+	"onDidChangeWindowAlwaysOnTop",
+	"onDidFocusMainOrAuxiliaryWindow",
+	"onDidBlurMainOrAuxiliaryWindow",
+	"onDidChangeDisplay",
+	"onDidChangeGPUCompositing",
+	"onDidSuspendOS",
+	"onDidResumeOS",
+	"onDidChangeOnBatteryPower",
+	"onDidChangeThermalState",
+	"onDidChangeSpeedLimit",
+	"onWillShutdownOS",
+	"onDidLockScreen",
+	"onDidUnlockScreen",
+	"onDidChangeColorScheme",
+	"onDidChangePassword",
+	"onDidTriggerWindowSystemContextMenu",
+	"onDidProgressZipFile",
+];
+
+pub struct NativeHost {
+	app: AppHandle,
+	listeners: Mutex<HashMap<&'static str, Vec<UnboundedSender<Value>>>>,
+	/// Last known (maximized, fullscreen), to turn `Resized` into maximize / full-screen events.
+	state: Mutex<(bool, bool)>,
+	/// shortcut: custom clipboard formats (e.g. the explorer's copied-files list) and the macOS
+	/// find pasteboard are kept in memory, so they don't reach other apps.
+	buffers: Mutex<HashMap<String, Vec<u8>>>,
+}
+
+impl NativeHost {
+	pub fn new(app: AppHandle) -> Arc<Self> {
+		Arc::new(Self { app, listeners: Mutex::default(), state: Mutex::default(), buffers: Mutex::default() })
+	}
+
+	fn fire(&self, event: &str, payload: Json) {
+		if let Some(senders) = self.listeners.lock().unwrap().get_mut(event) {
+			senders.retain(|tx| tx.unbounded_send(Value::from_json(payload.clone())).is_ok());
+		}
+	}
+
+	/// Called from the Tauri window event loop (`lib.rs`).
+	pub fn on_window_event(&self, window: &tauri::Window, event: &WindowEvent) {
+		match event {
+			WindowEvent::Focused(true) => {
+				self.fire("onDidFocusMainWindow", json!(WINDOW_ID));
+				self.fire("onDidFocusMainOrAuxiliaryWindow", json!(WINDOW_ID));
+			}
+			WindowEvent::Focused(false) => {
+				self.fire("onDidBlurMainWindow", json!(WINDOW_ID));
+				self.fire("onDidBlurMainOrAuxiliaryWindow", json!(WINDOW_ID));
+			}
+			WindowEvent::Resized(_) => {
+				let now = (window.is_maximized().unwrap_or(false), window.is_fullscreen().unwrap_or(false));
+				let before = std::mem::replace(&mut *self.state.lock().unwrap(), now);
+				if now.0 != before.0 {
+					self.fire(if now.0 { "onDidMaximizeWindow" } else { "onDidUnmaximizeWindow" }, json!(WINDOW_ID));
+				}
+				if now.1 != before.1 {
+					self.fire("onDidChangeWindowFullScreen", json!({ "windowId": WINDOW_ID, "fullscreen": now.1 }));
+				}
+			}
+			WindowEvent::ThemeChanged(theme) => self.fire("onDidChangeColorScheme", color_scheme(*theme)),
+			_ => {}
+		}
+	}
+
+	fn window(&self) -> Result<WebviewWindow, CallError> {
+		self.app.get_webview_window("main").ok_or_else(|| CallError::message("The window is gone"))
+	}
+
+	fn handle(&self, command: &str, args: &[Json]) -> Result<Json, CallError> {
+		let err = |e: tauri::Error| CallError::message(e.to_string());
+		// `args[0]` is the window id (ProxyChannel context); method arguments start at 1.
+		let arg = |i: usize| args.get(i).cloned().unwrap_or(Json::Null);
+		let str_arg = |i: usize| arg(i).as_str().unwrap_or_default().to_owned();
+		Ok(match command {
+			// Windows
+			"getWindowCount" => json!(1),
+			"getWindows" => json!([{ "id": WINDOW_ID, "title": self.window()?.title().map_err(err)?, "dirty": false }]),
+			"getActiveWindowId" => {
+				if self.window()?.is_focused().map_err(err)? { json!(WINDOW_ID) } else { Json::Null }
+			}
+			"isFullScreen" => json!(self.window()?.is_fullscreen().map_err(err)?),
+			"toggleFullScreen" => {
+				let w = self.window()?;
+				w.set_fullscreen(!w.is_fullscreen().map_err(err)?).map_err(err)?;
+				Json::Null
+			}
+			"isMaximized" => json!(self.window()?.is_maximized().map_err(err)?),
+			"maximizeWindow" => none(self.window()?.maximize().map_err(err)?),
+			"unmaximizeWindow" => none(self.window()?.unmaximize().map_err(err)?),
+			"minimizeWindow" => none(self.window()?.minimize().map_err(err)?),
+			"focusWindow" | "moveWindowTop" => none(self.window()?.set_focus().map_err(err)?),
+			"isWindowAlwaysOnTop" => json!(self.window()?.is_always_on_top().map_err(err)?),
+			"toggleWindowAlwaysOnTop" | "setWindowAlwaysOnTop" => {
+				let w = self.window()?;
+				let on = if command == "toggleWindowAlwaysOnTop" { !w.is_always_on_top().map_err(err)? } else { arg(1).as_bool().unwrap_or(false) };
+				w.set_always_on_top(on).map_err(err)?;
+				self.fire("onDidChangeWindowAlwaysOnTop", json!({ "windowId": WINDOW_ID, "alwaysOnTop": on }));
+				Json::Null
+			}
+			"setMinimumSize" => {
+				let size = match (arg(1).as_f64(), arg(2).as_f64()) {
+					(Some(w), Some(h)) => Some(tauri::LogicalSize::new(w, h)),
+					_ => None,
+				};
+				none(self.window()?.set_min_size(size).map_err(err)?)
+			}
+			"getCursorScreenPoint" => {
+				let w = self.window()?;
+				let scale = w.scale_factor().map_err(err)?;
+				let p = w.cursor_position().map_err(err)?.to_logical::<f64>(scale);
+				let display = w.current_monitor().map_err(err)?.map(|m| {
+					let (pos, size) = (m.position().to_logical::<f64>(scale), m.size().to_logical::<f64>(scale));
+					json!({ "x": pos.x, "y": pos.y, "width": size.width, "height": size.height })
+				});
+				json!({ "point": { "x": p.x, "y": p.y }, "display": display, "workArea": display })
+			}
+			"closeWindow" => none(self.window()?.close().map_err(err)?),
+			"reload" => none(self.window()?.reload().map_err(err)?),
+			"quit" => none(self.app.exit(0)),
+			"exit" => none(self.app.exit(arg(1).as_i64().unwrap_or(0) as i32)),
+			"relaunch" => self.app.restart(),
+			"openDevTools" | "toggleDevTools" => {
+				let w = self.window()?;
+				if command == "toggleDevTools" && w.is_devtools_open() { w.close_devtools() } else { w.open_devtools() }
+				Json::Null
+			}
+			// shortcut: no-ops until the feature behind them is ported (custom title bar controls,
+			// macOS proxy icon / edited dot, splash cache, background throttling).
+			"notifyReady" | "updateWindowControls" | "setRepresentedFilename" | "setDocumentEdited" | "saveWindowSplash" | "setBackgroundThrottling" => Json::Null,
+
+			// OS
+			"getOSProperties" => {
+				let (release, _) = crate::window_config::uname();
+				json!({ "type": "Darwin", "release": release, "arch": crate::node_arch(), "platform": "darwin", "cpus": [] })
+			}
+			// shortcut: only diagnostics / issue reporting read these, and both are stripped.
+			"getOSStatistics" => json!({ "totalmem": 0, "freemem": 0, "loadavg": [0, 0, 0] }),
+			"getOSVirtualMachineHint" => json!(0),
+			"getOSColorScheme" => color_scheme(self.window()?.theme().map_err(err)?),
+			"hasWSLFeatureInstalled" | "isAdmin" | "isRunningUnderARM64Translation" | "isOnBatteryPower" | "isPowerSaveBlockerStarted" => json!(false),
+			"getSystemIdleState" => json!("unknown"),
+			"getSystemIdleTime" => json!(0),
+			"getCurrentThermalState" => json!("unknown"),
+			"getProcessId" => json!(std::process::id()),
+			"killProcess" => {
+				let signal = if str_arg(2) == "SIGKILL" { libc::SIGKILL } else { libc::SIGTERM };
+				// SAFETY: kill(2) only sends a signal; the pid comes from the workbench.
+				unsafe { libc::kill(arg(1).as_i64().unwrap_or(0) as libc::pid_t, signal) };
+				Json::Null
+			}
+
+			// Shell (macOS `open`)
+			"openExternal" => json!(std::process::Command::new("open").arg(str_arg(1)).status().is_ok_and(|s| s.success())),
+			"showItemInFolder" => none(drop(std::process::Command::new("open").arg("-R").arg(str_arg(1)).status())),
+			"moveItemToTrash" => none(trash::delete(str_arg(1)).map_err(|e| CallError::message(e.to_string()))?),
+
+			// Clipboard: macOS pasteboard via pbcopy/pbpaste. shortcut: plain text only.
+			"readClipboardText" => json!(pbpaste()),
+			"writeClipboardText" => none(pbcopy(&str_arg(1))?),
+			"triggerPaste" => Json::Null,
+			"readClipboardFindText" => json!(String::from_utf8_lossy(self.buffers.lock().unwrap().get(FIND).map_or(&[][..], |b| b))),
+			"writeClipboardFindText" => none(drop(self.buffers.lock().unwrap().insert(FIND.into(), str_arg(1).into_bytes()))),
+			"hasClipboard" => json!(self.buffers.lock().unwrap().contains_key(&str_arg(1))),
+
+			// Network
+			"resolveProxy" | "lookupAuthorization" => Json::Null,
+			// shortcut: no extra system certificates; Node processes use Node's bundled CA list.
+			"loadCertificates" => json!([]),
+			"findFreePort" => json!(find_free_port(arg(1).as_u64().unwrap_or(0) as u16, arg(2).as_u64().unwrap_or(0), arg(4).as_u64().unwrap_or(1).max(1))),
+
+			_ => return Err(CallError::not_implemented("nativeHost", command)),
+		})
+	}
+}
+
+/// Key of the in-memory macOS find pasteboard in `buffers`.
+const FIND: &str = "\0find";
+
+/// The channel registered per window; all windows share one `NativeHost`.
+pub struct Channel(pub Arc<NativeHost>);
+
+impl ServerChannel for Channel {
+	fn call(&self, _ctx: &str, command: &str, arg: Value) -> BoxFuture<'static, Result<Value, CallError>> {
+		let (host, command) = (self.0.clone(), command.to_owned());
+		async move {
+			let mut items = match arg {
+				Value::Array(items) => items,
+				other => vec![other],
+			};
+			// Buffers travel as VSBuffer, not JSON, so they're handled before converting.
+			let format = items.get(1).and_then(Value::as_str).unwrap_or_default().to_owned();
+			match command.as_str() {
+				"readClipboardBuffer" => return Ok(Value::VSBuffer(host.buffers.lock().unwrap().get(&format).cloned().unwrap_or_default())),
+				"writeClipboardBuffer" => {
+					let bytes = match items.get_mut(2).map(|v| std::mem::replace(v, Value::Undefined)) {
+						Some(Value::VSBuffer(b) | Value::Buffer(b)) => b,
+						_ => Vec::new(),
+					};
+					host.buffers.lock().unwrap().insert(format, bytes);
+					return Ok(Value::Undefined);
+				}
+				_ => {}
+			}
+			let args: Vec<Json> = items.into_iter().map(Value::into_json).collect();
+			// Window getters wait for the main thread, and `vscode_message` runs on it: stay off it.
+			tauri::async_runtime::spawn_blocking(move || host.handle(&command, &args))
+				.await
+				.map_err(|e| CallError::message(e.to_string()))?
+				.map(|json| if json.is_null() { Value::Undefined } else { Value::from_json(json) })
+		}
+		.boxed()
+	}
+
+	fn listen(&self, _ctx: &str, event: &str, _arg: Value) -> Result<EventStream, CallError> {
+		let event = EVENTS.iter().find(|e| **e == event).ok_or_else(|| CallError::message(format!("Unknown event: {event}")))?;
+		let (tx, rx) = unbounded();
+		self.0.listeners.lock().unwrap().entry(event).or_default().push(tx);
+		Ok(rx.boxed())
+	}
+}
+
+/// For commands that return nothing (`undefined` on the TS side).
+fn none(_: ()) -> Json {
+	Json::Null
+}
+
+fn color_scheme(theme: tauri::Theme) -> Json {
+	// shortcut: macOS "Increase contrast" isn't detected; highContrast is always false.
+	json!({ "dark": theme == tauri::Theme::Dark, "highContrast": false })
+}
+
+fn pbpaste() -> String {
+	std::process::Command::new("pbpaste").output().map(|o| String::from_utf8_lossy(&o.stdout).into_owned()).unwrap_or_default()
+}
+
+fn pbcopy(text: &str) -> Result<(), CallError> {
+	use std::io::Write;
+	let fail = |e: std::io::Error| CallError::message(e.to_string());
+	let mut child = std::process::Command::new("pbcopy").stdin(std::process::Stdio::piped()).spawn().map_err(fail)?;
+	child.stdin.take().unwrap().write_all(text.as_bytes()).map_err(fail)?;
+	child.wait().map_err(fail)?;
+	Ok(())
+}
+
+/// Port of `findFreePort` (`base/node/ports.ts`): the first port from `start` (stepping by
+/// `stride`) that can be bound on localhost, or 0 after `give_up_after` tries.
+fn find_free_port(start: u16, give_up_after: u64, stride: u64) -> u16 {
+	(0..give_up_after)
+		.map(|i| start as u64 + i * stride)
+		.take_while(|p| *p <= u16::MAX as u64)
+		.map(|p| p as u16)
+		.find(|p| std::net::TcpListener::bind(("127.0.0.1", *p)).is_ok())
+		.unwrap_or(0)
+}
+
+#[cfg(test)]
+mod tests {
+	use super::*;
+
+	#[test]
+	fn find_free_port_skips_a_busy_port() {
+		let busy = std::net::TcpListener::bind(("127.0.0.1", 0)).unwrap();
+		let port = busy.local_addr().unwrap().port();
+		assert_ne!(find_free_port(port, 10, 1), port);
+		assert_eq!(find_free_port(port, 1, 1), 0, "gives up after the allowed tries");
+	}
+
+}
