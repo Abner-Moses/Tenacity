@@ -47,7 +47,9 @@ same. Errors keep their `name` (file-system errors are told apart by name, for e
 ## Main-process services: upstream → Rust
 
 Channel names are taken from `src/vs/code/electron-main/app.ts` (`registerChannel` calls). Module
-paths are where each one goes. **None exist yet.** Create each module when you port it, not before.
+paths are where each one goes. **Ported so far (2026-12-01):** `vscode:windowConfig`,
+`vscode:fetchShellEnv`, `logger`, `storage`, `localFilesystem`. Create each other module when you
+port it, not before.
 
 | channel | upstream source | Rust module (to create) | notes |
 |---|---|---|---|

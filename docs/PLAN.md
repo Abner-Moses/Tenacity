@@ -36,7 +36,10 @@ starts and serves `vscode-file://`.
 **Gate:** `out/` builds; the workbench HTML and JS load in the Tauri window on macOS.
 *Passed 2026-12-01 on macOS (details in AUDIT.md findings).*
 
-## ☐ Step 3: Strip
+## ◐ Step 3: Strip
+**In progress on branch `wip/strip`** (doesn't build yet; its progress log is at the end of
+`docs/STRIPPED.md` there). How to finish it: CLAUDE.md → "Finishing the strip".
+
 Follow `STRIPPED.md` group by group (AI → Microsoft cloud → other removals). Don't port
 anything you're about to delete.
 
@@ -49,8 +52,12 @@ and any remaining "Code - OSS" / "Visual Studio Code" strings the user can see
 (`grep -rn "Code - OSS\|Visual Studio Code" src/vs --include=*.ts`).
 
 ## ◐ Step 5: Rust main, tracer bullet (one window you can edit files in)
-Done: IPC protocol (`crates/vscode-ipc`), `vscode_hello`/`vscode_message` bridge, `vscode-file://`, preload.
-Next, in order. After each one, reload the window and see how far the workbench gets.
+Done: IPC protocol (`crates/vscode-ipc`), `vscode_hello`/`vscode_message` bridge, `vscode-file://`, preload,
+**5.1** (`window_config.rs`, `shell_env.rs`) and **5.2** (`services/{logger,storage,files}.rs`). Verified so far:
+the window gets the config and loads the full workbench module graph; it then stopped in AI
+onboarding code that the strip removes. Not yet verified against a stripped, compiled workbench.
+**Next: 5.3, `nativeHost`.** How: CLAUDE.md → "Continuing step 5".
+The original plan, in order. After each one, reload the window and see how far the workbench gets.
 1. `vscode:windowConfig`: build `INativeWindowConfiguration` in Rust (see the upstream
    construction in `platform/windows/electron-main/windowImpl.ts` and `windowsMainService.ts`).
    Minimum: `windowId`, `mainPid`, `appRoot`, `execPath`, `userEnv`, `nls`, `product`, `homeDir`,

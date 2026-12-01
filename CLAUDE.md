@@ -101,10 +101,88 @@ node scripts/audit-electron-usage.mjs > docs/electron-api-inventory.md
 - CI: `.github/workflows/macos.yml` (cargo test + build on macos-latest). The repo is private,
   so macOS minutes bill at 10×. Keep the workflow lean and path-filtered.
 
-## Where to start (next session)
+## Current state and how to continue (read this first)
 
-`docs/PLAN.md` → the first unchecked step. Steps 1, 2 and part of 5 (IPC codec, protocol, preload) are
-done. **Step 3 (strip) is next.**
+**Platform focus: macOS only for now.** Don't write or fix Windows/Linux-only code paths. When a
+deleted feature leaves a win32/linux-only branch behind, delete that branch too.
+
+Status as of 2026-12-01 (details per step in `docs/PLAN.md`):
+- Steps 1 and 2 are done. Step 5.1 (`vscode:windowConfig`, `vscode:fetchShellEnv`) and the
+  step 5.2 channels (`logger`, `storage`, `localFilesystem`) are committed on this branch.
+- **Step 3 (strip) is in progress on a separate branch, `wip/strip`.** That branch does not build
+  yet. It exists so the half-done work isn't lost. Its own progress log is at the end of
+  `docs/STRIPPED.md` on that branch. See "Finishing the strip" below.
+- Nothing after that has started.
+
+### Setup on a new Mac (once)
+```bash
+brew install node@24                                   # keg-only; any 24.x >= .nvmrc works
+export PATH="/opt/homebrew/opt/node@24/bin:$PATH"      # needed in EVERY new shell
+corepack enable                                        # if pnpm is missing: npm i -g corepack first
+export ELECTRON_SKIP_BINARY_DOWNLOAD=1 PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD=1
+pnpm install                                           # ~3 min cold
+pnpm run compile                                       # ~1 min, writes out/
+cargo test --workspace                                 # Rust tests
+```
+If `cargo` or `pnpm` fails with "Could not resolve host", it's a transient DNS problem: retry.
+
+### Finishing the strip (step 3)
+1. `git fetch && git checkout wip/strip`. Read the progress log at the end of `docs/STRIPPED.md`.
+2. Loop: `pnpm run typecheck-client` (≈15 s), then fix the errors **by deleting** the code that
+   used removed features (CLAUDE.md rule 3). Don't re-create deleted types, constants or services
+   to make errors go away. If an error is in a feature that STRIPPED.md group 2 or 3 removes,
+   delete that feature instead of patching it.
+3. Don't run `pnpm run compile` until typecheck is at 0 errors: a transpile of half-deleted
+   sources leaves `out/` with broken imports (the app then shows an empty window with
+   "Importing a module script failed").
+4. Gates, all required: `pnpm run typecheck-client` = 0 errors; `pnpm run valid-layers-check`
+   passes; `pnpm run compile` exits 0; `pnpm run test-node` has no failures except the 14 known
+   ones in "Extension Gallery Service" (they failed before the strip too).
+5. Then commit in pieces (AI, cloud, extras), tick `docs/STRIPPED.md`, and merge `wip/strip`
+   into `claude/great-johnson-yfcc6q` (or rebase it on top). Push.
+
+### Continuing step 5 (the tracer bullet)
+The method: run the app, read what breaks, port exactly that, repeat.
+```bash
+pnpm run compile                                   # after any change under src/
+cargo build -p tenacity
+./target/debug/tenacity /path/to/some/folder 2> /tmp/tenacity.log &   # opens that folder
+sleep 15; pkill -f target/debug/tenacity
+grep -v "^vscode-file" /tmp/tenacity.log | head -40
+```
+Read the log:
+- `[renderer] …` lines are the workbench's console errors (debug builds only, W28). The first
+  one is usually the real problem.
+- `NotImplemented … 'nativeHost.someMethod'` (or another channel) means: port that method next.
+- `ignoring IPC message on unported channel 'vscode:…'` is a named channel the window sent;
+  port it if the workbench needs it.
+- To see the window yourself, Safari → Develop → (this Mac) → Tenacity opens the Web Inspector.
+
+**Next up:** the `nativeHost` channel (`src-tauri/src/services/native_host.rs`, not written yet).
+Port the window events (focus, blur, maximize, full screen, color scheme from Tauri's
+`WindowEvent`) and only the methods the tracer shows are called. Arguments arrive as
+`[windowId, ...args]` (ProxyChannel `context`). After that, expect `userDataProfiles`
+(events only, plus create/remove), `workspaces` (`getRecentlyOpened`), `keyboardLayout` and
+`menubar`.
+
+### How a Rust channel is added (pattern to copy)
+1. Read the upstream TS **client** to see exactly which commands and events it sends.
+2. Add `src-tauri/src/services/<name>.rs` implementing `vscode_ipc::ServerChannel`
+   (`services/logger.rs` is the smallest example). Same channel name, command names, argument
+   and return shapes, and error *names* as upstream.
+3. Register it in `src-tauri/src/ipc.rs` → `vscode_hello`.
+4. Add a unit test for any non-trivial logic. `cargo test --workspace` must pass.
+5. Any deliberate difference from upstream gets a `// shortcut: …` comment and a row in
+   `docs/WORKAROUNDS.md`. Commit with a message like `main: port nativeHost channel`.
+
+### Rules for AI agents working here
+- Read `docs/PLAN.md`, `docs/DECISIONS.md` and `docs/WORKAROUNDS.md` before changing anything.
+- Never commit a tree that fails its gate to `claude/great-johnson-yfcc6q`; use a `wip/...`
+  branch for unfinished work.
+- Never install or download Electron. Never edit `LICENSE.txt` / `ThirdPartyNotices.txt`.
+- Update `docs/PLAN.md` (status), `docs/WORKAROUNDS.md` and this section in the **same commit**
+  as the change, so the next person always finds the docs current.
+- If something isn't covered by `docs/DECISIONS.md`, ask the owner instead of deciding.
 
 ## Gotchas already found
 
@@ -116,3 +194,12 @@ done. **Step 3 (strip) is next.**
   `process.versions.electron`. The preload leaves `electron` out on purpose.
 - `vscode-ipc` ints are 32-bit and VQL-encoded with `>>>` semantics (negative = 5 bytes). Tests
   pin the exact bytes.
+- WebKit has no `requestIdleCallback`; the workbench CSP had to allow Tauri's `ipc:` scheme
+  (W20, W21). Expect more Chromium-only APIs: gate them on a capability check (rule 5).
+- Debug builds run the workbench "out of sources" (W22): `workbench-dev.html`, `VSCODE_DEV=1`,
+  and CSS loaded through an import map built from `cssModules`. If CSS is missing, check that.
+- In dev, user data lives in `~/Library/Application Support/code-oss-dev` (upstream's fixed dev
+  name, `userDataPath.ts`; Rust copies it in `window_config.rs`). Delete that folder for a clean
+  start. Renaming it is a step 4 (branding) task and must change TS and Rust together.
+- A Tauri command that is a plain `fn` runs on the main thread. Make it `async fn` if it can block
+  (see `vscode_invoke`).
