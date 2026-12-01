@@ -37,7 +37,6 @@ import { ExtHostTelemetry, IExtHostTelemetry } from './extHostTelemetry.js';
 import * as typeConvert from './extHostTypeConverters.js';
 import { CodeAction, CodeActionKind, CompletionList, DataTransfer, Disposable, DocumentDropOrPasteEditKind, DocumentSymbol, InlineCompletionsDisposeReasonKind, InlineCompletionTriggerKind, InternalDataTransferItem, Location, NewSymbolNameTriggerKind, Range, SemanticTokens, SemanticTokensEdit, SemanticTokensEdits, SnippetString, SymbolInformation, SyntaxTokenType } from './extHostTypes.js';
 import { Emitter } from '../../../base/common/event.js';
-import { IInlineCompletionsUnificationState } from '../../services/inlineCompletions/common/inlineCompletionsUnification.js';
 
 // --- adapter
 
@@ -2773,11 +2772,6 @@ export class ExtHostLanguageFeatures extends CoreDisposable implements extHostPr
 
 	$freeInlineCompletionsList(handle: number, pid: number, reason: languages.InlineCompletionsDisposeReason): void {
 		this._withAdapter(handle, InlineCompletionAdapter, async adapter => { adapter.disposeCompletions(pid, reason); }, undefined, undefined);
-	}
-
-	$acceptInlineCompletionsUnificationState(state: IInlineCompletionsUnificationState): void {
-		this._inlineCompletionsUnificationState = state;
-		this._onDidChangeInlineCompletionsUnificationState.fire();
 	}
 
 	$handleInlineCompletionSetCurrentModelId(handle: number, modelId: string): void {

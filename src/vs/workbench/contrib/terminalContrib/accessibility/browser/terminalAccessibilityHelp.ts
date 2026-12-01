@@ -21,8 +21,6 @@ import { accessibleViewIsShown, accessibleViewCurrentProviderId, AccessibilityVe
 import { TerminalHistoryCommandId } from '../../history/common/terminal.history.js';
 import { TerminalSuggestCommandId } from '../../suggest/common/terminal.suggest.js';
 import { TerminalSuggestSettingId } from '../../suggest/common/terminalSuggestConfiguration.js';
-import { HasSpeechProvider } from '../../../speech/common/speechService.js';
-import { ChatContextKeys } from '../../../chat/common/actions/chatContextKeys.js';
 
 export const enum ClassName {
 	Active = 'active',

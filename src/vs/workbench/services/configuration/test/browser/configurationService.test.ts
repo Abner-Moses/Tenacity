@@ -8,9 +8,8 @@ import * as sinon from 'sinon';
 import { URI } from '../../../../../base/common/uri.js';
 import { Registry } from '../../../../../platform/registry/common/platform.js';
 import { IEnvironmentService } from '../../../../../platform/environment/common/environment.js';
-import { allSettings, IConfigurationDefaults, IConfigurationNode, IConfigurationRegistry, Extensions as ConfigurationExtensions, ConfigurationScope, keyFromOverrideIdentifiers } from '../../../../../platform/configuration/common/configurationRegistry.js';
+import { IConfigurationDefaults, IConfigurationNode, IConfigurationRegistry, Extensions as ConfigurationExtensions, ConfigurationScope, keyFromOverrideIdentifiers } from '../../../../../platform/configuration/common/configurationRegistry.js';
 import { ConfigurationService } from '../../../../../platform/configuration/common/configurationService.js';
-import { getGlobalConfigurationValue } from '../../../../../platform/agentHost/common/agentHostConfigurationSync.js';
 import { ConfigurationDefaultOverridesContribution, WorkspaceService } from '../../browser/configurationService.js';
 import { ConfigurationEditingErrorCode } from '../../common/configurationEditing.js';
 import { IFileService } from '../../../../../platform/files/common/files.js';
@@ -37,9 +36,7 @@ import { IKeybindingEditingService, KeybindingsEditingService } from '../../../k
 import { IWorkbenchEnvironmentService } from '../../../environment/common/environmentService.js';
 import { DeferredPromise, timeout } from '../../../../../base/common/async.js';
 import { VSBuffer } from '../../../../../base/common/buffer.js';
-import { Emitter, Event } from '../../../../../base/common/event.js';
-import { ITreatmentWithAssignment, IWorkbenchAssignmentService } from '../../../assignment/common/assignmentService.js';
-import { IExtensionService } from '../../../extensions/common/extensions.js';
+import { Event } from '../../../../../base/common/event.js';
 import { UriIdentityService } from '../../../../../platform/uriIdentity/common/uriIdentityService.js';
 import { InMemoryFileSystemProvider } from '../../../../../platform/files/common/inMemoryFilesystemProvider.js';
 import { BrowserWorkbenchEnvironmentService, IBrowserWorkbenchEnvironmentService } from '../../../environment/browser/environmentService.js';
@@ -56,7 +53,6 @@ import { IUserDataProfileService } from '../../../userDataProfile/common/userDat
 import { TasksSchemaProperties } from '../../../../contrib/tasks/common/tasks.js';
 import { RemoteSocketFactoryService } from '../../../../../platform/remote/common/remoteSocketFactoryService.js';
 import { ensureNoDisposablesAreLeakedInTestSuite } from '../../../../../base/test/common/utils.js';
-import { upcastPartial } from '../../../../../base/test/common/mock.js';
 import { PolicyCategory } from '../../../../../base/common/policy.js';
 import { ExperimentalSettingsService } from '../../common/experimentalSettings.js';
 import { DisposableStore, toDisposable } from '../../../../../base/common/lifecycle.js';
@@ -304,79 +300,6 @@ suite('ConfigurationDefaultOverridesContribution', () => {
 			{ default: ['owner/first'], pending: false, assigned: true },
 			{ default: ['owner/first'], pending: false, assigned: true },
 		]);
-	});
-
-	test('applies and refetches hidden experiments through configuration change events', async () => {
-		const key = 'test.hiddenAutoExperiment';
-		const hiddenConfiguration: IConfigurationNode = {
-			properties: { [key]: { type: 'boolean', default: false, included: false, experiment: { mode: 'auto' }, agentHost: { key: 'testHiddenExperiment' } } },
-		};
-		configurationRegistry.registerConfiguration(hiddenConfiguration);
-		const logService = new NullLogService();
-		const fileService = store.add(new FileService(logService));
-		store.add(fileService.registerProvider('test-experiments', store.add(new InMemoryFileSystemProvider())));
-		const configurationService = store.add(new ConfigurationService(URI.from({ scheme: 'test-experiments', path: '/settings.json' }), fileService, new NullPolicyService(), logService));
-		await configurationService.initialize();
-		const onDidRefetchAssignments = store.add(new Emitter<void>());
-		let treatment: boolean | undefined = true;
-		const assignmentService = {
-			onDidRefetchAssignments: onDidRefetchAssignments.event,
-			getTreatmentWithAssignment: async (name: string) => ({
-				value: name === `config.${key}` ? treatment : undefined,
-				hasAssignment: Promise.resolve(name === `config.${key}` && treatment !== undefined),
-			}),
-		} as unknown as IWorkbenchAssignmentService;
-		const defaults = [configurationService.inspect<boolean>(key).defaultValue];
-		const mirrored: (boolean | undefined)[] = [];
-		store.add(configurationService.onDidChangeConfiguration(e => {
-			if (e.source === ConfigurationTarget.DEFAULT && e.affectsConfiguration(key)) {
-				mirrored.push(getGlobalConfigurationValue<boolean>(configurationService, key));
-			}
-		}));
-		const contribution = store.add(new ConfigurationDefaultOverridesContribution(
-			assignmentService,
-			{ whenInstalledExtensionsRegistered: async () => true } as unknown as IExtensionService,
-			configurationService as unknown as WorkspaceService,
-			{ isSessionsWindow: false } as unknown as IWorkbenchEnvironmentService,
-			logService,
-			store.add(new ExperimentalSettingsService()),
-		));
-		// Experiment defaults reach the configuration service through a DEFAULT change event.
-		const waitForDefault = async (value: boolean) => {
-			if (configurationService.inspect(key).defaultValue !== value) {
-				await Event.toPromise(Event.filter(configurationService.onDidChangeConfiguration, e => e.source === ConfigurationTarget.DEFAULT && configurationService.inspect(key).defaultValue === value));
-			}
-			defaults.push(configurationService.inspect<boolean>(key).defaultValue);
-		};
-		store.add(toDisposable(() => {
-			const internals = contribution as unknown as TestContribution;
-			configurationRegistry.deregisterDefaultConfigurations([...internals.registeredExperimentalDefaults.values()]);
-			configurationRegistry.deregisterConfigurations([hiddenConfiguration]);
-		}));
-		await waitForDefault(true);
-		await configurationService.updateValue(key, false);
-		const userOverride = getGlobalConfigurationValue(configurationService, key);
-		treatment = false;
-		onDidRefetchAssignments.fire();
-		await waitForDefault(false);
-		await configurationService.updateValue(key, undefined);
-		treatment = true;
-		onDidRefetchAssignments.fire();
-		await waitForDefault(true);
-		treatment = undefined;
-		onDidRefetchAssignments.fire();
-		await waitForDefault(false);
-		assert.deepStrictEqual({
-			defaults,
-			mirrored,
-			userOverride,
-			visible: !!configurationRegistry.getConfigurationProperties()[key] || !!allSettings.properties[key],
-		}, {
-			defaults: [false, true, false, true, false],
-			mirrored: [true, false, true, false],
-			userOverride: false,
-			visible: false,
-		});
 	});
 
 	test('replaces and removes auto-refetched overrides without changing other experiment defaults', async () => {
@@ -828,77 +751,6 @@ suite('ConfigurationDefaultOverridesContribution', () => {
 		});
 	});
 
-	test('re-resolves pending startup settings when onDidRefetchAssignments fires', async () => {
-		const startupSetting = 'test.wiredStartupExperimentalSetting';
-		const startupConfiguration: IConfigurationNode = {
-			id: 'test.wiredStartupExperimentalSettings',
-			type: 'object',
-			properties: {
-				[startupSetting]: {
-					type: 'string',
-					default: 'control',
-					experiment: {
-						mode: 'startup',
-						name: 'testWiredStartupExperimentalSetting'
-					}
-				}
-			}
-		};
-		// No value at startup, so the setting stays pending until a value arrives on a refetch.
-		const treatments: Record<string, string | undefined> = {
-			testWiredStartupExperimentalSetting: undefined,
-		};
-		const onDidRefetchAssignments = store.add(new Emitter<void>());
-
-		// Construct the real contribution so the constructor's `onDidRefetchAssignments` -> refetch
-		// wiring is exercised end to end (rather than calling processExperimentalSettings directly).
-		const workbenchAssignmentService = {
-			onDidRefetchAssignments: onDidRefetchAssignments.event,
-			getTreatmentWithAssignment: async (name: string) => ({
-				value: treatments[name],
-				hasAssignment: Promise.resolve(treatments[name] !== undefined),
-			}),
-		} as unknown as IWorkbenchAssignmentService;
-		const extensionService = { whenInstalledExtensionsRegistered: async () => true } as unknown as IExtensionService;
-		// The constructor's initial resolution ends by reloading the defaults.
-		const initialResolution = new DeferredPromise<void>();
-		const workspaceService = { reloadConfiguration: async () => { initialResolution.complete(); } } as unknown as WorkspaceService;
-		const environmentService = { isSessionsWindow: false } as unknown as IWorkbenchEnvironmentService;
-
-		configurationRegistry.registerConfiguration(startupConfiguration);
-		const experimentalSettingsService = store.add(new ExperimentalSettingsService());
-		const contribution = store.add(new ConfigurationDefaultOverridesContribution(workbenchAssignmentService, extensionService, workspaceService, environmentService, new NullLogService(), experimentalSettingsService));
-		const internals = contribution as unknown as {
-			pendingStartupExperimentalSettings: Set<string>;
-			registeredExperimentalDefaults: Map<string, IConfigurationDefaults>;
-		};
-		const readDefault = () => configurationRegistry.getConfigurationProperties()[startupSetting].default;
-		const isResolved = () => readDefault() === 'treatment' && experimentalSettingsService.hasAssignment(startupSetting);
-
-		store.add(toDisposable(() => {
-			if (internals.registeredExperimentalDefaults.size) {
-				configurationRegistry.deregisterDefaultConfigurations([...internals.registeredExperimentalDefaults.values()]);
-			}
-			configurationRegistry.deregisterConfigurations([startupConfiguration]);
-		}));
-		// The constructor's initial resolution finds no value, so the setting becomes pending.
-		await initialResolution.p;
-		const afterInitial = { default: readDefault(), pending: internals.pendingStartupExperimentalSettings.has(startupSetting), assigned: experimentalSettingsService.hasAssignment(startupSetting) };
-
-		// A value arrives; firing the event must re-resolve the pending setting through the wiring.
-		treatments.testWiredStartupExperimentalSetting = 'treatment';
-		onDidRefetchAssignments.fire();
-		// The assignment is published after the default override is registered.
-		if (!isResolved()) {
-			await Event.toPromise(Event.filter(experimentalSettingsService.onDidChangeAssignments, isResolved));
-		}
-
-		assert.deepStrictEqual({ afterInitial, afterRefetch: { default: readDefault(), pending: internals.pendingStartupExperimentalSettings.has(startupSetting), assigned: experimentalSettingsService.hasAssignment(startupSetting) } }, {
-			afterInitial: { default: 'control', pending: true, assigned: false },
-			afterRefetch: { default: 'treatment', pending: false, assigned: true },
-		});
-	});
-
 	const keyedSetting = 'test.keyedExperimentalSetting';
 
 	function registerKeyedConfiguration(mode: 'startup' | 'auto'): () => unknown {
@@ -1033,36 +885,6 @@ suite('ConfigurationDefaultOverridesContribution', () => {
 		});
 	});
 
-	test('resolves the keys of a keyed experiment setting when they are requested after startup', async () => {
-		const treatments: Record<string, unknown> = { 'testKeyedExperimentalSetting.first': true, 'testKeyedExperimentalSetting.second': false };
-		const readDefault = registerKeyedConfiguration('startup');
-		const experimentalSettingsService = store.add(new ExperimentalSettingsService());
-		const initialResolution = new DeferredPromise<void>();
-		store.add(new ConfigurationDefaultOverridesContribution(
-			upcastPartial<IWorkbenchAssignmentService>({
-				onDidRefetchAssignments: Event.None,
-				getTreatmentWithAssignment: async <T extends string | number | boolean>(name: string) => ({
-					value: treatments[name] as T | undefined,
-					hasAssignment: Promise.resolve(treatments[name] !== undefined),
-				}),
-			}),
-			upcastPartial<IExtensionService>({ whenInstalledExtensionsRegistered: async () => true }),
-			upcastPartial<WorkspaceService>({ reloadConfiguration: async () => { initialResolution.complete(); } }),
-			upcastPartial<IWorkbenchEnvironmentService>({ isSessionsWindow: false }),
-			new NullLogService(),
-			experimentalSettingsService,
-		));
-		await initialResolution.p;
-		const beforeRequest = readDefault();
-
-		experimentalSettingsService.requestKeys(keyedSetting, ['first', 'second']);
-		await Event.toPromise(Event.filter(experimentalSettingsService.onDidChangeAssignments, () => experimentalSettingsService.hasAssignment(keyedSetting)));
-
-		assert.deepStrictEqual({ beforeRequest, afterRequest: readDefault() }, {
-			beforeRequest: {},
-			afterRequest: { first: true, second: false },
-		});
-	});
 });
 
 function convertToWorkspacePayload(folder: URI): ISingleFolderWorkspaceIdentifier {

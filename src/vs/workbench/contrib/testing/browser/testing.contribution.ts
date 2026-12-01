@@ -33,7 +33,6 @@ import { ITestResultStorage, TestResultStorage } from '../common/testResultStora
 import { ITestService } from '../common/testService.js';
 import { TestService } from '../common/testServiceImpl.js';
 import { ITestItem, ITestRunProfileReference, TestRunProfileBitset } from '../common/testTypes.js';
-import { TestingChatAgentToolContribution } from '../common/testingChatAgentTool.js';
 import { TestingContentProvider } from '../common/testingContentProvider.js';
 import { TestingContextKeys } from '../common/testingContextKeys.js';
 import { ITestingContinuousRunService, TestingContinuousRunService } from '../common/testingContinuousRunService.js';

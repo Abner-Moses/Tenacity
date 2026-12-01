@@ -18,7 +18,6 @@ import { IUriIdentityService } from '../../../../../platform/uriIdentity/common/
 import { IWindowFolderLocation } from '../../../../../platform/window/common/window.js';
 import { IResolvedFolderLocation, IWorkspaceFolderLocationService } from '../../../../../platform/workspace/common/folderLocations.js';
 import { IWorkspaceContextService, Workspace, WorkspaceFolder } from '../../../../../platform/workspace/common/workspace.js';
-import { IAgentsModeService } from '../../../../services/agentsMode/common/agentsMode.js';
 import { INativeWorkbenchEnvironmentService } from '../../../../services/environment/electron-browser/environmentService.js';
 import { IWorkspaceEditingService } from '../../../../services/workspaces/common/workspaceEditing.js';
 import { FOLDER_LOCATION_RESOLUTION_TIMEOUT, FOLDER_LOCATION_RESTORE_TIMEOUT, FolderLocationPersistenceContribution } from '../../electron-browser/folderLocationPersistence.js';
@@ -99,8 +98,7 @@ suite('FolderLocationPersistenceContribution', () => {
 				}
 			} as unknown as INotificationService,
 			{ extUri } as unknown as IUriIdentityService,
-			{ error: (message: string) => { errors.push(message); } } as unknown as ILogService,
-			agentsModeService as unknown as IAgentsModeService
+			{ error: (message: string) => { errors.push(message); } } as unknown as ILogService
 		));
 
 		return {
@@ -130,22 +128,6 @@ suite('FolderLocationPersistenceContribution', () => {
 		assert.deepStrictEqual(
 			{ current: fixture.current()?.label, persisted: fixture.persistedCalls, notifications: fixture.notifications, returns: fixture.returns },
 			{ current: 'Alternate', persisted: [persisted], notifications: [], returns: [] });
-	});
-
-	test('in Agents mode a location is neither persisted nor confirmed until the window leaves the mode and shows its own folder again', async () => {
-		const fixture = createFixture({ persisted, providerAvailable: true, agentsMode: true });
-		await settle();
-		const inMode = { current: fixture.current()?.label, persisted: [...fixture.persistedCalls] };
-		// A location the window moves the folder of a session to in the mode is not the window's own
-		fixture.setCurrent({ ...resolvedLocation, label: 'Session Worktree' });
-		const afterSessionMove = [...fixture.persistedCalls];
-		fixture.setCurrent(undefined);
-		fixture.leaveAgentsMode();
-		await settle();
-
-		assert.deepStrictEqual(
-			{ inMode, afterSessionMove, afterLeave: { current: fixture.current()?.label, persisted: fixture.persistedCalls }, notifications: fixture.notifications, prompts: fixture.prompts.length },
-			{ inMode: { current: undefined, persisted: [] }, afterSessionMove: [], afterLeave: { current: 'Alternate', persisted: [persisted] }, notifications: [], prompts: 0 });
 	});
 
 	test('the restore failure notification carries an id so that it is never duplicated', async () => {

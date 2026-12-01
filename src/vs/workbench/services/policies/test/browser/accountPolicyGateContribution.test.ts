@@ -23,7 +23,6 @@ import { IManagedSettingsFreshness, ManagedSettingsFreshnessFailure, ManagedSett
 import { IProductService } from '../../../../../platform/product/common/productService.js';
 import { InMemoryStorageService } from '../../../../../platform/storage/common/storage.js';
 import { NullTelemetryService } from '../../../../../platform/telemetry/common/telemetryUtils.js';
-import { IChatEntitlementService } from '../../../chat/common/chatEntitlementService.js';
 import { AccountPolicyGateContribution } from '../../browser/accountPolicyGateContribution.js';
 import { AccountPolicyGateState, AccountPolicyGateUnsatisfiedReason, ChatAccountPolicyGateActiveContext, IAccountPolicyGateInfo, IAccountPolicyGateService } from '../../common/accountPolicyService.js';
 

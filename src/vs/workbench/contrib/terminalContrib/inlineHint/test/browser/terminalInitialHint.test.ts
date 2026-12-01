@@ -13,9 +13,7 @@ import { Emitter } from '../../../../../../base/common/event.js';
 import { toDisposable } from '../../../../../../base/common/lifecycle.js';
 import { strictEqual } from 'assert';
 import { ExtensionIdentifier } from '../../../../../../platform/extensions/common/extensions.js';
-import { IChatAgent } from '../../../../chat/common/participants/chatAgents.js';
 import { importAMDNodeModule } from '../../../../../../amdX.js';
-import { ChatAgentLocation, ChatModeKind } from '../../../../chat/common/constants.js';
 import { InitialHintAddon } from '../../browser/terminal.initialHint.contribution.js';
 import { TestXtermLogger } from '../../../../../../platform/terminal/test/common/terminalTestHelpers.js';
 

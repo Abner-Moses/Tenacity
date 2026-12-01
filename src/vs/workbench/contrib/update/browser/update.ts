@@ -16,7 +16,6 @@ import { IUpdateService, State as UpdateState, StateType } from '../../../../pla
 import { INotificationService, NotificationPriority, Severity } from '../../../../platform/notification/common/notification.js';
 import { IDialogService } from '../../../../platform/dialogs/common/dialogs.js';
 import { IBrowserWorkbenchEnvironmentService } from '../../../services/environment/browser/environmentService.js';
-import { ReleaseNotesManager } from './releaseNotesEditor.js';
 import { isWeb } from '../../../../base/common/platform.js';
 import { IConfigurationService } from '../../../../platform/configuration/common/configuration.js';
 import { RawContextKey, IContextKey, IContextKeyService, ContextKeyExpr } from '../../../../platform/contextkey/common/contextkey.js';
@@ -26,27 +25,14 @@ import { IHostService } from '../../../services/host/browser/host.js';
 import { IProductService } from '../../../../platform/product/common/productService.js';
 import { IUserDataSyncEnablementService, IUserDataSyncService, IUserDataSyncStoreManagementService, SyncStatus, UserDataSyncStoreType } from '../../../../platform/userDataSync/common/userDataSync.js';
 import { IsWebContext } from '../../../../platform/contextkey/common/contextkeys.js';
-import { Promises, Throttler } from '../../../../base/common/async.js';
+import { Promises } from '../../../../base/common/async.js';
 import { IUserDataSyncWorkbenchService } from '../../../services/userDataSync/common/userDataSync.js';
 import { Event } from '../../../../base/common/event.js';
-import { IDefaultAccountService } from '../../../../platform/defaultAccount/common/defaultAccount.js';
-import { getInternalOrg } from '../../../../platform/assignment/common/assignment.js';
 import { IVersion, tryParseVersion } from '../common/updateUtils.js';
 import { UpdateGlobalActivityBadgeVisibleContext } from '../common/update.js';
-import { ReleaseNotesSource } from './releaseNotesTelemetry.js';
 
 export const CONTEXT_UPDATE_STATE = new RawContextKey<string>('updateState', StateType.Uninitialized);
 export const MAJOR_MINOR_UPDATE_AVAILABLE = new RawContextKey<boolean>('majorMinorUpdateAvailable', false);
-
-let releaseNotesManager: ReleaseNotesManager | undefined = undefined;
-
-export function showReleaseNotesInEditor(instantiationService: IInstantiationService, version: string, useCurrentFile: boolean, source: ReleaseNotesSource = 'other') {
-	if (!releaseNotesManager) {
-		releaseNotesManager = instantiationService.createInstance(ReleaseNotesManager);
-	}
-
-	return releaseNotesManager.show(version, useCurrentFile, source);
-}
 
 async function openLatestReleaseNotesInBrowser(accessor: ServicesAccessor) {
 	const openerService = accessor.get(IOpenerService);
@@ -60,17 +46,8 @@ async function openLatestReleaseNotesInBrowser(accessor: ServicesAccessor) {
 	}
 }
 
-async function showReleaseNotes(accessor: ServicesAccessor, version: string) {
-	const instantiationService = accessor.get(IInstantiationService);
-	try {
-		await showReleaseNotesInEditor(instantiationService, version, false, 'updateMenu');
-	} catch (err) {
-		try {
-			await instantiationService.invokeFunction(openLatestReleaseNotesInBrowser);
-		} catch (err2) {
-			throw new Error(`${err.message} and ${err2.message}`);
-		}
-	}
+async function showReleaseNotes(accessor: ServicesAccessor, _version: string) {
+	await openLatestReleaseNotesInBrowser(accessor);
 }
 
 /**
@@ -193,21 +170,18 @@ export class ProductContribution implements IWorkbenchContribution {
 
 			// was there a major/minor update? if so, open release notes (unless post-install info is enabled, which takes over)
 			if (shouldShowReleaseNotes && !shouldShowPostInstallInfo && !environmentService.skipReleaseNotes && releaseNotesUrl && lastVersion && currentVersion && isMajorMinorUpdate(lastVersion, currentVersion)) {
-				showReleaseNotesInEditor(instantiationService, productService.version, false, 'automaticUpdate')
-					.then(undefined, () => {
-						notificationService.prompt(
-							severity.Info,
-							nls.localize('read the release notes', "Welcome to {0} v{1}! Would you like to read the Release Notes?", productService.nameLong, productService.version),
-							[{
-								label: nls.localize('releaseNotes', "Release Notes"),
-								run: () => {
-									const uri = URI.parse(releaseNotesUrl);
-									openerService.open(uri);
-								}
-							}],
-							{ priority: NotificationPriority.OPTIONAL }
-						);
-					});
+				notificationService.prompt(
+					severity.Info,
+					nls.localize('read the release notes', "Welcome to {0} v{1}! Would you like to read the Release Notes?", productService.nameLong, productService.version),
+					[{
+						label: nls.localize('releaseNotes', "Release Notes"),
+						run: () => {
+							const uri = URI.parse(releaseNotesUrl);
+							openerService.open(uri);
+						}
+					}],
+					{ priority: NotificationPriority.OPTIONAL }
+				);
 			}
 
 			storageService.store(ProductContribution.KEY, productService.version, StorageScope.APPLICATION, StorageTarget.MACHINE);
@@ -471,60 +445,6 @@ export class SwitchProductQualityContribution extends Disposable implements IWor
 					return result;
 				}
 			}));
-		}
-	}
-}
-
-export class DefaultAccountUpdateContribution extends Disposable implements IWorkbenchContribution {
-
-	private static readonly STORAGE_KEY = 'update/internalOrg';
-	#internalOrg: string | undefined = undefined;
-	private throttler: Throttler = this._register(new Throttler());
-
-	constructor(
-		@IUpdateService private readonly updateService: IUpdateService,
-		@IDefaultAccountService private readonly defaultAccountService: IDefaultAccountService,
-		@IStorageService private readonly storageService: IStorageService
-	) {
-		super();
-
-		if (isWeb) {
-			return; // Electron only
-		}
-
-		this.#internalOrg = this.storageService.get(DefaultAccountUpdateContribution.STORAGE_KEY, StorageScope.APPLICATION, undefined);
-		this.throttler.queue(() => this.updateService.setInternalOrg(this.#internalOrg));
-
-		// Check on startup
-		this.refresh();
-
-		// Listen for account changes
-		this._register(this.defaultAccountService.onDidChangeDefaultAccount(() => this.refresh()));
-	}
-
-	private refresh(): void {
-		this.throttler.queue(() => this.doRefresh());
-	}
-
-	private async doRefresh(): Promise<void> {
-		try {
-			const defaultAccount = await this.defaultAccountService.getDefaultAccount();
-			const internalOrg = getInternalOrg(defaultAccount?.entitlementsData?.organization_login_list);
-
-			if (internalOrg === this.#internalOrg) {
-				return;
-			}
-
-			this.#internalOrg = internalOrg;
-			await this.updateService.setInternalOrg(this.#internalOrg);
-
-			if (this.#internalOrg) {
-				this.storageService.store(DefaultAccountUpdateContribution.STORAGE_KEY, internalOrg, StorageScope.APPLICATION, StorageTarget.MACHINE);
-			} else {
-				this.storageService.remove(DefaultAccountUpdateContribution.STORAGE_KEY, StorageScope.APPLICATION);
-			}
-		} catch (error) {
-			// Silently ignore errors - if we can't get the account, we don't disable background updates
 		}
 	}
 }

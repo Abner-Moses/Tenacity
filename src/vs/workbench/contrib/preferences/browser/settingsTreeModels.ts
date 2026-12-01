@@ -11,14 +11,12 @@ import { escapeRegExpCharacters, isFalsyOrWhitespace } from '../../../../base/co
 import { isUndefinedOrNull } from '../../../../base/common/types.js';
 import { URI } from '../../../../base/common/uri.js';
 import { ILanguageService } from '../../../../editor/common/languages/language.js';
-import { localize } from '../../../../nls.js';
 import { ConfigurationTarget, getLanguageTagSettingPlainKey, IConfigurationValue } from '../../../../platform/configuration/common/configuration.js';
 import { ConfigurationDefaultValueSource, ConfigurationScope, EditPresentationTypes, Extensions, IConfigurationRegistry } from '../../../../platform/configuration/common/configurationRegistry.js';
 import { IProductService } from '../../../../platform/product/common/productService.js';
 import { IManagedSettingsPresentationService } from '../../../services/configuration/common/managedSettingsPresentation.js';
 import { Registry } from '../../../../platform/registry/common/platform.js';
 import { USER_LOCAL_AND_REMOTE_SETTINGS } from '../../../../platform/request/common/request.js';
-import { AgentSandboxSettingId } from '../../../../platform/sandbox/common/settings.js';
 import { APPLICATION_SCOPES, FOLDER_SCOPES, IWorkbenchConfigurationService, LOCAL_MACHINE_SCOPES, REMOTE_MACHINE_SCOPES, WORKSPACE_SCOPES } from '../../../services/configuration/common/configuration.js';
 import { IWorkbenchEnvironmentService } from '../../../services/environment/common/environmentService.js';
 import { IExtensionSetting, ISearchResult, ISetting, ISettingMatch, SettingMatchType, SettingValueType } from '../../../services/preferences/common/preferences.js';
@@ -808,33 +806,6 @@ export function sanitizeId(id: string): string {
 }
 
 export function settingKeyToDisplayFormat(key: string, groupId: string = '', isLanguageTagSetting: boolean = false): { category: string; label: string } {
-	let displayLabel: string | undefined;
-	switch (key) {
-		case AgentSandboxSettingId.AgentSandboxAllowNetwork:
-			displayLabel = localize('agentSandbox.allowNetwork.label', "Allow Outbound Connections");
-			break;
-		case AgentSandboxSettingId.AgentSandboxAllowUnsandboxedCommands:
-			displayLabel = localize('agentSandbox.allowUnsandboxedCommands.label', "Allow Sandbox Bypass");
-			break;
-		case AgentSandboxSettingId.AgentSandboxMcpServers:
-			displayLabel = localize('agentSandbox.mcpServers.label', "Sandbox MCP Servers");
-			break;
-		case AgentSandboxSettingId.AgentSandboxLspServers:
-			displayLabel = localize('agentSandbox.lspServers.label', "Sandbox LSP Servers");
-			break;
-		case AgentSandboxSettingId.AgentSandboxAuthenticateGit:
-			displayLabel = localize('agentSandbox.authenticateGit.label', "Authenticate git");
-			break;
-		case AgentSandboxSettingId.AgentSandboxAuthenticateGh:
-			displayLabel = localize('agentSandbox.authenticateGh.label', "Authenticate gh");
-			break;
-		case AgentSandboxSettingId.AgentSandboxCredentialEnvVars:
-			displayLabel = localize('agentSandbox.credentialEnvVars.label', "Masked environment variables");
-			break;
-		case AgentSandboxSettingId.AgentSandboxUserConfiguredPaths:
-			displayLabel = localize('agentSandbox.userConfiguredPaths.label', "User-Configured Paths");
-			break;
-	}
 	const lastDotIdx = key.lastIndexOf('.');
 	let category = '';
 	if (lastDotIdx >= 0) {
@@ -851,7 +822,7 @@ export function settingKeyToDisplayFormat(key: string, groupId: string = '', isL
 		key = '$(bracket) ' + key;
 	}
 
-	const label = displayLabel ?? wordifyKey(key);
+	const label = wordifyKey(key);
 	return { category, label };
 }
 
@@ -1040,18 +1011,15 @@ function settingTypeEnumRenderable(_type: string | string[]) {
 export const enum SearchResultIdx {
 	Local = 0,
 	Remote = 1,
-	NewExtensions = 2,
-	Embeddings = 3,
-	AiSelected = 4
+	NewExtensions = 2
 }
 
 export class SearchResultModel extends SettingsTreeModel {
 	private rawSearchResults: ISearchResult[] | null = null;
-	private cachedUniqueSearchResults: Map<boolean, ISearchResult | null>;
+	private cachedUniqueSearchResults: ISearchResult | null = null;
 	private newExtensionSearchResults: ISearchResult | null = null;
 	private searchResultCount: number | null = null;
 	private settingsOrderByTocIndex: Map<string, number> | null;
-	private aiFilterEnabled: boolean = false;
 
 	readonly id = 'searchResultModel';
 
@@ -1069,13 +1037,7 @@ export class SearchResultModel extends SettingsTreeModel {
 	) {
 		super(viewState, isWorkspaceTrusted, configurationService, languageService, userDataProfileService, productService, environmentService, experimentalSettingsService, managedSettingsPresentationService);
 		this.settingsOrderByTocIndex = settingsOrderByTocIndex;
-		this.cachedUniqueSearchResults = new Map();
 		this.update({ id: 'searchResultModel', label: '' });
-	}
-
-	set showAiResults(show: boolean) {
-		this.aiFilterEnabled = show;
-		this.updateChildren();
 	}
 
 	private sortResults(filterMatches: ISettingMatch[]): ISettingMatch[] {
@@ -1118,9 +1080,8 @@ export class SearchResultModel extends SettingsTreeModel {
 	}
 
 	getUniqueSearchResults(): ISearchResult | null {
-		const cachedResults = this.cachedUniqueSearchResults.get(this.aiFilterEnabled);
-		if (cachedResults) {
-			return cachedResults;
+		if (this.cachedUniqueSearchResults) {
+			return this.cachedUniqueSearchResults;
 		}
 
 		if (!this.rawSearchResults) {
@@ -1128,27 +1089,6 @@ export class SearchResultModel extends SettingsTreeModel {
 		}
 
 		let combinedFilterMatches: ISettingMatch[] = [];
-
-		if (this.aiFilterEnabled) {
-			const aiSelectedKeys = new Set<string>();
-			const aiSelectedResult = this.rawSearchResults[SearchResultIdx.AiSelected];
-			if (aiSelectedResult) {
-				aiSelectedResult.filterMatches.forEach(m => aiSelectedKeys.add(m.setting.key));
-				combinedFilterMatches = aiSelectedResult.filterMatches;
-			}
-
-			const embeddingsResult = this.rawSearchResults[SearchResultIdx.Embeddings];
-			if (embeddingsResult) {
-				embeddingsResult.filterMatches = embeddingsResult.filterMatches.filter(m => !aiSelectedKeys.has(m.setting.key));
-				combinedFilterMatches = combinedFilterMatches.concat(embeddingsResult.filterMatches);
-			}
-			const result = {
-				filterMatches: combinedFilterMatches,
-				exactMatch: false
-			};
-			this.cachedUniqueSearchResults.set(true, result);
-			return result;
-		}
 
 		const localMatchKeys = new Set<string>();
 		const localResult = this.rawSearchResults[SearchResultIdx.Local];
@@ -1169,7 +1109,7 @@ export class SearchResultModel extends SettingsTreeModel {
 			filterMatches: combinedFilterMatches,
 			exactMatch: localResult?.exactMatch ?? false // remote results should never have an exact match
 		};
-		this.cachedUniqueSearchResults.set(false, result);
+		this.cachedUniqueSearchResults = result;
 		return result;
 	}
 
@@ -1224,7 +1164,7 @@ export class SearchResultModel extends SettingsTreeModel {
 	}
 
 	setResult(order: SearchResultIdx, result: ISearchResult | null): void {
-		this.cachedUniqueSearchResults.clear();
+		this.cachedUniqueSearchResults = null;
 		this.newExtensionSearchResults = null;
 
 		if (this.rawSearchResults && order === SearchResultIdx.Local) {

@@ -11,7 +11,7 @@ import { Categories } from '../../../../platform/action/common/actionCommonCateg
 import { MenuId, registerAction2, Action2 } from '../../../../platform/actions/common/actions.js';
 import { ICommandService } from '../../../../platform/commands/common/commands.js';
 import { IQuickInputService } from '../../../../platform/quickinput/common/quickInput.js';
-import { ProductContribution, UpdateContribution, CONTEXT_UPDATE_STATE, SwitchProductQualityContribution, showReleaseNotesInEditor, DefaultAccountUpdateContribution } from './update.js';
+import { ProductContribution, UpdateContribution, CONTEXT_UPDATE_STATE, SwitchProductQualityContribution } from './update.js';
 import { UpdateTitleBarContribution } from './updateTitleBarEntry.js';
 import { PostUpdateWidgetContribution } from './postUpdateWidget.js';
 import { OutdatedBuildReminderContribution } from './outdatedBuildReminder.js';
@@ -20,24 +20,21 @@ import { UpdateExperimentsContribution } from './updateExperiments.js';
 import { LifecyclePhase } from '../../../services/lifecycle/common/lifecycle.js';
 import product from '../../../../platform/product/common/product.js';
 import { IUpdateService, StateType } from '../../../../platform/update/common/update.js';
-import { IInstantiationService, ServicesAccessor } from '../../../../platform/instantiation/common/instantiation.js';
+import { ServicesAccessor } from '../../../../platform/instantiation/common/instantiation.js';
 import { isWeb, isWindows } from '../../../../base/common/platform.js';
 import { IFileDialogService } from '../../../../platform/dialogs/common/dialogs.js';
 import { mnemonicButtonLabel } from '../../../../base/common/labels.js';
-import { PostUpdateReleaseNotesSource, ShowCurrentReleaseNotesActionId, ShowCurrentReleaseNotesFromCurrentFileActionId } from '../common/update.js';
+import { ShowCurrentReleaseNotesActionId } from '../common/update.js';
 import { IsWebContext } from '../../../../platform/contextkey/common/contextkeys.js';
 import { IOpenerService } from '../../../../platform/opener/common/opener.js';
 import { IProductService } from '../../../../platform/product/common/productService.js';
 import { URI } from '../../../../base/common/uri.js';
-import { AccessibleViewRegistry } from '../../../../platform/accessibility/browser/accessibleViewRegistry.js';
-import { ReleaseNotesAccessibilityHelp } from './releaseNotesAccessibilityHelp.js';
 
 const workbench = Registry.as<IWorkbenchContributionsRegistry>(WorkbenchExtensions.Workbench);
 
 workbench.registerWorkbenchContribution(ProductContribution, LifecyclePhase.Restored);
 workbench.registerWorkbenchContribution(UpdateContribution, LifecyclePhase.Restored);
 workbench.registerWorkbenchContribution(SwitchProductQualityContribution, LifecyclePhase.Restored);
-workbench.registerWorkbenchContribution(DefaultAccountUpdateContribution, LifecyclePhase.Eventually);
 workbench.registerWorkbenchContribution(UpdateTitleBarContribution, LifecyclePhase.Restored);
 workbench.registerWorkbenchContribution(PostUpdateWidgetContribution, LifecyclePhase.Restored);
 registerWorkbenchContribution2(WorkbenchUnattendedRestartParticipants.ID, WorkbenchUnattendedRestartParticipants, WorkbenchPhase.BlockRestore);
@@ -48,8 +45,6 @@ if (!isWeb) {
 }
 
 // Release notes
-
-AccessibleViewRegistry.register(new ReleaseNotesAccessibilityHelp());
 
 export class ShowReleaseNotesAction extends Action2 {
 
@@ -72,46 +67,14 @@ export class ShowReleaseNotesAction extends Action2 {
 		});
 	}
 
-	async run(accessor: ServicesAccessor, version?: string, source?: symbol): Promise<void> {
-		const instantiationService = accessor.get(IInstantiationService);
+	async run(accessor: ServicesAccessor): Promise<void> {
 		const productService = accessor.get(IProductService);
 		const openerService = accessor.get(IOpenerService);
-		const targetVersion = version ?? productService.version;
 
-		try {
-			await showReleaseNotesInEditor(instantiationService, targetVersion, false, source === PostUpdateReleaseNotesSource ? 'postUpdateWidget' : 'command');
-		} catch (err) {
-			if (productService.releaseNotesUrl) {
-				await openerService.open(URI.parse(productService.releaseNotesUrl));
-			} else {
-				throw new Error(localize('update.noReleaseNotesOnline', "This version of {0} does not have release notes online", productService.nameLong));
-			}
-		}
-	}
-}
-
-export class ShowCurrentReleaseNotesFromCurrentFileAction extends Action2 {
-
-	constructor() {
-		super({
-			id: ShowCurrentReleaseNotesFromCurrentFileActionId,
-			title: {
-				...localize2('showReleaseNotesCurrentFile', "Open Current File as Release Notes"),
-				mnemonicTitle: localize({ key: 'mshowReleaseNotes', comment: ['&& denotes a mnemonic'] }, "Show &&Release Notes"),
-			},
-			category: localize2('developerCategory', "Developer"),
-			f1: true,
-		});
-	}
-
-	async run(accessor: ServicesAccessor): Promise<void> {
-		const instantiationService = accessor.get(IInstantiationService);
-		const productService = accessor.get(IProductService);
-
-		try {
-			await showReleaseNotesInEditor(instantiationService, productService.version, true);
-		} catch (err) {
-			throw new Error(localize('releaseNotesFromFileNone', "Cannot open the current file as Release Notes"));
+		if (productService.releaseNotesUrl) {
+			await openerService.open(URI.parse(productService.releaseNotesUrl));
+		} else {
+			throw new Error(localize('update.noReleaseNotesOnline', "This version of {0} does not have release notes online", productService.nameLong));
 		}
 	}
 }
@@ -119,7 +82,6 @@ export class ShowCurrentReleaseNotesFromCurrentFileAction extends Action2 {
 if (ShowReleaseNotesAction.AVAILABLE) {
 	registerAction2(ShowReleaseNotesAction);
 }
-registerAction2(ShowCurrentReleaseNotesFromCurrentFileAction);
 
 // Update
 

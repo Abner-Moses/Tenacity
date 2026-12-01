@@ -26,7 +26,6 @@ import { EditorInput } from '../../../../common/editor/editorInput.js';
 import { ILabelService } from '../../../../../platform/label/common/label.js';
 import { LabelService } from '../../../../services/label/common/labelService.js';
 import { IUriIdentityService } from '../../../../../platform/uriIdentity/common/uriIdentity.js';
-import { AgentsWorkspaceContextService } from '../../../../services/configuration/browser/agents/agentsWorkspaceContextService.js';
 
 suite('Folder Location in Window Title and Command Center', () => {
 

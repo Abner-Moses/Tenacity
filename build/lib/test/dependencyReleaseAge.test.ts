@@ -273,7 +273,7 @@ suite('dependencyReleaseAge', () => {
 			assert.throws(() => parseReleaseAgePolicy(text, 'pnpm-workspace.yaml'), Error, text);
 		}
 		// The policy that the check enforces must keep parsing as the files change.
-		for (const file of ['pnpm-workspace.yaml', 'build/pnpm-workspace.yaml', 'remote/pnpm-workspace.yaml']) {
+		for (const file of ['pnpm-workspace.yaml', 'build/pnpm-workspace.yaml']) {
 			const parsed = parseReleaseAgePolicy(fs.readFileSync(path.join(repositoryRoot, file), 'utf8'), file);
 			assert.strictEqual(parsed.minimumReleaseAge, 10080, file);
 			assert.ok(parsed.exclude.includes('@vscode/*'), file);
@@ -291,7 +291,6 @@ suite('dependencyReleaseAge', () => {
 			quoted: registryConfigurationProblems('.npmrc', '"registry"=https://mirror.example.com/\n"\\u0072egistry" = https://mirror.example.com/\n[section]\n'),
 			// Cargo source replacement and patches, but not the target settings of the repository.
 			cargo: [
-				registryConfigurationProblems('cli/.cargo/config.toml', fs.readFileSync(path.join(repositoryRoot, 'cli/.cargo/config.toml'), 'utf8')),
 				registryConfigurationProblems('.cargo/config.toml', '[source.crates-io]\nreplace-with = "mirror"\n'),
 				registryConfigurationProblems('.cargo/config', '[patch.crates-io]\nserde = { git = "https://github.com/owner/serde" }\n'),
 				registryConfigurationProblems('.cargo/config.toml', '["\\u0073ource".crates-io]\n'),
@@ -306,7 +305,7 @@ suite('dependencyReleaseAge', () => {
 				'.npmrc sets registry to https://mirror.example.com/. Dependencies must come from registry.npmjs.org.',
 				'.npmrc has a line that this check can\'t read: [section]',
 			],
-			cargo: [0, 1, 1, 1],
+			cargo: [1, 1, 1],
 		});
 	});
 

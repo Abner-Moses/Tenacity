@@ -11,7 +11,6 @@ import { MainThreadWebviews } from './mainThreadWebviews.js';
 import { MainThreadWebviewsViews } from './mainThreadWebviewViews.js';
 import * as extHostProtocol from '../common/extHost.protocol.js';
 import { extHostCustomer, IExtHostContext } from '../../services/extensions/common/extHostCustomers.js';
-import { MainThreadChatOutputRenderer } from './mainThreadChatOutputRenderer.js';
 
 @extHostCustomer
 export class MainThreadWebviewManager extends Disposable {

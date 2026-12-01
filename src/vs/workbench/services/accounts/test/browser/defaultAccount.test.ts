@@ -13,7 +13,6 @@ import { URI } from '../../../../../base/common/uri.js';
 import { IRequestContext, IRequestOptions } from '../../../../../base/parts/request/common/request.js';
 import { ensureNoDisposablesAreLeakedInTestSuite } from '../../../../../base/test/common/utils.js';
 import { runWithFakedTimers } from '../../../../../base/test/common/virtualScheduling/index.js';
-import { AgentHostCopilotM365EnabledSettingId } from '../../../../../platform/chat/common/chatSettings.js';
 import { ICommandService } from '../../../../../platform/commands/common/commands.js';
 import { ConfigurationTarget, IConfigurationService } from '../../../../../platform/configuration/common/configuration.js';
 import { Configuration, ConfigurationChangeEvent } from '../../../../../platform/configuration/common/configurationModels.js';
@@ -21,7 +20,6 @@ import { TestConfigurationService } from '../../../../../platform/configuration/
 import { IContextKeyService } from '../../../../../platform/contextkey/common/contextkey.js';
 import { ExtensionIdentifier } from '../../../../../platform/extensions/common/extensions.js';
 import { MockContextKeyService } from '../../../../../platform/keybinding/test/common/mockKeybindingService.js';
-import { CustomizationMarketplaceConfiguration } from '../../../../../platform/customizationMarketplace/common/customizationMarketplaceSources.js';
 import { TestInstantiationService } from '../../../../../platform/instantiation/test/common/instantiationServiceMock.js';
 import { ILogService, NullLogService } from '../../../../../platform/log/common/log.js';
 import { COPILOT_FORCE_REMOTE_SETTINGS_REFRESH_KEY, IFileManagedSettingsService, INativeManagedSettingsService, ManagedSettingsData, NullFileManagedSettingsService, NullNativeManagedSettingsService } from '../../../../../platform/policy/common/copilotManagedSettings.js';
@@ -2235,34 +2233,6 @@ suite('DefaultAccountProvider sign in scopes', () => {
 		});
 	});
 
-	test('connector experiments never change default sign-in scopes', async () => {
-		assert.deepStrictEqual({
-			unset: await signIn(),
-			disabled: await signIn(undefined, { [CustomizationMarketplaceConfiguration.CopilotConnectorsEnabled]: false }),
-			publicFeedOnly: await signIn(undefined, { [CustomizationMarketplaceConfiguration.AgentFinderPublicFeedEnabled]: true }),
-			enabled: await signIn(undefined, { [CustomizationMarketplaceConfiguration.CopilotConnectorsEnabled]: true }),
-			enterprise: await signIn(undefined, {
-				[CustomizationMarketplaceConfiguration.CopilotConnectorsEnabled]: true,
-				'github.copilot.advanced.authProvider': 'github-enterprise',
-			}),
-		}, {
-			unset: [{ scopes: ['read:user', 'user:email', 'repo'], options: {} }],
-			disabled: [{ scopes: ['read:user', 'user:email', 'repo'], options: {} }],
-			publicFeedOnly: [{ scopes: ['read:user', 'user:email', 'repo'], options: {} }],
-			enabled: [{ scopes: ['read:user', 'user:email', 'repo'], options: {} }],
-			enterprise: [{ scopes: ['read:user', 'user:email', 'repo'], options: {} }],
-		});
-	});
-
-	test('preserves only explicitly requested additional scopes when connectors are enabled', async () => {
-		assert.deepStrictEqual(await signIn({
-			additionalScopes: ['workflow', 'workflow'],
-			provider: 'google',
-		}, { [CustomizationMarketplaceConfiguration.CopilotConnectorsEnabled]: true }), [{
-			scopes: ['read:user', 'user:email', 'repo', 'workflow'],
-			options: { provider: 'google' },
-		}]);
-	});
 });
 
 suite('DefaultAccountProvider Microsoft account', () => {

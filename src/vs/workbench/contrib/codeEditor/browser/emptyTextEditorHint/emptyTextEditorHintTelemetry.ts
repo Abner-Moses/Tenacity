@@ -14,7 +14,7 @@ import { IUntitledDocumentTelemetryService } from '../../../../services/untitled
  */
 export type EmptyEditorHintVariant = 'classic' | 'classicMarkdownEditor' | 'actions';
 
-export type EmptyEditorHintAction = 'generateCode' | 'newChatEditor' | 'selectLanguage' | 'openMarkdownEditor' | 'openEditor' | 'openWith' | 'close' | 'closeEscape' | 'dontShowAgain';
+export type EmptyEditorHintAction = 'selectLanguage' | 'openMarkdownEditor' | 'openEditor' | 'openWith' | 'close' | 'closeEscape' | 'dontShowAgain';
 
 export function logEmptyEditorHintEvent(
 	telemetryService: ITelemetryService,

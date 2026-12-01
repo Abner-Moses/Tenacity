@@ -39,9 +39,6 @@ import { IProductService } from '../../../../platform/product/common/productServ
 import { AuthenticationAccessService, IAuthenticationAccessService } from '../../../services/authentication/browser/authenticationAccessService.js';
 import { IAccountUsage, IAuthenticationUsageService } from '../../../services/authentication/browser/authenticationUsageService.js';
 import { AuthenticationExtensionsService } from '../../../services/authentication/browser/authenticationExtensionsService.js';
-import { AuthenticationMcpService } from '../../../services/authentication/browser/authenticationMcpService.js';
-import { IAuthenticationMcpAccessService } from '../../../services/authentication/browser/authenticationMcpAccessService.js';
-import { IAuthenticationMcpUsageService } from '../../../services/authentication/browser/authenticationMcpUsageService.js';
 import { ILogger, ILoggerService, ILogService, NullLogger, NullLogService } from '../../../../platform/log/common/log.js';
 import { IExtHostInitDataService } from '../../common/extHostInitDataService.js';
 import { ExtHostWindow, IExtHostWindow } from '../../common/extHostWindow.js';
@@ -843,7 +840,6 @@ suite('ExtHostAuthentication', () => {
 			mainInstantiationService.stub(IAuthenticationMcpAccessService, new class extends mock<IAuthenticationMcpAccessService>() {
 				override updateAllowedMcpServers(): void { }
 			}());
-			mainInstantiationService.stub(IAuthenticationMcpUsageService, new class extends mock<IAuthenticationMcpUsageService>() { }());
 			const mcpAuthentication = disposables.add(mainInstantiationService.createInstance(AuthenticationMcpService));
 			const quickInput = mainInstantiationService.get(IQuickInputService);
 			assert.ok(quickInput instanceof AuthTestQuickInputService);

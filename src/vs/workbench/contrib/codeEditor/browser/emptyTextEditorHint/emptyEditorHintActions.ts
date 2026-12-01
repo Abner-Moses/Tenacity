@@ -21,7 +21,6 @@ import { EditorOption } from '../../../../../editor/common/config/editorOptions.
 import { localize } from '../../../../../nls.js';
 import { ICommandService } from '../../../../../platform/commands/common/commands.js';
 import { IConfigurationService } from '../../../../../platform/configuration/common/configuration.js';
-import { IContextKeyService } from '../../../../../platform/contextkey/common/contextkey.js';
 import { IHoverService } from '../../../../../platform/hover/browser/hover.js';
 import { IInstantiationService } from '../../../../../platform/instantiation/common/instantiation.js';
 import { IKeybindingService } from '../../../../../platform/keybinding/common/keybinding.js';
@@ -30,19 +29,13 @@ import { ITelemetryService } from '../../../../../platform/telemetry/common/tele
 import { WatermarkActionViewItem } from '../../../../browser/parts/editor/editorGroupWatermark.js';
 import { ChangeLanguageAction } from '../../../../browser/parts/editor/editorStatus.js';
 import { IEditorResolverService } from '../../../../services/editor/common/editorResolverService.js';
-import { IEditorService } from '../../../../services/editor/common/editorService.js';
 import { IUntitledDocumentTelemetryService } from '../../../../services/untitled/common/untitledDocumentTelemetry.js';
 import { AccessibilityVerbositySettingId } from '../../../accessibility/browser/accessibilityConfiguration.js';
-import { ACTION_ID_OPEN_CHAT } from '../../../chat/browser/actions/chatActions.js';
-import { ChatContextKeys } from '../../../chat/common/actions/chatContextKeys.js';
-import { ChatAgentLocation } from '../../../chat/common/constants.js';
-import { IChatAgentService } from '../../../chat/common/participants/chatAgents.js';
 import { EmptyEditorHintReopener, markdownEditorId } from './emptyEditorHintReopen.js';
 import { EmptyEditorHintAction, EmptyEditorHintVariant, logEmptyEditorHintEvent } from './emptyTextEditorHintTelemetry.js';
 
 export const emptyEditorHintActionsSetting = 'workbench.editor.experimental.emptyEditorHintActions';
 
-const inlineChatStartCommandId = 'inlineChat.start';
 
 interface IEmptyEditorHintActionEntry {
 	readonly action: EmptyEditorHintAction;
@@ -101,10 +94,7 @@ export class EmptyEditorHintActionsWidget extends Disposable implements IOverlay
 		@ICommandService private readonly _commandService: ICommandService,
 		@IConfigurationService private readonly _configurationService: IConfigurationService,
 		@IKeybindingService private readonly _keybindingService: IKeybindingService,
-		@IChatAgentService private readonly _chatAgentService: IChatAgentService,
-		@IContextKeyService private readonly _contextKeyService: IContextKeyService,
 		@IEditorResolverService private readonly _editorResolverService: IEditorResolverService,
-		@IEditorService private readonly _editorService: IEditorService,
 		@ITelemetryService private readonly _telemetryService: ITelemetryService,
 		@IUntitledDocumentTelemetryService private readonly _untitledDocumentTelemetryService: IUntitledDocumentTelemetryService,
 		@INotificationService private readonly _notificationService: INotificationService,
@@ -119,14 +109,11 @@ export class EmptyEditorHintActionsWidget extends Disposable implements IOverlay
 		this._renderFooter();
 		this._renderRows();
 
-		const chatEnabledKeys = new Set([ChatContextKeys.enabled.key]);
 		this._register(Event.any(
 			this._keybindingService.onDidUpdateKeybindings,
-			this._chatAgentService.onDidChangeAgents,
 			this._editorResolverService.onDidChangeEditorRegistrations,
 			// The editors that can open the file depend on its language
 			this._editor.onDidChangeModelLanguage,
-			Event.filter(this._contextKeyService.onDidChangeContext, e => e.affectsSome(chatEnabledKeys)),
 		)(() => {
 			this._renderRows();
 			this._layoutAndNotifyFit();
@@ -229,8 +216,6 @@ export class EmptyEditorHintActionsWidget extends Disposable implements IOverlay
 	 * The visible entries, in groups that are separated by a divider.
 	 */
 	private _getEntryGroups(): IEmptyEditorHintActionEntry[][] {
-		const hasInlineChat = this._chatAgentService.getActivatedAgents().some(agent => agent.locations.includes(ChatAgentLocation.EditorInline));
-		const chatEnabled = this._contextKeyService.contextMatchesRules(ChatContextKeys.enabled);
 		const primaryEditor = this._reopener.getPrimaryEditor();
 		const openWithAnotherEditor: IEmptyEditorHintActionEntry = {
 			action: 'openWith',
@@ -240,13 +225,6 @@ export class EmptyEditorHintActionsWidget extends Disposable implements IOverlay
 		};
 
 		const groups: (IEmptyEditorHintActionEntry | undefined)[][] = [[
-			hasInlineChat ? {
-				action: 'generateCode',
-				label: localize('emptyEditorHintActions.generateCode', "Generate Code"),
-				icon: Codicon.sparkle,
-				keybindingCommandId: inlineChatStartCommandId,
-				run: () => this._runCommand(inlineChatStartCommandId, { from: 'hint' }),
-			} : undefined,
 			{
 				action: 'selectLanguage',
 				label: localize('emptyEditorHintActions.selectLanguage', "Select a Language"),
@@ -265,12 +243,6 @@ export class EmptyEditorHintActionsWidget extends Disposable implements IOverlay
 				run: () => this._reopener.reopenWith(primaryEditor.id),
 				hasEditorPicker: true,
 			} : openWithAnotherEditor,
-			chatEnabled ? {
-				action: 'newChatEditor',
-				label: localize('emptyEditorHintActions.newChatEditor', "New Chat Editor"),
-				icon: Codicon.chatSparkle,
-				run: () => this._replaceWithNewChatEditor(),
-			} : undefined,
 		]];
 		return groups.map(group => coalesce(group)).filter(group => group.length > 0);
 	}
@@ -373,18 +345,6 @@ export class EmptyEditorHintActionsWidget extends Disposable implements IOverlay
 	private async _runCommand(commandId: string, ...args: unknown[]): Promise<void> {
 		this._telemetryService.publicLog2<WorkbenchActionExecutedEvent, WorkbenchActionExecutedClassification>('workbenchActionExecuted', { id: commandId, from: 'hint' });
 		await this._commandService.executeCommand(commandId, ...args);
-	}
-
-	/**
-	 * Turns this blank file into a chat: opens a new chat editor in the group of this editor and closes this editor.
-	 */
-	private async _replaceWithNewChatEditor(): Promise<void> {
-		const resource = this._editor.getModel()?.uri;
-		const untitledEditor = resource ? this._editorService.findEditors(resource).find(({ groupId }) => this._editorService.activeEditorPane?.group.id === groupId) : undefined;
-		await this._runCommand(ACTION_ID_OPEN_CHAT);
-		if (untitledEditor && !untitledEditor.editor.isDirty()) {
-			await this._editorService.closeEditor(untitledEditor, { preserveFocus: true });
-		}
 	}
 
 	private _logEvent(kind: 'shown' | 'action', action?: EmptyEditorHintAction): void {

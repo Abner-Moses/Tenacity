@@ -58,8 +58,6 @@ import { Registry } from '../../../../platform/registry/common/platform.js';
 import { KeyCode, KeyMod } from '../../../../base/common/keyCodes.js';
 import { decodeKeybinding } from '../../../../base/common/keybindings.js';
 import { OS } from '../../../../base/common/platform.js';
-import { ASK_QUICK_QUESTION_ACTION_ID } from '../../chat/browser/actions/chatQuickInputActions.js';
-import { IChatWidgetService, IQuickChatService } from '../../chat/browser/chat.js';
 import { ILogService } from '../../../../platform/log/common/log.js';
 import { ICustomEditorLabelService } from '../../../services/editor/common/customEditorLabelService.js';
 import { IOpenerService, OpenInternalOptions } from '../../../../platform/opener/common/opener.js';

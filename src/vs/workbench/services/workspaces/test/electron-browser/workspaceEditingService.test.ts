@@ -16,7 +16,6 @@ import { testWorkspace } from '../../../../../platform/workspace/test/common/tes
 import { IEnterWorkspaceResult } from '../../../../../platform/workspaces/common/workspaces.js';
 import { workbenchInstantiationService } from '../../../../test/browser/workbenchTestServices.js';
 import { TestContextService, TestStorageService } from '../../../../test/common/workbenchTestServices.js';
-import { IAgentsModeService } from '../../../agentsMode/common/agentsMode.js';
 import { INativeWorkbenchEnvironmentService } from '../../../environment/electron-browser/environmentService.js';
 import { IExtensionService } from '../../../extensions/common/extensions.js';
 import { HistoryService } from '../../../history/browser/historyService.js';
@@ -79,12 +78,6 @@ suite('NativeWorkspaceEditingService - extension host recovery', () => {
 		});
 		instantiationService.stub(IHostService, { reload: async () => { calls.push('reload'); } });
 		const agentsModeChanged = store.add(new Emitter<boolean>());
-		instantiationService.stub(IAgentsModeService, {
-			get isActive() { return inAgentsMode; },
-			onDidChange: agentsModeChanged.event,
-			setActive: async (active: boolean) => { calls.push(`agentsMode:${active}`); inAgentsMode = active; agentsModeChanged.fire(active); },
-			reenter: async () => { calls.push('agentsMode:reenter'); inAgentsMode = true; agentsModeChanged.fire(true); },
-		});
 		const contextService = instantiationService.get(IWorkspaceContextService) as TestContextService;
 		contextService.setWorkspace(testWorkspace(URI.file('/old')));
 		const storageService = instantiationService.get(IStorageService) as TestStorageService;
@@ -163,80 +156,4 @@ suite('NativeWorkspaceEditingService - extension host recovery', () => {
 		});
 	}
 
-	test('leaves Agents mode after stopping hosts and before entering the workspace, and goes back into it when the workspace is not entered', async () => {
-		const { service, calls } = setupServices(undefined, true, undefined, true);
-		await service.enterWorkspace(URI.file('/new.code-workspace'));
-		assert.deepStrictEqual({ calls, entered: service.entered }, { calls: ['stop', 'agentsMode:false', 'restoreHistory', 'agentsMode:reenter', 'start'], entered: true });
-	});
-
-	test('goes back into Agents mode, which shows the left workspace again, when the configuration was already initialized with the new workspace', async () => {
-		const { service, calls, contextService } = setupServices(undefined, true, undefined, true);
-		service.onEnter = () => contextService.setWorkspace(testWorkspace(URI.file('/new')));
-		await service.enterWorkspace(URI.file('/new.code-workspace'));
-		assert.deepStrictEqual(calls, ['stop', 'agentsMode:false', 'restoreHistory', 'agentsMode:reenter', 'start']);
-	});
-
-	test('goes back into Agents mode when entering the workspace fails', async () => {
-		const { service, calls } = setupServices(undefined, true, undefined, true);
-		const failure = service.failure = new Error('entry failed');
-		await assert.rejects(service.enterWorkspace(URI.file('/new.code-workspace')), error => error === failure);
-		assert.deepStrictEqual(calls, ['stop', 'agentsMode:false', 'restoreHistory', 'agentsMode:reenter', 'start']);
-	});
-
-	test('stays out of Agents mode when the workspace was entered and a later step fails', async () => {
-		const failure = new Error('storage switch failed');
-		const { service, calls } = setupServices(undefined, true, undefined, true, failure);
-		service.result = { workspace: { id: 'new', configPath: URI.file('/new.code-workspace') } };
-		await assert.rejects(service.enterWorkspace(URI.file('/new.code-workspace')), error => error === failure);
-		assert.deepStrictEqual(calls, ['stop', 'agentsMode:false', 'restoreHistory', 'start']);
-	});
-
-	test('leaves Agents mode, which brings back the editor history from before the mode, before the storage switches', async () => {
-		const { service, calls } = setupServices(undefined, true, undefined, true);
-		service.result = { workspace: { id: 'new', configPath: URI.file('/new.code-workspace') } };
-		await service.enterWorkspace(URI.file('/new.code-workspace'));
-		const enteredFromMode = calls.splice(0);
-
-		await service.enterWorkspace(URI.file('/other.code-workspace'));
-		const enteredOutsideMode = calls.splice(0);
-
-		assert.deepStrictEqual({ enteredFromMode, enteredOutsideMode }, {
-			// The saved history is in the storage of the left workspace: leaving the mode restores it before the storage switches
-			enteredFromMode: ['stop', 'agentsMode:false', 'restoreHistory', 'switchStorage:true', 'start'],
-			enteredOutsideMode: ['stop', 'switchStorage:true', 'start'],
-		});
-	});
-
-	test('leaves the new workspace with the history from before Agents mode, like entering it outside the mode, and without the saved history', async () => {
-		const enter = async (inAgentsMode: boolean) => {
-			const { service, storageService, leftWorkspaceStorage, historyService } = setupServices(undefined, true, undefined, inAgentsMode, undefined, ['/old/a.txt']);
-			const savedKeysIn = (get: (key: string) => string | undefined) => ['history.entries.saved'].filter(key => get(key) !== undefined);
-			const savedKeys = () => savedKeysIn(key => storageService.get(key, StorageScope.WORKSPACE));
-			historyService!.getHistory(); // load
-			if (inAgentsMode) {
-				// Entering the mode saved the history, and switching sessions in it cleared it
-				historyService!.saveRecentlyOpened();
-				historyService!.clearRecentlyOpened({ keepSaved: true });
-			}
-			const savedKeysBefore = savedKeys();
-			service.result = { workspace: { id: 'new', configPath: URI.file('/new.code-workspace') } };
-			await service.enterWorkspace(URI.file('/new.code-workspace'));
-
-			storageService.testEmitWillSaveState(WillSaveStateReason.NONE);
-			const newWorkspaceHistory = (JSON.parse(storageService.get('history.entries', StorageScope.WORKSPACE) ?? '[]') as { editor: { resource: string } }[]).map(entry => URI.parse(entry.editor.resource).path);
-
-			return {
-				savedKeysBefore,
-				history: historyService!.getHistory().map(editor => editor.resource?.path),
-				newWorkspaceHistory,
-				savedKeysAfter: savedKeys(),
-				savedKeysLeft: savedKeysIn(key => leftWorkspaceStorage.get(key)),
-			};
-		};
-
-		assert.deepStrictEqual({ fromMode: await enter(true), outsideMode: await enter(false) }, {
-			fromMode: { savedKeysBefore: ['history.entries.saved'], history: ['/old/a.txt'], newWorkspaceHistory: ['/old/a.txt'], savedKeysAfter: [], savedKeysLeft: [] },
-			outsideMode: { savedKeysBefore: [], history: ['/old/a.txt'], newWorkspaceHistory: ['/old/a.txt'], savedKeysAfter: [], savedKeysLeft: [] },
-		});
-	});
 });
