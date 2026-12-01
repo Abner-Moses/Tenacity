@@ -1,0 +1,6 @@
+repository: https://github.com/microsoft/vscode
+commit: 4027af6aa38aa098ef5a00449f5d2420563cc2ac
+date: 2026-12-01
+version: 1.150.0
+electron: 43.8.13
+node: 24.22.3
