@@ -128,9 +128,14 @@ impl ChannelServer {
 	}
 
 	fn on_listen(self: &Arc<Self>, id: i32, channel_name: &str, event: &str, arg: Value) {
-		// Upstream throws here (an unhandled error on the server); we just don't subscribe.
-		let Some(channel) = self.channel(channel_name) else { return };
-		let Ok(mut stream) = channel.listen(&self.ctx, event, arg) else { return };
+		// Upstream throws here (an unhandled, logged error on the server); we log and don't subscribe.
+		let Some(channel) = self.channel(channel_name) else {
+			return eprintln!("ipc: listen on unknown channel '{channel_name}' (event '{event}')");
+		};
+		let mut stream = match channel.listen(&self.ctx, event, arg) {
+			Ok(stream) => stream,
+			Err(e) => return eprintln!("ipc: '{channel_name}' can't listen to '{event}': {e:?}"),
+		};
 		let server = Arc::clone(self);
 		let task = self.runtime.spawn(async move {
 			while let Some(data) = stream.next().await {

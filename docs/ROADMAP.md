@@ -1,0 +1,213 @@
+# Roadmap (prioritized)
+
+How to use this file: find the lowest level with an unchecked task and start there. Do the tasks
+in order. Never start a level before the level above it passes its gate. Do one commit per task.
+In that same commit, tick the checkbox here and update `docs/PLAN.md`. Run each verify command
+and read its output before you tick a box.
+
+## Level 0: Setup (once per machine)
+
+Do this on each new Mac. Commands are from CLAUDE.md "Setup on a new Mac".
+
+- [ ] 0.1 Install Node 24. Run: `brew install node@24`.
+  Done when: `/opt/homebrew/opt/node@24/bin/node --version` prints `v24.x` (x >= 22).
+- [ ] 0.2 Every new shell: `export PATH="/opt/homebrew/opt/node@24/bin:$PATH"`. Run `corepack enable`
+  (if pnpm is missing, run `npm i -g corepack` first).
+  Done when: `pnpm --version` prints a version.
+- [ ] 0.3 Set env vars in every shell: `export ELECTRON_SKIP_BINARY_DOWNLOAD=1 PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD=1`.
+  Never install Electron.
+- [ ] 0.4 In the repo root (the folder with `CLAUDE.md`), run `pnpm install` (about 3 min).
+  Done when: exit code is 0.
+- [ ] 0.5 Run `pnpm run compile` (about 1 min). Done when: exit code is 0 and `out/` exists.
+- [ ] 0.6 Run `cargo test --workspace` in the repo root. Done when: exit code is 0.
+- [ ] 0.7 If `cargo` or `pnpm` prints "Could not resolve host", it is a DNS problem. Retry. Do not change code.
+
+## Level 1: Finish the strip (PLAN step 3) — HIGHEST PRIORITY
+
+Current state: branch `wip/strip` does not build. `pnpm run typecheck-client` shows 59 errors.
+Its progress log is at the end of `docs/STRIPPED.md` on that branch.
+
+**Warning: do not run `pnpm run compile` until typecheck shows 0 errors.** A compile of half-deleted
+sources leaves `out/` with broken imports. The app then shows an empty window.
+
+- [ ] 1.1 Check out the branch. Run `git fetch && git checkout wip/strip`. Read the progress log at the
+  end of `docs/STRIPPED.md`. Done when: `git branch --show-current` prints `wip/strip`.
+- [ ] 1.2 Fix the typecheck errors by DELETING code. Run `pnpm run typecheck-client 2>&1 | grep -c "error TS"`.
+  Work on one file at a time. Rules:
+  - Delete the code that uses a removed feature.
+  - Do not re-create a removed type, constant or service to make an error go away.
+  - If the error is in a feature listed in `docs/STRIPPED.md` group 2 or 3, delete that feature.
+  - Do not add stubs that fake success. The only exception is the inert `vscode.chat` / `vscode.lm`
+    namespaces (see 1.3).
+  Done when: the grep count is `0`.
+- [ ] 1.3 Keep the extension API namespaces inert. In `src/vs/workbench/api/common/extHost.api.impl.ts`,
+  `chat`, `lm`, `ai`, `speech` and `interactive` stay as objects. Models, participants and registrations
+  return no-op disposables. Done when: the file has no imports of deleted files, and 1.2 still passes.
+- [ ] 1.4 Finish the STRIPPED.md group 2 items (Microsoft cloud). Do each folder in
+  `docs/STRIPPED.md` section 2 that is still unchecked: `src/vs/platform/userDataSync`,
+  `src/vs/workbench/services/userDataSync`, `src/vs/workbench/contrib/userDataSync`,
+  `src/vs/workbench/contrib/editSessions`, `src/vs/platform/defaultAccount`,
+  `src/vs/workbench/services/accounts` (keep `src/vs/workbench/services/authentication`),
+  the 1DS telemetry appenders (keep only the null `ITelemetryService`), `src/vs/platform/assignment`
+  and the other items in section 2 (surveys, tags, telemetry contribs, `platform/dataChannel`,
+  `workbench/services/dataChannel`, `emergencyAlert`, `share`, `meteredConnection`), and
+  `src/vs/platform/policy` with `@vscode/policy-watcher`.
+  Done when: each item is deleted, and 1.2 passes after each one.
+- [ ] 1.5 Finish the STRIPPED.md group 3 items. Delete `src/vs/workbench/contrib/processExplorer`,
+  `src/vs/platform/process`, `src/vs/workbench/services/process`. Keep `IRemoteAgentService` returning
+  "no remote" in `src/vs/workbench/contrib/remote` (or its service) until typecheck proves it can go.
+  Delete the Electron and Squirrel update implementations (`updateService.darwin.ts`,
+  `updateService.win32.ts` and similar) under `src/vs/platform/update` and `src/vs/workbench/contrib/update`.
+  Done when: each item is deleted and 1.2 passes.
+- [ ] 1.6 Remove leftover AI devDependencies from `package.json` (repo root):
+  `@anthropic-ai/claude-agent-sdk`, `@openai/codex`, `@modelcontextprotocol/sdk`.
+  First run `grep -rn "@anthropic-ai/claude-agent-sdk\|@openai/codex\|@modelcontextprotocol/sdk" src build`.
+  If a hit is in code you are deleting, delete it first. Then remove the entries from `package.json`.
+  Done when: the grep prints no hits and `pnpm install` exits 0.
+- [ ] 1.7 Gate A, typecheck: `pnpm run typecheck-client 2>&1 | grep -c "error TS"` prints `0`.
+- [ ] 1.8 Gate B, layers: `pnpm run valid-layers-check` exits 0.
+- [ ] 1.9 Gate C, compile: `pnpm run compile` exits 0. Only run it now, after 1.7 passes.
+- [ ] 1.10 Gate D, tests: `pnpm run test-node` (about 3 min). Every failure listed must be under the
+  title "Extension Gallery Service" (there were 14 before the strip; there may be fewer now). Any
+  failure under any other title fails the gate: fix it by deleting the test only if it tests a
+  removed feature, otherwise fix the code.
+- [ ] 1.11 Commit in three pieces. Use these messages:
+  - `strip: remove AI` (group 1 and the AI devDependencies)
+  - `strip: remove Microsoft cloud services` (group 2)
+  - `strip: remove extras` (group 3 and the other removals)
+  Each commit must still follow the rules in CLAUDE.md.
+- [ ] 1.12 Tick every finished item in `docs/STRIPPED.md` and add the final log line. Update
+  `docs/PLAN.md` step 3 to done, and the "Finishing the strip" section of `CLAUDE.md`.
+  Commit with `strip: tick checklist`.
+- [ ] 1.13 Merge `wip/strip` into `claude/great-johnson-yfcc6q`. Run `git checkout claude/great-johnson-yfcc6q`,
+  then `git merge wip/strip`. Run the gates 1.7 to 1.10 again on the merged tree. Then `git push`.
+  Done when: all four gates pass on `claude/great-johnson-yfcc6q` and the push succeeds.
+
+## Level 2: Make the workbench appear (PLAN step 5, tracer bullet)
+
+Gate for step 5, after the strip: open a folder, edit a file, save, reload. The window restores the same state.
+
+**The loop.** Use the commands in CLAUDE.md "Continuing step 5". Run the app, read the log, port exactly
+what the log names, repeat. Read the first `[renderer] ...` line first.
+
+- [ ] 2.1 Run the tracer once with a folder argument. Run `pnpm run compile`, then `cargo build -p tenacity`,
+  then `./target/debug/tenacity /path/to/some/folder 2> /tmp/tenacity.log &`, `sleep 15`,
+  `pkill -f target/debug/tenacity`, then `grep -v "^vscode-file" /tmp/tenacity.log | head -40`.
+  Done when: the log has no `[renderer]` lines, or you have written down the first one.
+- [ ] 2.2 Port what the log names, one channel or method at a time. Use the "How a Rust channel is added"
+  section of CLAUDE.md. Add the module under `src-tauri/src/services/`, register it in
+  `src-tauri/src/ipc.rs` (`vscode_hello`), and run `cargo test --workspace` (exit 0).
+  Done when: the log no longer shows `NotImplemented` for that name.
+- [ ] 2.3 Port `userDataProfiles`. Upstream: `src/vs/platform/userDataProfile/electron-main`. Rust target:
+  `src-tauri/src/services/profiles.rs`. Events, plus create and remove. Default profile only.
+  Done when: the tracer log has no `userDataProfiles` entries and `cargo test --workspace` exits 0.
+- [ ] 2.4 Port `workspaces`. Upstream: `src/vs/platform/workspaces/electron-main`. Rust target:
+  `src-tauri/src/services/workspaces.rs`. Methods: `getRecentlyOpened`, `addRecentlyOpened`,
+  `removeRecentlyOpened`, `clearRecentlyOpened`. Store recents in the storage channel, as upstream
+  `workspacesHistoryMainService.ts` does. Add a unit test for the recents list (add, dedupe, limit).
+  Done when: `cargo test --workspace` exits 0 and the tracer log has no `workspaces` entries.
+- [ ] 2.5 Port `keyboardLayout`. Upstream: `src/vs/platform/keyboardLayout/electron-main`. Rust target:
+  `src-tauri/src/services/keyboard_layout.rs`. Method: `getKeyboardLayoutData`. Use macOS TIS.
+  Done when: the tracer log has no `keyboardLayout` entries.
+- [ ] 2.6 Port `menubar`. Upstream: `src/vs/platform/menubar/electron-main/menubar.ts`. Rust target:
+  `src-tauri/src/services/menubar.rs`. Method: `updateMenubar`, which builds a Tauri native menu.
+  Done when: the app shows a native macOS menu bar, and the tracer log has no `menubar` entries.
+- [ ] 2.7 Port `url`. Upstream: `src/vs/platform/url/electron-main`. Rust target: `src-tauri/src/services/url.rs`.
+  Done when: the tracer log has no `url` entries.
+- [ ] 2.8 Port `extensionHostStarter` (this is PLAN step 7 work, so only start it after Level 4 is planned).
+  Upstream: `src/vs/platform/extensions/electron-main/extensionHostStarter.ts`. Rust target:
+  `src-tauri/src/services/ext_host.rs`. Done when: the extension host starts (see Level 4).
+- [ ] 2.9 Gate for Level 2. Run the tracer. Open a folder, edit a file, save, quit, run the app again.
+  Pass condition: the same folder opens, the file change is saved, and the open editors come back.
+  Also check: `grep -c "NotImplemented" /tmp/tenacity.log` prints `0`.
+  Record the result in `docs/PLAN.md` step 5.
+
+## Level 3: Native macOS surface (PLAN step 6)
+
+Gate: a manual checklist on macOS. **It doesn't exist yet: first add a section "Step 6 checklist" to
+`docs/AUDIT.md`** with one line per item: menus work, open/save dialogs work, File > Open Recent lists
+folders, quitting with unsaved changes asks first, reopening restores the session, `tenacity .` from a
+terminal opens the folder. Tick each line there when it passes.
+
+- [ ] 3.1 Finish `nativeHost` dialogs: `showMessageBox`, `showOpenDialog`, `showSaveDialog`, `pick*AndOpen`.
+  Use `tauri-plugin-dialog` or the `rfd` crate. Pick one, and record it in `docs/DECISIONS.md` only after asking the owner.
+  Done when: opening a file from the File menu shows a native dialog and returns a path.
+- [ ] 3.2 Native menu. Done when: each menu entry from the workbench appears, and one shortcut runs its command.
+- [ ] 3.3 Recent folders. Done when: a folder opened once appears under File > Open Recent after restart.
+- [ ] 3.4 Hot exit and backups (upstream `backupMainService.ts`). Done when: an unsaved edit survives a quit and restart.
+- [ ] 3.5 Quit and close veto (upstream `lifecycleMainService.ts`). Done when: quitting with unsaved changes asks first.
+- [ ] 3.6 Keychain: `encryption` channel with the `keyring` crate (`src-tauri/src/services/encryption.rs`).
+  Done when: a stored secret reads back after restart.
+- [ ] 3.7 `tenacity` shell command (`launch` channel). Done when: `tenacity .` in a terminal opens this folder
+  in the running app.
+- [ ] 3.8 `tenacity://` URLs (`url` channel). Done when: `open "tenacity://..."` in a terminal reaches the app.
+- [ ] 3.9 Finder open-file events. Done when: a file dropped on the app icon opens in the app.
+- [ ] 3.10 Multiple windows. Remove the "window id 1" shortcut (W24 in `docs/WORKAROUNDS.md`) and update the row.
+  Done when: File > New Window opens a second window, and each window has its own folder.
+- [ ] 3.11 Gate: run the "Step 6 checklist" in `docs/AUDIT.md`. All items pass.
+
+## Level 4: Node processes (PLAN step 7)
+
+- [ ] 4.1 MessagePort broker. A DOM `MessageChannel` in `preload/preload.js`, pumped over a Tauri binary
+  `Channel` to Rust, bridged to Node over a Unix socket (W12). Done when: `ipcMessagePort.acquire` returns a port.
+- [ ] 4.2 Extension host. Spawn bundled Node with `out/bootstrap-fork.js --type=extensionHost`, using
+  named-pipe mode in `src/vs/workbench/api/node/extensionHostProcess.ts`. Framing: `src/vs/base/parts/ipc/common/ipc.net.ts`.
+- [ ] 4.3 Shared process. Run `src/vs/code/electron-utility/sharedProcess/sharedProcessMain.ts` under Node with
+  a small `process.parentPort` polyfill (W13). Done when: an extension installs from Open VSX.
+- [ ] 4.4 Pty host. Run `src/vs/platform/terminal/node/ptyHostMain.ts` under Node with the same polyfill.
+- [ ] 4.5 File watcher. Route the universal watcher to `src-tauri/src/services/files.rs` (`notify`), see W26.
+- [ ] 4.6 Gate: built-in git, TypeScript and JSON extensions activate; the terminal runs a shell; an extension
+  installs from Open VSX.
+
+## Level 5: Webviews (PLAN step 8)
+
+- [ ] 5.1 Serve `vscode-webview` content from a token-protected loopback origin `http://127.0.0.1:<port>` (W14).
+- [ ] 5.2 Gate: markdown preview, an extension's details page, and release notes all render.
+
+## Level 6: Python (PLAN step 9, see `docs/PYTHON.md`)
+
+- [ ] 6.1 Write `scripts/fetch-python-tools.mjs` and `scripts/python-tools.json` (pinned versions). Log it in `docs/WORKAROUNDS.md` S4.
+- [ ] 6.2 Extend `extensions/python` (interpreter picker, run file, debugpy, pytest). Do not create a second extension.
+- [ ] 6.3 Gate: the six acceptance checks in `docs/PYTHON.md` pass on a fresh `uv init` project.
+
+## Level 7: Updater (PLAN step 10)
+
+- [ ] 7.1 Add `tauri-plugin-updater` with signature checks. Add "Check for Updates…" and an `update.url` setting (empty = disabled).
+- [ ] 7.2 Gate: a test against a local manifest with a signed dummy build.
+
+## Level 8: Packaging (PLAN step 11)
+
+- [ ] 8.1 Write `scripts/stage-resources.mjs` (S3 in `docs/WORKAROUNDS.md`). Stage `out/`, built-in extensions, production `node_modules`,
+  Node 24 and the Ruff/ty binaries.
+- [ ] 8.2 Run `cargo tauri build`. Done when: `Tenacity OSS.app` and a `.dmg` are produced.
+- [ ] 8.3 Gate: CI produces a `.dmg` that launches on a clean Mac and passes the Level 3 checklist. Code signing
+  and notarization wait for the owner's Apple Developer ID.
+
+## Level 9: Branding leftovers (PLAN step 4)
+
+- [ ] 9.1 Update the About dialog text and copyright. Keep Microsoft's notice in `LICENSE.txt` and `ThirdPartyNotices.txt`.
+- [ ] 9.2 Update the welcome page wording.
+- [ ] 9.3 Find the remaining strings: `grep -rn "Code - OSS\|Visual Studio Code" src/vs --include=*.ts`.
+  Change each user-visible one to Tenacity OSS. Done when: the grep shows only code comments or license text.
+- [ ] 9.4 Rename the dev user-data folder `code-oss-dev` to a Tenacity name. Change BOTH
+  `src/vs/platform/environment/node/userDataPath.ts` (line 48) and `src-tauri/src/window_config.rs` (line 117) in one commit.
+  Done when: `grep -rn "code-oss-dev" src/vs/platform src-tauri/src` prints nothing.
+
+## Rules that are never optional
+
+- Strip means delete. Do not hide features behind flags. Do not leave stubs with fake logic.
+- Keep the same IPC channel name, method names, argument shapes and error names as upstream.
+- Never install or download Electron. Use `ELECTRON_SKIP_BINARY_DOWNLOAD=1`.
+- Never commit a failing tree to `claude/great-johnson-yfcc6q`. Use a `wip/...` branch for unfinished work.
+- Update the docs (`docs/PLAN.md`, `docs/WORKAROUNDS.md`, CLAUDE.md status) in the same commit as the change.
+- Never edit `LICENSE.txt` or `ThirdPartyNotices.txt`.
+- If `docs/DECISIONS.md` does not cover a choice, ask the owner. Do not decide.
+- macOS only for now. Do not write Windows or Linux code paths.
+
+## When you are stuck
+
+- Read the first `[renderer] ...` line in the tracer log. It is usually the real problem.
+- Grep upstream for the channel or command name, for example `grep -rn "<name>" src/vs/platform`.
+- Check `docs/WORKAROUNDS.md` and the "Gotchas already found" section of CLAUDE.md.
+- Never paper over an error with a stub that fakes success. The only exception is the inert `vscode.chat` / `vscode.lm` namespaces.
+- Ask the owner when a choice is not in `docs/DECISIONS.md`.

@@ -2,11 +2,13 @@
 
 **Tenacity OSS** (by Continuum) is a barebones, essential IDE. It is the VS Code workbench
 (from Code-OSS, MIT) with everything non-essential stripped out, running on **Tauri 2** instead
-of Electron, with a **Rust main process**. Target: **macOS first**. Windows comes later. Linux is
-out of scope for now, but avoid gratuitously macOS-only code.
+of Electron, with a **Rust main process**. Target: **macOS only for now** (owner's instruction,
+2026-12-01). Windows comes later; Linux is out of scope. Mark macOS-only code with a
+`// shortcut: macOS only, …` comment so it's easy to find when Windows starts.
 
 Read these before changing anything:
-- `docs/PLAN.md`: the numbered steps, what's done, and what's next. **Start here.**
+- `docs/ROADMAP.md`: the prioritized work list (levels, tasks, gates). **Start here.**
+- `docs/PLAN.md`: the numbered steps, what's done, and what's next.
 - `docs/ARCHITECTURE.md`: how the pieces fit together and which upstream file each part replaces.
 - `docs/STRIPPED.md`: the removal checklist. Tick items off as you remove them.
 - `docs/AUDIT.md`: what the original codebase does with Electron, in plain terms.
@@ -106,13 +108,19 @@ node scripts/audit-electron-usage.mjs > docs/electron-api-inventory.md
 **Platform focus: macOS only for now.** Don't write or fix Windows/Linux-only code paths. When a
 deleted feature leaves a win32/linux-only branch behind, delete that branch too.
 
+**The prioritized work list is `docs/ROADMAP.md`. Do its lowest unfinished level first.**
+How to add a Rust channel in detail: `src-tauri/src/services/README.md`.
+
 Status as of 2026-12-01 (details per step in `docs/PLAN.md`):
-- Steps 1 and 2 are done. Step 5.1 (`vscode:windowConfig`, `vscode:fetchShellEnv`) and the
-  step 5.2 channels (`logger`, `storage`, `localFilesystem`) are committed on this branch.
-- **Step 3 (strip) is in progress on a separate branch, `wip/strip`.** That branch does not build
-  yet. It exists so the half-done work isn't lost. Its own progress log is at the end of
-  `docs/STRIPPED.md` on that branch. See "Finishing the strip" below.
-- Nothing after that has started.
+- Done on this branch: steps 1 and 2; step 5.1 (`vscode:windowConfig`, `vscode:fetchShellEnv`);
+  step 5.2 (`logger`, `storage`, `localFilesystem`); `nativeHost` partly (window, OS, shell,
+  clipboard, network; **dialogs not yet**); the official logo / app icon (step 4).
+- **Step 3 (strip) is unfinished, on branch `wip/strip`.** It does not build:
+  `pnpm run typecheck-client` shows **59 errors** (down from 3199). Its progress log is at the
+  end of `docs/STRIPPED.md` on that branch. **This is the first thing to finish.** See
+  "Finishing the strip" below.
+- None of the new Rust channels have run against a working workbench yet, because the
+  workbench can't load until the strip is finished and `out/` is recompiled.
 
 ### Setup on a new Mac (once)
 ```bash
@@ -158,12 +166,11 @@ Read the log:
   port it if the workbench needs it.
 - To see the window yourself, Safari → Develop → (this Mac) → Tenacity opens the Web Inspector.
 
-**Next up:** the `nativeHost` channel (`src-tauri/src/services/native_host.rs`, not written yet).
-Port the window events (focus, blur, maximize, full screen, color scheme from Tauri's
-`WindowEvent`) and only the methods the tracer shows are called. Arguments arrive as
-`[windowId, ...args]` (ProxyChannel `context`). After that, expect `userDataProfiles`
-(events only, plus create/remove), `workspaces` (`getRecentlyOpened`), `keyboardLayout` and
-`menubar`.
+**Next up (after the strip):** run the tracer and fix what it shows. `nativeHost` exists
+(`src-tauri/src/services/native_host.rs`); add its missing methods as the tracer names them.
+Then, in order: `userDataProfiles` (events, plus create/remove), `workspaces`
+(`getRecentlyOpened`), `keyboardLayout` and `menubar`. The full ordered list is in
+`docs/ROADMAP.md` Level 2.
 
 ### How a Rust channel is added (pattern to copy)
 1. Read the upstream TS **client** to see exactly which commands and events it sends.
