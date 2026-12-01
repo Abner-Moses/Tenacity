@@ -1,0 +1,122 @@
+# Plan
+
+Tenacity OSS: the VS Code workbench, stripped to the essentials, on Tauri with a Rust main
+process. macOS first. Work in **tracer bullets**: get one thin path working end to end, then widen
+it. Every step ends green (its gate passes) and is committed.
+
+Status key: ✅ done · ◐ partly done · ☐ not started
+
+---
+
+## ✅ Step 1: Repo and foundations
+- One clean initial commit, laid out as our own project. Microsoft's repo tooling is removed.
+- `product.json` rebranded (Tenacity OSS / Continuum / `tenacity://` / Open VSX).
+- Rust workspace: `crates/vscode-ipc` (protocol, tested) and `src-tauri` (window, `vscode-file://`,
+  IPC bridge).
+- `preload/preload.js`: `window.vscode` on Tauri.
+- CI: `.github/workflows/macos.yml`.
+- Docs: this folder + `CLAUDE.md`.
+
+**Gate (passed on Linux, needs a first macOS run):** `cargo test --workspace` green; the app
+starts and serves `vscode-file://`.
+
+## ☐ Step 2: Toolchain and baseline compile
+1. Install Node 24.22.3 (`.nvmrc`) and `corepack enable` (pnpm comes from `package.json#packageManager`).
+2. `ELECTRON_SKIP_BINARY_DOWNLOAD=1 pnpm install`. Native addons must build for **Node**, not
+   Electron 43. Set `npm_config_runtime=node` and `npm_config_target=24.22.3`, or remove the
+   `nativeBuild` block in `package.json`. If it's more than two env vars, write
+   `scripts/install.mjs` and log it in WORKAROUNDS.md.
+3. `pnpm run compile` → `out/` exists. Record how long it takes and any failures in AUDIT.md.
+4. `cargo run -p tenacity`. The window loads `workbench.html` and fails at
+   `vscode:windowConfig` (expected until step 5). Check the WKWebView console (Safari →
+   Develop menu): **ES modules load over `vscode-file://`**. This is the first macOS risk to
+   retire. If WKWebView refuses module scripts from a custom scheme, switch to a loopback HTTP
+   origin served by Rust before going further.
+
+**Gate:** `out/` builds; the workbench HTML and JS load in the Tauri window on macOS.
+
+## ☐ Step 3: Strip
+Follow `STRIPPED.md` group by group (AI → Microsoft cloud → other removals). Don't port
+anything you're about to delete.
+
+**Gate per group:** `pnpm run compile`, `pnpm run valid-layers-check`, the touched unit tests.
+
+## ◐ Step 4: Branding
+Done: `product.json`, `tauri.conf.json` (name, bundle id, copyright), placeholder icon.
+Left: app icon artwork (owner), the About dialog text and copyright, the welcome page wording,
+and any remaining "Code - OSS" / "Visual Studio Code" strings the user can see
+(`grep -rn "Code - OSS\|Visual Studio Code" src/vs --include=*.ts`).
+
+## ◐ Step 5: Rust main, tracer bullet (one window you can edit files in)
+Done: IPC protocol (`crates/vscode-ipc`), `vscode_hello`/`vscode_message` bridge, `vscode-file://`, preload.
+Next, in order. After each one, reload the window and see how far the workbench gets.
+1. `vscode:windowConfig`: build `INativeWindowConfiguration` in Rust (see the upstream
+   construction in `platform/windows/electron-main/windowImpl.ts` and `windowsMainService.ts`).
+   Minimum: `windowId`, `mainPid`, `appRoot`, `execPath`, `userEnv`, `nls`, `product`, `homeDir`,
+   `tmpDir`, `userDataDir`, `profiles` (default only), `workspace` (from argv), `colorScheme`,
+   `logLevel`, `logsPath`, `machineId`, `os`, `zoomLevel`. Plus `vscode:fetchShellEnv` (macOS
+   GUI apps don't inherit the login shell's env, so run `$SHELL -ilc env` like
+   `platform/shell/node/shellEnv.ts`).
+2. Channels `logger`, `storage` (rusqlite, same `state.vscdb` schema), `localFilesystem`
+   (`std::fs` + `notify` watcher; error **names** must match `FileSystemProviderErrorCode`).
+3. The workbench now asks for `nativeHost` methods. Implement them as they're hit; for anything a
+   stripped feature used, delete the caller instead of implementing it.
+
+**Gate:** open a folder, edit a file, save, reload: the window restores the same state.
+
+## ☐ Step 6: Rust main, the rest of the native surface
+`nativeHost` (rest), dialogs (`rfd` or `tauri-plugin-dialog`), native macOS menu (`menubar`),
+`workspaces` + recents, hot exit/backups, lifecycle (quit veto, close veto), Keychain
+(`encryption`), `keyboardLayout`, `tenacity` shell command (`launch`), `tenacity://` (`url`),
+Finder open-file events, multiple windows, auxiliary (floating) editor windows.
+
+**Gate:** a manual checklist on macOS (in AUDIT.md): menus, dialogs, recent folders, quit with
+unsaved changes, reopen restores the session, `tenacity .` from a terminal.
+
+## ☐ Step 7: Node processes
+- **Pipe broker:** a DOM `MessageChannel` in the preload, pumped over a Tauri binary `Channel` to
+  Rust, which bridges it to the Node process over a Unix socket. This implements
+  `ipcMessagePort.acquire` (upstream: `base/parts/ipc/electron-browser/ipc.mp.ts`).
+- **Extension host:** spawn bundled Node with `out/bootstrap-fork.js --type=extensionHost`, using the
+  named-pipe connection mode already in `workbench/api/node/extensionHostProcess.ts`
+  (`ExtHostConnectionType.Socket`/IPC). Upstream framing: `base/parts/ipc/common/ipc.net.ts`.
+- **Shared process:** run `code/electron-utility/sharedProcess/sharedProcessMain.ts` under Node
+  with a small `process.parentPort` polyfill (the only Electron-specific part). Extension
+  install, update and scan against Open VSX.
+- **Pty host:** `platform/terminal/node/ptyHostMain.ts` under Node with the same polyfill.
+
+**Gate:** built-in git, TypeScript and JSON extensions activate; the terminal runs a shell; an
+extension installs from Open VSX.
+
+## ☐ Step 8: Webviews
+Serve `vscode-webview` content from a token-protected loopback origin
+(`http://127.0.0.1:<port>`), because WebKit won't run service workers on custom schemes.
+Upstream's web build does the same (`webviewExternalEndpoint`).
+
+**Gate:** markdown preview, an extension's details page, release notes.
+
+## ☐ Step 9: Python (see PYTHON.md)
+**Gate:** in a uv project, diagnostics come from Ruff and ty, format-on-save works, go-to-definition
+works, a breakpoint hits under debugpy, and pytest tests show in the Testing view.
+
+## ☐ Step 10: Updater foundation
+`tauri-plugin-updater` with signature verification, a "Check for Updates…" command, and a
+`update.url` setting (empty = disabled). No release server yet.
+
+**Gate:** a test against a local manifest with a signed dummy build.
+
+## ☐ Step 11: Packaging
+`cargo tauri build` → `Tenacity OSS.app` + `.dmg`. Stage `out/`, built-in extensions, production
+`node_modules`, a Node 24 binary and the Ruff/ty binaries as Tauri `resources`
+(write `scripts/stage-resources.mjs` at this point, not before). Code signing and notarization
+come when the owner has an Apple Developer ID.
+
+**Gate:** CI produces a `.dmg` that launches on a clean Mac and passes the step 6 checklist.
+
+---
+
+## Later (not scheduled)
+- Windows support (WebView2 is Chromium, so fewer workarounds than macOS).
+- Pty host in Rust (`portable-pty`) if it simplifies packaging.
+- Replace the remaining native Node addons with Rust where it removes a toolchain.
+- A self-test mode (`--self-test`) for CI that drives the app and saves screenshots.

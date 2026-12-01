@@ -1,0 +1,163 @@
+/*---------------------------------------------------------------------------------------------
+ *  Tenacity OSS: the workbench's `window.vscode`, on Tauri instead of Electron.
+ *
+ *  Same API as upstream src/vs/base/parts/sandbox/electron-browser/preload.ts (the contract is
+ *  src/vs/base/parts/sandbox/electron-browser/globals.ts). Injected by src-tauri/src/lib.rs as
+ *  an initialization script; `__TENACITY_BOOT__` is replaced with static process info.
+ *--------------------------------------------------------------------------------------------*/
+(function () {
+	'use strict';
+
+	const boot = __TENACITY_BOOT__;
+	const { invoke, Channel } = window.__TAURI__.core;
+
+	function validateIPC(channel) {
+		if (!channel?.startsWith('vscode:')) {
+			throw new Error(`Unsupported event IPC channel '${channel}'`);
+		}
+		return true;
+	}
+
+	// ---- ipcRenderer ------------------------------------------------------------------------
+
+	const listeners = new Map(); // channel -> Set<listener>
+
+	function emit(channel, args) {
+		for (const listener of [...(listeners.get(channel) ?? [])]) {
+			listener({ sender: undefined, ports: [] }, ...args);
+		}
+	}
+
+	// Main -> renderer. Raw bytes are `vscode:message` RPC frames; JSON is a named event.
+	const fromMain = new Channel();
+	fromMain.onmessage = message => {
+		if (message instanceof ArrayBuffer) {
+			emit('vscode:message', [new Uint8Array(message)]);
+		} else {
+			emit(message.channel, message.args ?? []);
+		}
+	};
+
+	// shortcut: one send at a time keeps RPC frames ordered (Tauri invokes may overtake each
+	// other); batch frames if IPC latency shows up in profiles.
+	let sendQueue = Promise.resolve();
+	function send(channel, args) {
+		const run = () => {
+			switch (channel) {
+				case 'vscode:hello': return invoke('vscode_hello', { onMessage: fromMain });
+				case 'vscode:message': return invoke('vscode_message', args[0]);
+				default: return invoke('vscode_send', { channel, args });
+			}
+		};
+		sendQueue = sendQueue.then(run).catch(error => console.error(`[tenacity] ${channel}:`, error));
+	}
+
+	const ipcRenderer = {
+		send(channel, ...args) {
+			if (validateIPC(channel)) {
+				send(channel, args);
+			}
+		},
+		invoke(channel, ...args) {
+			validateIPC(channel);
+			return invoke('vscode_invoke', { channel, args });
+		},
+		on(channel, listener) {
+			validateIPC(channel);
+			if (!listeners.has(channel)) {
+				listeners.set(channel, new Set());
+			}
+			listeners.get(channel).add(listener);
+			return this;
+		},
+		once(channel, listener) {
+			const wrapper = (...args) => {
+				this.removeListener(channel, wrapper);
+				listener(...args);
+			};
+			return this.on(channel, wrapper);
+		},
+		removeListener(channel, listener) {
+			validateIPC(channel);
+			listeners.get(channel)?.delete(listener);
+			return this;
+		}
+	};
+
+	// ---- window configuration ---------------------------------------------------------------
+
+	let configuration = undefined;
+	const resolveConfiguration = (async () => {
+		try {
+			configuration = await ipcRenderer.invoke('vscode:windowConfig');
+			Object.assign(boot.env, configuration.userEnv);
+			globals.webFrame.setZoomLevel(configuration.zoomLevel ?? 0);
+			return configuration;
+		} catch (error) {
+			throw new Error(`Preload: unable to fetch vscode-window-config: ${error}`);
+		}
+	})();
+
+	const resolveShellEnv = (async () => {
+		const [userEnv, shellEnv] = await Promise.all([
+			resolveConfiguration.then(c => c.userEnv),
+			ipcRenderer.invoke('vscode:fetchShellEnv')
+		]);
+		return { ...boot.env, ...shellEnv, ...userEnv };
+	})();
+
+	// ---- globals ----------------------------------------------------------------------------
+
+	const globals = {
+		ipcRenderer,
+		ipcMessagePort: {
+			acquire(responseChannel, nonce) {
+				// Not ported: the main process brokers MessagePorts (docs/PLAN.md, step 7).
+				validateIPC(responseChannel);
+				console.warn(`[tenacity] MessagePort acquisition is not implemented (${responseChannel}, ${nonce})`);
+			}
+		},
+		webFrame: {
+			setZoomLevel(level) {
+				if (typeof level === 'number') {
+					// Electron zoom levels are steps of 20%.
+					window.__TAURI__.webview.getCurrentWebview().setZoom(Math.pow(1.2, level)).catch(console.error);
+				}
+			}
+		},
+		webUtils: {
+			getPathForFile(_file) {
+				// WebKit doesn't expose paths; dropped paths will come from Tauri's drag-drop event.
+				return '';
+			}
+		},
+		process: {
+			get platform() { return boot.platform; },
+			get arch() { return boot.arch; },
+			get env() { return { ...boot.env }; },
+			get versions() { return boot.versions; },
+			get type() { return 'renderer'; },
+			get execPath() { return boot.execPath; },
+			cwd() {
+				return boot.env['VSCODE_CWD'] || boot.appRoot;
+			},
+			shellEnv() {
+				return resolveShellEnv;
+			},
+			getProcessMemoryInfo() {
+				return Promise.resolve({ private: 0, residentSet: 0, shared: 0 });
+			},
+			on(_type, _callback) { /* Electron process events have no equivalent here. */ }
+		},
+		context: {
+			configuration() {
+				return configuration;
+			},
+			resolveConfiguration() {
+				return resolveConfiguration;
+			}
+		}
+	};
+
+	Object.defineProperty(window, 'vscode', { value: Object.freeze(globals), writable: false, configurable: false });
+}());

@@ -1,0 +1,22 @@
+{
+	"$schema": "https://schema.tauri.app/config/2",
+	"productName": "Tenacity OSS",
+	"identifier": "com.continuum.tenacity-oss",
+	"app": {
+		"withGlobalTauri": true,
+		"windows": [],
+		"security": {
+			"csp": null
+		}
+	},
+	"bundle": {
+		"active": true,
+		"targets": ["app", "dmg"],
+		"category": "DeveloperTool",
+		"copyright": "© Continuum",
+		"icon": ["icons/icon.png"],
+		"macOS": {
+			"minimumSystemVersion": "12.0"
+		}
+	}
+}

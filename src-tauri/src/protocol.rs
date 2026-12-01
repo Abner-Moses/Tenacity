@@ -1,0 +1,83 @@
+//! `vscode-file://vscode-app/<absolute path>`: serves the app's own files to the workbench.
+//! Port of `handleResourceRequest` in
+//! `src/vs/platform/protocol/electron-main/protocolMainService.ts`: only files under a valid
+//! root are served; anything else is refused.
+
+use std::borrow::Cow;
+use std::path::{Component, Path, PathBuf};
+
+use percent_encoding::percent_decode_str;
+use tauri::http::{Request, Response, StatusCode, header};
+
+/// Maps the request path to a file on disk, or `None` when it is outside every root.
+/// Paths are normalized lexically (`..` resolved), like upstream's `normalize()`.
+pub fn resolve(url_path: &str, roots: &[PathBuf]) -> Option<PathBuf> {
+	let decoded = percent_decode_str(url_path).decode_utf8().ok()?;
+	let mut path = PathBuf::new();
+	for part in Path::new(decoded.as_ref()).components() {
+		match part {
+			Component::ParentDir => {
+				path.pop();
+			}
+			Component::CurDir => {}
+			other => path.push(other),
+		}
+	}
+	roots.iter().any(|root| path.starts_with(root)).then_some(path)
+}
+
+pub fn handle(request: Request<Vec<u8>>, roots: &[PathBuf]) -> Response<Cow<'static, [u8]>> {
+	let reply = |status: StatusCode, mime: &str, body: Vec<u8>| {
+		Response::builder()
+			.status(status)
+			.header(header::CONTENT_TYPE, mime)
+			// The workbench loads ES modules and fonts with CORS; WKWebView enforces it.
+			.header(header::ACCESS_CONTROL_ALLOW_ORIGIN, "*")
+			.body(Cow::Owned(body))
+			.unwrap()
+	};
+	let Some(path) = resolve(request.uri().path(), roots) else {
+		eprintln!("vscode-file: refused {}", request.uri());
+		return reply(StatusCode::FORBIDDEN, "text/plain", Vec::new());
+	};
+	match std::fs::read(&path) {
+		Ok(bytes) => reply(StatusCode::OK, mime_type(&path), bytes),
+		Err(_) => reply(StatusCode::NOT_FOUND, "text/plain", Vec::new()),
+	}
+}
+
+fn mime_type(path: &Path) -> &'static str {
+	match path.extension().and_then(|e| e.to_str()).unwrap_or_default() {
+		"html" => "text/html",
+		"js" | "mjs" => "text/javascript",
+		"css" => "text/css",
+		"json" | "map" => "application/json",
+		"svg" => "image/svg+xml",
+		"png" => "image/png",
+		"jpg" | "jpeg" => "image/jpeg",
+		"gif" => "image/gif",
+		"webp" => "image/webp",
+		"ttf" => "font/ttf",
+		"woff" => "font/woff",
+		"woff2" => "font/woff2",
+		"wasm" => "application/wasm",
+		"txt" | "md" => "text/plain",
+		_ => "application/octet-stream",
+	}
+}
+
+#[cfg(test)]
+mod tests {
+	use super::*;
+
+	#[test]
+	fn only_serves_files_under_a_root() {
+		let roots = [PathBuf::from("/app"), PathBuf::from("/Users/me/.tenacity-oss/extensions")];
+		assert_eq!(resolve("/app/out/vs/code/workbench.html", &roots), Some(PathBuf::from("/app/out/vs/code/workbench.html")));
+		assert_eq!(resolve("/Users/me/.tenacity-oss/extensions/a%20b/x.js", &roots), Some(PathBuf::from("/Users/me/.tenacity-oss/extensions/a b/x.js")));
+		assert_eq!(resolve("/app/../etc/passwd", &roots), None);
+		assert_eq!(resolve("/app/%2e%2e/etc/passwd", &roots), None);
+		assert_eq!(resolve("/application/x.js", &roots), None, "prefix of a root name is not the root");
+		assert_eq!(resolve("/etc/passwd", &roots), None);
+	}
+}

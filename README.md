@@ -1,0 +1,31 @@
+# Tenacity OSS
+
+A barebones, essential IDE by **Continuum**. It's the editor you know from VS Code, with the AI,
+cloud services and clutter removed, running on [Tauri](https://tauri.app) with a Rust core
+instead of Electron.
+
+- **Essential:** editor, explorer, search, git, terminal, debugger, tasks, notebooks, testing,
+  extensions (from [Open VSX](https://open-vsx.org)).
+- **No AI, no Microsoft cloud services, no telemetry.**
+- **Rust core:** the main process is Rust (Tauri 2). Node runs only the extension host.
+- **Python built in:** Ruff and ty (both Rust) for linting, formatting and type checking, plus
+  debugging and tests.
+- **macOS first.**
+
+> Status: early port. See [`docs/PLAN.md`](docs/PLAN.md).
+
+## Building (development)
+
+```bash
+cargo test --workspace          # Rust core tests
+ELECTRON_SKIP_BINARY_DOWNLOAD=1 pnpm install && pnpm run compile   # workbench (TypeScript)
+cargo run -p tenacity           # run the app
+```
+
+Details: [`CLAUDE.md`](CLAUDE.md) and [`docs/`](docs/).
+
+## License
+
+MIT. Tenacity OSS is based on [Code - OSS](https://github.com/microsoft/vscode)
+(© Microsoft Corporation, MIT). See [`LICENSE.txt`](LICENSE.txt) and
+[`ThirdPartyNotices.txt`](ThirdPartyNotices.txt).

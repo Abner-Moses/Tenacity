@@ -1,0 +1,31 @@
+name: macOS
+
+# Private repo: macOS minutes bill at 10x, so only run when the native side changes.
+on:
+  push:
+    paths:
+      - "src-tauri/**"
+      - "crates/**"
+      - "preload/**"
+      - "Cargo.toml"
+      - "Cargo.lock"
+      - ".github/workflows/macos.yml"
+  workflow_dispatch:
+
+concurrency:
+  group: macos-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  rust:
+    runs-on: macos-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: Swatinem/rust-cache@v2
+      - name: Check preload syntax
+        run: node --check preload/preload.js
+      - name: Test
+        run: cargo test --workspace --locked
+      - name: Build app binary
+        run: cargo build -p tenacity --locked

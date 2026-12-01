@@ -1,0 +1,19 @@
+[package]
+name = "tenacity"
+description = "Tenacity OSS: the main process (replaces VS Code's Electron main process)"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[lib]
+name = "tenacity_lib"
+crate-type = ["staticlib", "cdylib", "rlib"]
+
+[build-dependencies]
+tauri-build = { version = "2", features = [] }
+
+[dependencies]
+tauri = { version = "2", features = [] }
+vscode-ipc = { path = "../crates/vscode-ipc" }
+serde_json = "1"
+percent-encoding = "2"

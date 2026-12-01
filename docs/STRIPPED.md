@@ -1,0 +1,97 @@
+# Strip checklist
+
+The owner wants a stripped, essential IDE: no AI, no Microsoft cloud services, none of the
+extras listed below. **Remove = delete code**, then fix every compile error by deleting the code
+that depended on it (see CLAUDE.md rule 3). Tick items as they land, with the commit.
+
+Gate after **each group**: `pnpm run compile`, `pnpm run valid-layers-check`, and the unit tests
+for the touched areas all pass. Paths are relative to `src/vs/` unless they start with
+`extensions/` or `/`.
+
+**Method that works on this codebase:** the features are registered in
+`workbench/workbench.common.main.ts`, `workbench/workbench.desktop.main.ts` and
+`code/electron-main/app.ts`. Remove a feature's import lines there first, delete its folders,
+then run `pnpm run typecheck-client` and work through the errors. Most of the coupling to chat
+(~170 importing files) is small call sites: a context key, a menu entry, a "send to chat" action.
+
+## Already done
+- [x] Microsoft repo tooling: `/.github` (22 workflows, Copilot instructions/agents/skills),
+      `/.agents`, `/AGENTS.md`, `/.mcp.json`, `/.config` (1ES pipelines), `/.devcontainer`,
+      `/.mention-bot`, `/.mailmap`, `/.git-blame-ignore-revs`, `/.lsifrc.json`, `/SECURITY.md`,
+      `/CONTRIBUTING.md`.
+- [x] `product.json`: AI keys (`defaultChatAgent`, `trustedExtensionAuthAccess`, voice, agents,
+      onboarding), remote-server/tunnel keys, Microsoft CDN/artifact feeds. Gallery → Open VSX.
+- [ ] Two Copilot simulation-test LFS fixtures were never imported (their LFS objects aren't
+      available from a source snapshot). They go away with `extensions/copilot`.
+
+## 1. AI (all of it)
+- [ ] `extensions/copilot`, `/copilot_shim`, and in `/package.json` the `compile-copilot`,
+      `watch-copilot*`, `copilot:*` and `agent-host:*` scripts. Remove `compile-copilot` from
+      `compile`, and the Copilot bits in `/build/gulpfile.extensions.ts`, `/build/gulpfile.reh.ts`,
+      `/build/gulpfile.hygiene.ts`, `/build/lib/copilot.ts`, `/build/agentHost/`, `/pnpm-workspace.yaml`.
+- [ ] Agents window: `sessions/` (whole folder), its HTML entry in
+      `platform/windows/electron-main/windowImpl.ts`, agents profile in `windowsMainService.ts`,
+      `platform/windows/electron-main/agentsWindow.ts`, agent protocol links in `code/electron-main/app.ts`.
+- [ ] Agent host: `platform/agentHost`, `platform/agentPlugins`, `workbench/services/agentHost`,
+      `workbench/services/agentsMode`, `workbench/services/agentEditorComments`.
+- [ ] Chat and friends: `workbench/contrib/{chat,sessions,sessionChanges,chatWindow,inlineChat,mcp,canvases,imageCarousel,agentsVoice,speech,remoteCodingAgents,onboarding,welcomeOnboarding,inlineCompletions}`,
+      `workbench/services/{chat,mcp,aiSettingsSearch,inlineCompletions,localTranscription,sessions}`,
+      `platform/{chat,mcp,localTranscription,onboarding}`,
+      `workbench/contrib/terminalContrib/{chat,chatAgentTools}`.
+- [ ] Extension API: in `workbench/api/common/extHost.api.impl.ts` keep the `chat`, `lm`,
+      `mcp`-related namespaces as **inert** objects (no models, no participants, registrations
+      return no-op disposables). Delete their `extHost*`/`mainThread*` implementation files.
+- [ ] `extensions/prompt-basics`, `extensions/mermaid-markdown-features` (chat Mermaid rendering).
+- [ ] Settings: remove `chat.*` and AI settings. `chat.disableAIFeatures` goes away with them.
+
+## 2. Microsoft cloud services
+- [ ] Settings Sync: `platform/userDataSync`, `workbench/services/userDataSync`, `workbench/contrib/userDataSync`.
+- [ ] Cloud Changes: `workbench/contrib/editSessions`.
+- [ ] Remote Tunnels: `platform/remoteTunnel`, `workbench/contrib/remoteTunnel`, `extensions/tunnel-forwarding`, and `/cli` (Microsoft's Rust tunnels CLI).
+- [ ] Accounts: `extensions/microsoft-authentication`, `extensions/github`, `extensions/github-authentication`,
+      `platform/defaultAccount`, `workbench/services/accounts`. **Keep** the core
+      `workbench/services/authentication` (the extension API needs it).
+- [ ] Telemetry and experiments: 1DS appenders (`platform/telemetry/common/1dsAppender.ts`,
+      `platform/telemetry/node/1dsAppender.ts` and friends), `platform/assignment`, `workbench/services/assignment`
+      (tas-client), `workbench/contrib/{surveys,tags,editTelemetry,telemetry}`,
+      `@microsoft/1ds-*` and `tas-client` dependencies. **Keep** the `ITelemetryService`
+      interface with only the null implementation. Thousands of call sites use it and it costs nothing.
+- [ ] `platform/dataChannel`, `workbench/services/dataChannel`, `workbench/contrib/{emergencyAlert,share,meteredConnection}`, `platform/meteredConnection`.
+- [ ] Issue reporter: `workbench/contrib/issue` (Help → Report Issue becomes a link to our repo).
+- [ ] Enterprise policy: `platform/policy` (native/file managed settings), `workbench/contrib/policyExport`,
+      `@vscode/policy-watcher`.
+- [ ] Dependencies tied to these: `@microsoft/dev-tunnels-*`, `@microsoft/copilot-sdk`, `@vscode/copilot-api`, `foundry-local-sdk`.
+- [ ] **Keep:** `extensions/git`, `extensions/git-base`, `extensions/merge-conflict`, and the Extensions view + gallery (Open VSX).
+- [ ] Review `product.json#builtInExtensions` (`ms-vscode.js-debug`, `js-debug-companion`,
+      `vscode-js-profile-table`). These are MIT-licensed JavaScript debugger extensions
+      downloaded at build time, not cloud services. Proposed: keep `js-debug` (it's the JS/TS
+      debugger) and drop the other two.
+
+## 3. Other removals the owner chose
+- [ ] Integrated browser: `platform/browserView`, `workbench/services/browserView`, `workbench/contrib/browserView`,
+      `platform/webContentExtractor`, `extensions/simple-browser`.
+- [ ] Screenshot tool: `workbench/contrib/screenshotTool`.
+- [ ] Process explorer: `workbench/contrib/processExplorer`, `platform/process`, `workbench/services/process`.
+- [ ] Remote development: `server/`, `/remote` (server package), `workbench/contrib/remote`,
+      `extensions/vscode-test-resolver`, `/src/server-main.ts`, `/src/server-cli.ts`,
+      `/src/bootstrap-server.ts`. **Keep** the local abstractions the core still calls
+      (`IRemoteAgentService` returning "no remote", `platform/remote/common` types) until typecheck
+      shows they can go too.
+- [ ] Extra themes: `extensions/theme-{abyss,kimbie-dark,monokai,monokai-dimmed,quietlight,red,solarized-dark,solarized-light,tomorrow-night-blue,modern-icons}`.
+      **Keep** `extensions/theme-defaults` (Dark/Light Modern + High Contrast, needed for accessibility)
+      and `extensions/theme-seti` (file icons). More themes install from Open VSX.
+- [ ] Profiles: `workbench/contrib/userDataProfile` (UI, profile switcher, import/export). **Keep**
+      `platform/userDataProfile` / `workbench/services/userDataProfile` reduced to the single default
+      profile. Nearly every service is wired through it.
+- [ ] Update: reduce `platform/update` + `workbench/contrib/update` to "Check for Updates…" and the
+      restart notification, backed by the Rust updater (PLAN step 10). Delete the Electron/Squirrel
+      implementations (`updateService.darwin.ts`, `updateService.win32.ts`, …).
+
+## 4. Electron itself (as the Rust port replaces it)
+- [ ] `electron-main` and `electron-utility` folders, each one deleted once its Rust replacement
+      lands (map in ARCHITECTURE.md). Last: `/src/main.ts`, `/src/mainImpl.ts`, `code/electron-main`.
+- [ ] Electron packaging in `/build` (`/build/gulpfile.vscode.ts` Electron parts, `/build/lib/electron.ts`,
+      `/build/darwin`, `/build/win32`, `/build/linux`, `/build/azure-pipelines`).
+- [ ] Native addons replaced or no longer needed: `@vscode/spdlog`, `@vscode/sqlite3` (Rust storage),
+      `@parcel/watcher` (Rust `notify`), `native-keymap`, `kerberos`, `@vscode/windows-*`, `@vscode/deviceid`, `@vscode/sudo-prompt`.
+- [ ] `scripts/audit-electron-usage.mjs` reports **zero** files importing `electron`.

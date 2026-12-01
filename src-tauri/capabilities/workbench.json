@@ -1,0 +1,10 @@
+{
+	"$schema": "../gen/schemas/desktop-schema.json",
+	"identifier": "workbench",
+	"description": "The workbench page is served from vscode-file://, which Tauri treats as a remote origin, so it must be allowed explicitly to reach the IPC commands.",
+	"windows": ["*"],
+	"remote": {
+		"urls": ["vscode-file://*"]
+	},
+	"permissions": ["core:default", "core:webview:allow-set-webview-zoom"]
+}
