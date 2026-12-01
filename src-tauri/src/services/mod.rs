@@ -1,0 +1,21 @@
+//! Main-process services the workbench reaches over `ChannelServer` (docs/ARCHITECTURE.md,
+//! "Main-process services: upstream → Rust"). Each keeps upstream's channel, command and event
+//! names, argument and return shapes, and error names.
+
+pub mod files;
+pub mod logger;
+pub mod storage;
+
+use std::path::PathBuf;
+
+use vscode_ipc::CallError;
+
+/// The file system path of a `file:` `UriComponents`. The local window's URI transformer is the
+/// identity (upstream `DefaultURITransformer`), so `path` is the path.
+/// shortcut: Unix paths only; Windows needs `/c:/x` → `c:\x` when Windows support lands.
+pub fn file_path(uri: &serde_json::Value) -> Result<PathBuf, CallError> {
+	match (uri["scheme"].as_str(), uri["path"].as_str()) {
+		(Some("file"), Some(path)) => Ok(PathBuf::from(path)),
+		_ => Err(CallError::message(format!("Expected a file URI, got {uri}"))),
+	}
+}

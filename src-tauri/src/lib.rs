@@ -4,13 +4,15 @@
 
 mod ipc;
 mod protocol;
+mod services;
+mod shell_env;
+mod window_config;
 
 use std::path::PathBuf;
 
 use tauri::{WebviewUrl, WebviewWindowBuilder};
 
 const PRELOAD: &str = include_str!("../../preload/preload.js");
-const WORKBENCH: &str = "out/vs/code/electron-browser/workbench/workbench.html";
 
 /// Where `out/`, `extensions/` and `node_modules/` live.
 /// shortcut: dev builds use the repo checkout; switch to the bundle's resource dir when packaging lands.
@@ -26,7 +28,7 @@ fn app_root() -> PathBuf {
 fn boot_info(app_root: &std::path::Path) -> serde_json::Value {
 	serde_json::json!({
 		"platform": match std::env::consts::OS { "macos" => "darwin", "windows" => "win32", os => os },
-		"arch": match std::env::consts::ARCH { "aarch64" => "arm64", "x86_64" => "x64", arch => arch },
+		"arch": node_arch(),
 		"env": std::env::vars().collect::<std::collections::HashMap<_, _>>(),
 		"execPath": std::env::current_exe().ok(),
 		"appRoot": app_root,
@@ -35,18 +37,34 @@ fn boot_info(app_root: &std::path::Path) -> serde_json::Value {
 	})
 }
 
+/// Node's name for the CPU architecture (`process.arch`).
+fn node_arch() -> &'static str {
+	match std::env::consts::ARCH {
+		"aarch64" => "arm64",
+		"x86_64" => "x64",
+		arch => arch,
+	}
+}
+
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
+	if window_config::DEV {
+		// SAFETY: no other threads exist yet. Like upstream's scripts/code.sh, so the workbench and
+		// the Node processes it starts know they run out of sources.
+		unsafe { std::env::set_var("VSCODE_DEV", "1") };
+	}
 	let root = app_root();
+	let main = window_config::Main::new(root.clone()).expect("user data folder is writable");
+	let url = format!("vscode-file://vscode-app{}", main.workbench_html().display());
 	let roots = vec![root.clone()];
 	let preload = PRELOAD.replace("__TENACITY_BOOT__", &boot_info(&root).to_string());
 
 	tauri::Builder::default()
 		.manage(ipc::Servers::default())
+		.manage(main)
 		.register_uri_scheme_protocol("vscode-file", move |_ctx, request| protocol::handle(request, &roots))
 		.invoke_handler(tauri::generate_handler![ipc::vscode_hello, ipc::vscode_message, ipc::vscode_invoke, ipc::vscode_send])
 		.setup(move |app| {
-			let url = format!("vscode-file://vscode-app{}", root.join(WORKBENCH).display());
 			let builder = WebviewWindowBuilder::new(app, "main", WebviewUrl::CustomProtocol(url.parse()?))
 				.title("Tenacity OSS")
 				.inner_size(1200.0, 800.0)

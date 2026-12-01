@@ -4,7 +4,7 @@
 //!   events go back as raw bytes over the Tauri `Channel` the preload passes in.
 //! - `vscode_message` (Electron: `vscode:message`) carries one binary RPC message (raw body).
 //! - `vscode_invoke` / `vscode_send` carry the handful of named `vscode:*` channels
-//!   (inventory in docs/AUDIT.md). None are ported yet; they fail loudly.
+//!   (inventory in docs/AUDIT.md). Unported ones fail loudly.
 
 use std::collections::HashMap;
 use std::sync::{Arc, Mutex};
@@ -13,11 +13,13 @@ use tauri::ipc::{Channel, InvokeBody, InvokeResponseBody, Request};
 use tauri::{State, WebviewWindow};
 use vscode_ipc::ChannelServer;
 
+use crate::window_config::Main;
+
 #[derive(Default)]
 pub struct Servers(Mutex<HashMap<String, Arc<ChannelServer>>>);
 
 #[tauri::command]
-pub fn vscode_hello(window: WebviewWindow, servers: State<'_, Servers>, on_message: Channel<InvokeResponseBody>) {
+pub fn vscode_hello(window: WebviewWindow, servers: State<'_, Servers>, main: State<'_, Main>, on_message: Channel<InvokeResponseBody>) {
 	let ctx = format!("window:{}", window.label());
 	let runtime = match tauri::async_runtime::handle() {
 		tauri::async_runtime::RuntimeHandle::Tokio(handle) => handle,
@@ -25,8 +27,11 @@ pub fn vscode_hello(window: WebviewWindow, servers: State<'_, Servers>, on_messa
 	let server = ChannelServer::new(ctx, runtime, move |bytes| {
 		let _ = on_message.send(InvokeResponseBody::Raw(bytes));
 	});
-	// Channels get registered here as they are ported, e.g.
-	// server.register("storage", Arc::new(services::storage::Channel::new(..)));
+	// Channels get registered here as they are ported.
+	let shared_data_dir = dirs::home_dir().unwrap_or_default().join(main.product["sharedDataFolderName"].as_str().unwrap_or(".tenacity-oss-shared"));
+	server.register("logger", Arc::new(crate::services::logger::Channel::default()));
+	server.register("storage", Arc::new(crate::services::storage::Channel::new(&main.user_data_dir, &shared_data_dir)));
+	server.register("localFilesystem", Arc::new(crate::services::files::Channel::default()));
 	// A reload sends `vscode:hello` again; replacing the server drops the old subscriptions.
 	servers.0.lock().unwrap().insert(window.label().to_owned(), server);
 }
@@ -40,10 +45,15 @@ pub fn vscode_message(window: WebviewWindow, servers: State<'_, Servers>, reques
 	server.handle(bytes).map_err(|e| e.to_string())
 }
 
+// async: Tauri runs sync commands on the main thread, and fetchShellEnv can take seconds.
 #[tauri::command]
-pub fn vscode_invoke(channel: String, args: Vec<serde_json::Value>) -> Result<serde_json::Value, String> {
-	let _ = args;
-	Err(format!("Tenacity: IPC channel '{channel}' is not implemented yet"))
+pub async fn vscode_invoke(window: WebviewWindow, main: State<'_, Main>, channel: String) -> Result<serde_json::Value, String> {
+	match channel.as_str() {
+		// shortcut: one window, id 1; numbered windows come with multi-window support (step 6).
+		"vscode:windowConfig" => Ok(main.window_config(1, window.theme().map_err(|e| e.to_string())? == tauri::Theme::Dark)),
+		"vscode:fetchShellEnv" => Ok(serde_json::to_value(crate::shell_env::get()).unwrap()),
+		_ => Err(format!("Tenacity: IPC channel '{channel}' is not implemented yet")),
+	}
 }
 
 #[tauri::command]

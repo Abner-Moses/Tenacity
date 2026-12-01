@@ -734,7 +734,8 @@ import { getPartsSplashColors, getPartsSplashLayoutMetrics, getPartsSplashPartRa
 				// locations, we try to help the browser to
 				// initialize canvas when it is idle, right
 				// before we wait for the scripts to be loaded.
-				window.requestIdleCallback(() => {
+				// Tenacity: WebKit has no requestIdleCallback; the canvas warm-up is a Chromium tweak.
+				window.requestIdleCallback?.(() => {
 					const canvas = document.createElement('canvas');
 					const context = canvas.getContext('2d');
 					context?.clearRect(0, 0, canvas.width, canvas.height);
