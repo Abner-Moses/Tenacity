@@ -169,7 +169,7 @@ fn css_modules(out: &Path) -> Vec<String> {
 }
 
 /// Node's `os.release()` and `os.hostname()`.
-fn uname() -> (String, String) {
+pub fn uname() -> (String, String) {
 	#[cfg(unix)]
 	// SAFETY: `uname` fills a zeroed struct of NUL-terminated C strings.
 	unsafe {

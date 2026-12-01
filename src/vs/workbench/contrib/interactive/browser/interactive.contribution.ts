@@ -534,11 +534,6 @@ registerAction2(class extends Action2 {
 					return;
 				}
 
-				const ctrl = InlineChatController.get(editorControl.activeCodeEditor);
-				if (ctrl) {
-					ctrl.acceptSession();
-				}
-
 				historyService.replaceLast(notebookDocument.uri, value);
 				historyService.addToHistory(notebookDocument.uri, '');
 				textModel.setValue('');

@@ -19,16 +19,12 @@ export class EmptyCellEditorHintContribution extends EmptyTextEditorHintContribu
 		editor: ICodeEditor,
 		@IEditorService private readonly _editorService: IEditorService,
 		@IConfigurationService configurationService: IConfigurationService,
-		@IInlineChatSessionService inlineChatSessionService: IInlineChatSessionService,
-		@IChatAgentService chatAgentService: IChatAgentService,
 		@IInstantiationService instantiationService: IInstantiationService,
 		@IEditorResolverService editorResolverService: IEditorResolverService,
 	) {
 		super(
 			editor,
 			configurationService,
-			inlineChatSessionService,
-			chatAgentService,
 			instantiationService,
 			editorResolverService,
 		);

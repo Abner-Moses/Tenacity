@@ -13,13 +13,14 @@ use tauri::ipc::{Channel, InvokeBody, InvokeResponseBody, Request};
 use tauri::{State, WebviewWindow};
 use vscode_ipc::ChannelServer;
 
+use crate::services::native_host::NativeHost;
 use crate::window_config::Main;
 
 #[derive(Default)]
 pub struct Servers(Mutex<HashMap<String, Arc<ChannelServer>>>);
 
 #[tauri::command]
-pub fn vscode_hello(window: WebviewWindow, servers: State<'_, Servers>, main: State<'_, Main>, on_message: Channel<InvokeResponseBody>) {
+pub fn vscode_hello(window: WebviewWindow, servers: State<'_, Servers>, main: State<'_, Main>, native_host: State<'_, Arc<NativeHost>>, on_message: Channel<InvokeResponseBody>) {
 	let ctx = format!("window:{}", window.label());
 	let runtime = match tauri::async_runtime::handle() {
 		tauri::async_runtime::RuntimeHandle::Tokio(handle) => handle,
@@ -31,6 +32,7 @@ pub fn vscode_hello(window: WebviewWindow, servers: State<'_, Servers>, main: St
 	let shared_data_dir = dirs::home_dir().unwrap_or_default().join(main.product["sharedDataFolderName"].as_str().unwrap_or(".tenacity-oss-shared"));
 	server.register("logger", Arc::new(crate::services::logger::Channel::default()));
 	server.register("storage", Arc::new(crate::services::storage::Channel::new(&main.user_data_dir, &shared_data_dir)));
+	server.register("nativeHost", Arc::new(crate::services::native_host::Channel(native_host.inner().clone())));
 	server.register("localFilesystem", Arc::new(crate::services::files::Channel::default()));
 	// A reload sends `vscode:hello` again; replacing the server drops the old subscriptions.
 	servers.0.lock().unwrap().insert(window.label().to_owned(), server);

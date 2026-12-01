@@ -507,8 +507,7 @@ registerAction2(class ExecuteCellSelectBelow extends NotebookCellAction {
 			title: localize('notebookActions.executeAndSelectBelow', "Execute Notebook Cell and Select Below"),
 			keybinding: {
 				when: ContextKeyExpr.and(
-					NOTEBOOK_CELL_LIST_FOCUSED,
-					CTX_INLINE_CHAT_FOCUSED.negate()
+					NOTEBOOK_CELL_LIST_FOCUSED
 				),
 				primary: KeyMod.Shift | KeyCode.Enter,
 				weight: NOTEBOOK_EDITOR_WIDGET_ACTION_WEIGHT

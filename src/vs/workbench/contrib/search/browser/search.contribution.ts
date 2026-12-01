@@ -43,7 +43,6 @@ registerSingleton(ISearchViewModelWorkbenchService, SearchViewModelWorkbenchServ
 
 searchWidgetContributions();
 
-registerWorkbenchContribution2(SearchChatContextContribution.ID, SearchChatContextContribution, WorkbenchPhase.AfterRestored);
 
 AccessibleViewRegistry.register(new SearchAccessibilityHelp());
 

@@ -66,7 +66,6 @@ export class SymbolsQuickAccessProvider extends PickerQuickAccessProvider<ISymbo
 		@IEditorService private readonly editorService: IEditorService,
 		@IConfigurationService private readonly configurationService: IConfigurationService,
 		@ICodeEditorService private readonly codeEditorService: ICodeEditorService,
-		@IChatWidgetService private readonly chatWidgetService: IChatWidgetService,
 		@IEditorGroupsService private readonly editorGroupService: IEditorGroupsService
 	) {
 		super(SymbolsQuickAccessProvider.PREFIX, {
@@ -214,26 +213,6 @@ export class SymbolsQuickAccessProvider extends PickerQuickAccessProvider<ISymbo
 					return TriggerAction.CLOSE_PICKER;
 				},
 				accept: async (keyMods, event) => this.openSymbol(provider, symbol, token, { keyMods, preserveFocus: event.inBackground, forcePinned: event.inBackground }),
-				attach: (keyMods, event) => {
-					// Only support adding context to chat when shift is pressed
-					if (keyMods.shift) {
-						const widget = this.chatWidgetService.lastFocusedWidget;
-						if (widget) {
-							const entry: ISymbolVariableEntry = {
-								kind: 'symbol',
-								id: JSON.stringify({ uri: symbolUri.toString(), range: symbol.location.range }),
-								name: symbol.name,
-								value: symbol.location,
-								symbolKind: symbol.kind,
-							};
-							widget.attachmentModel.addContext(entry);
-						}
-						return;
-					}
-
-					// Fallback to accept behavior.
-					this.openSymbol(provider, symbol, token, { keyMods, preserveFocus: event.inBackground, forcePinned: event.inBackground });
-				},
 			});
 
 		}

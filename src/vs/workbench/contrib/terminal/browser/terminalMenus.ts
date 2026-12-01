@@ -37,17 +37,6 @@ export const enum TerminalMenuBarGroup {
 }
 
 /**
- * True when a dictation engine is available for the terminal: either the
- * built-in on-device engine (with AI features enabled) or the speech
- * extension's provider. Used to gate the "Start Dictation" context menu entry
- * so it only shows when dictation can actually be started.
- */
-const TerminalDictationAvailable = ContextKeyExpr.or(
-	HasSpeechProvider,
-	ContextKeyExpr.and(ChatContextKeys.enabled, ChatContextKeys.speechToTextConfigured)
-);
-
-/**
  * Where the context menu of a terminal editor's tab offers to move it into the panel: not in a window with layout modes,
  * which keeps its terminals in a part of its own, while the panel is the main window's.
  */
@@ -197,18 +186,6 @@ export function setupTerminalMenus(): void {
 					order: 3
 				}
 			},
-			{
-				id: MenuId.TerminalInstanceContext,
-				item: {
-					command: {
-						id: TerminalCommandId.StartVoice,
-						title: localize('workbench.action.terminal.startVoiceContext', "Start Dictation"),
-					},
-					group: TerminalContextMenuGroup.Edit,
-					order: 4,
-					when: ContextKeyExpr.and(TerminalDictationAvailable, TerminalContextKeys.terminalDictationInProgress.toNegated())
-				}
-			},
 		]
 	);
 
@@ -316,18 +293,6 @@ export function setupTerminalMenus(): void {
 					},
 					group: TerminalContextMenuGroup.Edit,
 					order: 3
-				}
-			},
-			{
-				id: MenuId.TerminalEditorInstanceContext,
-				item: {
-					command: {
-						id: TerminalCommandId.StartVoice,
-						title: localize('workbench.action.terminal.startVoiceContext', "Start Dictation"),
-					},
-					group: TerminalContextMenuGroup.Edit,
-					order: 4,
-					when: ContextKeyExpr.and(TerminalDictationAvailable, TerminalContextKeys.terminalDictationInProgress.toNegated())
 				}
 			},
 			{
@@ -562,32 +527,6 @@ export function setupTerminalMenus(): void {
 					isHiddenByDefault: true
 				},
 			},
-			{
-				id: MenuId.ViewTitle,
-				item: {
-					command: {
-						id: TerminalCommandId.StartVoice,
-						title: localize('workbench.action.terminal.startVoice', "Start Dictation"),
-					},
-					group: 'navigation',
-					order: 9,
-					when: ContextKeyExpr.and(ContextKeyExpr.equals('view', TERMINAL_VIEW_ID), TerminalContextKeys.terminalDictationInProgress.toNegated()),
-					isHiddenByDefault: true
-				},
-			},
-			{
-				id: MenuId.ViewTitle,
-				item: {
-					command: {
-						id: TerminalCommandId.StopVoice,
-						title: localize('workbench.action.terminal.stopVoice', "Stop Dictation"),
-					},
-					group: 'navigation',
-					order: 9,
-					when: ContextKeyExpr.and(ContextKeyExpr.equals('view', TERMINAL_VIEW_ID), TerminalContextKeys.terminalDictationInProgress),
-					isHiddenByDefault: true
-				},
-			},
 		]
 	);
 
@@ -792,28 +731,6 @@ export function setupTerminalMenus(): void {
 			group: 'navigation',
 			order: 8,
 			when: ResourceContextKey.Scheme.isEqualTo(Schemas.vscodeTerminal),
-			isHiddenByDefault: true
-		});
-		MenuRegistry.appendMenuItem(menuId, {
-			command: {
-				id: TerminalCommandId.StartVoice,
-				title: localize('workbench.action.terminal.startVoiceEditor', "Start Dictation"),
-				icon: Codicon.mic
-			},
-			group: 'navigation',
-			order: 9,
-			when: ContextKeyExpr.and(ResourceContextKey.Scheme.isEqualTo(Schemas.vscodeTerminal), TerminalContextKeys.terminalDictationInProgress.negate()),
-			isHiddenByDefault: true
-		});
-		MenuRegistry.appendMenuItem(menuId, {
-			command: {
-				id: TerminalCommandId.StopVoice,
-				title: localize('workbench.action.terminal.stopVoiceEditor', "Stop Dictation"),
-				icon: Codicon.run
-			},
-			group: 'navigation',
-			order: 10,
-			when: ContextKeyExpr.and(ResourceContextKey.Scheme.isEqualTo(Schemas.vscodeTerminal), HasSpeechProvider, TerminalContextKeys.terminalDictationInProgress),
 			isHiddenByDefault: true
 		});
 	}

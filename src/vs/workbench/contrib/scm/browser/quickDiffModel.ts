@@ -138,7 +138,6 @@ export class QuickDiffModel extends Disposable {
 		@IEditorWorkerService private readonly editorWorkerService: IEditorWorkerService,
 		@IConfigurationService private readonly configurationService: IConfigurationService,
 		@ITextModelService private readonly textModelResolverService: ITextModelService,
-		@IChatEditingService private readonly _chatEditingService: IChatEditingService,
 		@IProgressService private readonly progressService: IProgressService,
 		@IWorkbenchEnvironmentService private readonly environmentService: IWorkbenchEnvironmentService
 	) {
@@ -168,16 +167,6 @@ export class QuickDiffModel extends Disposable {
 
 		this._register(this.quickDiffService.onDidChangeQuickDiffProviders(() => this.triggerDiff()));
 
-		this._register(autorun(reader => {
-			for (const session of this._chatEditingService.editingSessionsObs.read(reader)) {
-				reader.store.add(autorun(r => {
-					for (const entry of session.entries.read(r)) {
-						entry.state.read(r); // signal
-					}
-					this.triggerDiff();
-				}));
-			}
-		}));
 
 		this.triggerDiff();
 	}
@@ -425,12 +414,6 @@ export class QuickDiffModel extends Disposable {
 		}
 		const uri = this._model.resource;
 
-		// disable dirty diff when doing chat edits
-		const isBeingModifiedByChatEdits = this._chatEditingService.editingSessionsObs.get()
-			.some(session => session.getEntry(uri)?.state.get() === ModifiedFileEntryState.Modified);
-		if (isBeingModifiedByChatEdits) {
-			return Promise.resolve([]);
-		}
 
 		const isSynchronized = this._model.textEditorModel ? shouldSynchronizeModel(this._model.textEditorModel) : undefined;
 		return this.quickDiffService.getQuickDiffs(uri, this._model.getLanguageId(), isSynchronized);
