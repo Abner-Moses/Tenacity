@@ -34,6 +34,8 @@ fn boot_info(app_root: &std::path::Path) -> serde_json::Value {
 		"appRoot": app_root,
 		// No `electron` key, on purpose: platform.ts then treats us as native but not Electron.
 		"versions": { "tenacity": env!("CARGO_PKG_VERSION") },
+		// Tenacity-only: lets the preload forward renderer errors to stderr in debug builds (W28).
+		"dev": window_config::DEV,
 	})
 }
 

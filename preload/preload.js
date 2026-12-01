@@ -11,6 +11,21 @@
 	const boot = __TENACITY_BOOT__;
 	const { invoke, Channel } = window.__TAURI__.core;
 
+	// Debug builds: copy renderer errors to the terminal (`[renderer]` lines on stderr), because the
+	// WKWebView console is only visible in Safari's Web Inspector (docs/WORKAROUNDS.md W28).
+	if (boot.dev) {
+		const text = x => x instanceof Error ? (x.stack || String(x)) : typeof x === 'string' ? x : (() => { try { return JSON.stringify(x); } catch { return String(x); } })();
+		for (const level of ['error', 'warn']) {
+			const original = console[level].bind(console);
+			console[level] = (...args) => {
+				original(...args);
+				invoke('vscode_send', { channel: 'vscode:rendererLog', args: [level, ...args.map(text)] }).catch(() => { });
+			};
+		}
+		window.addEventListener('error', e => console.error('[uncaught]', e.message, `${e.filename}:${e.lineno}`, e.error));
+		window.addEventListener('unhandledrejection', e => console.error('[unhandled rejection]', e.reason));
+	}
+
 	function validateIPC(channel) {
 		if (!channel?.startsWith('vscode:')) {
 			throw new Error(`Unsupported event IPC channel '${channel}'`);

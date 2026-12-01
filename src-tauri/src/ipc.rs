@@ -58,6 +58,9 @@ pub async fn vscode_invoke(window: WebviewWindow, main: State<'_, Main>, channel
 
 #[tauri::command]
 pub fn vscode_send(channel: String, args: Vec<serde_json::Value>) {
-	let _ = args;
-	eprintln!("Tenacity: ignoring IPC message on unported channel '{channel}'");
+	match channel.as_str() {
+		// Debug builds only: the preload forwards console errors here (W28).
+		"vscode:rendererLog" => eprintln!("[renderer] {}", args.iter().map(|a| a.as_str().map_or_else(|| a.to_string(), str::to_owned)).collect::<Vec<_>>().join(" ")),
+		_ => eprintln!("Tenacity: ignoring IPC message on unported channel '{channel}' {args:?}"),
+	}
 }
