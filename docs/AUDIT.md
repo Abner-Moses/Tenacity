@@ -87,3 +87,13 @@ Add facts you learn while porting here, dated, one line each.
 - 2026-12-01: `product.json` keys `serverApplicationName`, `serverDataFolderName` and
   `tunnelApplicationName` are read only by code that's being stripped (remote server, agent host,
   tunnels, chat/MCP sandboxes), so removing them is safe once that code is gone.
+- 2026-12-01 (macOS 27, arm64): `cargo test --workspace` green. Node 24 from Homebrew's keg-only
+  `node@24` (24.23.0; `preinstall` accepts any 24.x ≥ .nvmrc). `pnpm install` ≈ 3 min cold, needs the
+  W16 override; native addons (`spdlog`, `sqlite3`, `node-pty`, `@parcel/watcher`, `native-keymap`)
+  load in plain Node. No Electron binary is installed (`preinstall` still fetches Electron *headers*).
+- 2026-12-01: `postinstall` linked `.claude/` to the deleted `.github/copilot-instructions.md` and set
+  `blame.ignoreRevsFile` to the deleted `.git-blame-ignore-revs`; both removed from `build/npm/postinstall.ts`.
+- 2026-12-01: `pnpm run compile` (client + copilot) takes **55 s** on an M-series Mac, 0 errors.
+- 2026-12-01: **WKWebView loads ES modules over `vscode-file://`** (the risk in PLAN 2.4 is retired):
+  `workbench.html` → `workbench.js` (`type="module"`) → its `import` of `partsSplash.js` are all
+  served; the window then waits on `vscode:windowConfig` as expected.

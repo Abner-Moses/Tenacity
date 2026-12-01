@@ -8,7 +8,7 @@ Status: `done`, `planned` (decided, not built), `dropped`.
 | # | script | what it does | status |
 |---|---|---|---|
 | S1 | `scripts/audit-electron-usage.mjs` | Scans `src/` and writes `docs/electron-api-inventory.md`: Electron APIs per file, IPC channels, protocol handlers, process forks, native addons. The list must shrink to zero by the end of the port. | done |
-| S2 | `scripts/install.mjs` | Only if two env vars aren't enough: install without Electron and build native addons for Node 24 (PLAN step 2). | planned |
+| S2 | `scripts/install.mjs` | Not needed: the `.pnpmfile.mjs` override (W16) does the job. | dropped |
 | S3 | `scripts/stage-resources.mjs` | Copy `out/`, built-in extensions, production `node_modules`, Node and Ruff/ty binaries into the app bundle (PLAN step 11). | planned |
 | S4 | `scripts/fetch-python-tools.mjs` | Download pinned Ruff/ty release binaries and check their `.sha256` (PLAN step 9). | planned |
 
@@ -31,7 +31,7 @@ Status: `done`, `planned` (decided, not built), `dropped`.
 | W13 | helper processes | `utilityProcess` / `process.parentPort` are Electron-only | Extension host uses its existing named-pipe mode; shared process and pty host get a small `parentPort` polyfill | PLAN step 7 | planned |
 | W14 | webviews | WebKit won't run service workers on custom schemes | Serve webviews from a token-protected loopback HTTP origin | PLAN step 8 | planned |
 | W15 | drag & drop | `webUtils.getPathForFile` isn't available in WebKit | Use paths from Tauri's native drag-drop event (returns `''` until then) | `preload/preload.js` | planned |
-| W16 | native addons | `package.json#nativeBuild` targets the Electron 43 ABI | Build them for Node 24 instead | PLAN step 2 | planned |
+| W16 | native addons | `package.json#nativeBuild` targets the Electron 43 ABI, and pnpm's `extraEnv` overrides any `npm_config_*` env vars, so env vars alone can't retarget it | `.pnpmfile.mjs` overrides `npm_config_runtime/target/disturl` to Node (`.nvmrc`). `nativeBuild` stays "electron" only because `build/lib/electron.ts` (Electron packaging, imported by every gulp run) reads it. Flip `nativeBuild` to node and drop the override when that file is stripped | `.pnpmfile.mjs` | done |
 | W17 | shell env | macOS GUI apps don't inherit the login shell's environment | `vscode:fetchShellEnv` runs `$SHELL -ilc env` in Rust (as upstream's `shellEnv.ts` does in Node) | PLAN step 5 | planned |
 | W18 | Chromium-only main APIs | `contentTracing`, `crashReporter`, `desktopCapturer`, GPU info have no equivalent | Dropped with the features that used them (process explorer, screenshot tool, …) | STRIPPED.md | planned |
 | W19 | ext API compatibility | Third-party extensions may call `vscode.chat` / `vscode.lm` | Keep those namespaces as inert no-ops after removing AI | STRIPPED.md group 1 | planned |

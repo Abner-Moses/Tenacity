@@ -20,7 +20,7 @@ Status key: ✅ done · ◐ partly done · ☐ not started
 **Gate (passed on Linux, needs a first macOS run):** `cargo test --workspace` green; the app
 starts and serves `vscode-file://`.
 
-## ☐ Step 2: Toolchain and baseline compile
+## ✅ Step 2: Toolchain and baseline compile
 1. Install Node 24.22.3 (`.nvmrc`) and `corepack enable` (pnpm comes from `package.json#packageManager`).
 2. `ELECTRON_SKIP_BINARY_DOWNLOAD=1 pnpm install`. Native addons must build for **Node**, not
    Electron 43. Set `npm_config_runtime=node` and `npm_config_target=24.22.3`, or remove the
@@ -34,6 +34,7 @@ starts and serves `vscode-file://`.
    origin served by Rust before going further.
 
 **Gate:** `out/` builds; the workbench HTML and JS load in the Tauri window on macOS.
+*Passed 2026-12-01 on macOS (details in AUDIT.md findings).*
 
 ## ☐ Step 3: Strip
 Follow `STRIPPED.md` group by group (AI → Microsoft cloud → other removals). Don't port
