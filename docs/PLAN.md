@@ -46,8 +46,10 @@ anything you're about to delete.
 **Gate per group:** `pnpm run compile`, `pnpm run valid-layers-check`, the touched unit tests.
 
 ## ◐ Step 4: Branding
-Done: `product.json`, `tauri.conf.json` (name, bundle id, copyright), placeholder icon.
-Left: app icon artwork (owner), the About dialog text and copyright, the welcome page wording,
+Done: `product.json`, `tauri.conf.json` (name, bundle id, copyright), **app icon** (2026-12-01: the owner's
+pixel-art lighthouse, cleaned up: smooth rounded corners, Apple's 824/1024 icon grid, C2PA metadata removed;
+sources `resources/tenacity/logo-{day,night}.svg`, app icon = day version in `src-tauri/icons/icon.{png,icns}`).
+Left: the About dialog text and copyright, the welcome page wording,
 and any remaining "Code - OSS" / "Visual Studio Code" strings the user can see
 (`grep -rn "Code - OSS\|Visual Studio Code" src/vs --include=*.ts`).
 

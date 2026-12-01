@@ -14,7 +14,7 @@
 		"targets": ["app", "dmg"],
 		"category": "DeveloperTool",
 		"copyright": "© Continuum",
-		"icon": ["icons/icon.png"],
+		"icon": ["icons/icon.png", "icons/icon.icns"],
 		"macOS": {
 			"minimumSystemVersion": "12.0"
 		}
