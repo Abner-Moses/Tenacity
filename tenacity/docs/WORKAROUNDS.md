@@ -17,6 +17,7 @@ port. Add an entry **when you make the change**. Status values: `done`, `planned
 | # | area | problem | workaround | upstream files touched | status |
 |---|---|---|---|---|---|
 | W1 | repo | Pushing the full 100k-commit history of microsoft/vscode is impractical here | Imported a squashed snapshot; SHA in `tenacity/UPSTREAM` | none | done |
+| W1b | repo | Upstream stores 2 Copilot simulation-test fixtures (`extensions/copilot/test/simulation/cache/*.sqlite`) in Git LFS. A source snapshot only has the pointer files, and GitHub's LFS pre-push check rejects them. | Left those 2 files out of the snapshot (documented in the import commit). They are only used by Copilot simulation tests. `test/monaco/dist/core.html` is gitignored upstream but tracked, so it was force-added. | none | done |
 | W2 | platform detection | `platform.ts` sets `isElectron` from `process.versions.electron` | preload exposes `process.versions` without `electron`, so `isNative` is true and `isElectron` is false | none (pending audit of `isElectron` callers) | planned |
 | W3 | module resolution | upstream main/utility code does `import … from 'electron'` | Node `module.register` resolve hook maps `electron` → `tenacity/electron-shim` | none | planned |
 | W4 | IPC | Tauri has no MessagePort transfer between processes | host-brokered port pairs; DOM `MessageChannel` pumped over a Tauri binary `Channel` in the renderer, `MessagePortMain`-like emitter in Node | none | planned |
