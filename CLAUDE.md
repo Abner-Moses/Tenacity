@@ -25,7 +25,9 @@ That means: pick up the next unfinished task without asking. Do this, in order:
 
 Codex/GPT agents work from `AGENTS.md` and their own task list `docs/CODEX-ROADMAP.md` (ROADMAP
 items 1.4a–1.5b and 3.6 belong to Codex: don't take them unless HANDOFF says Codex is not active).
-Bad agent work at any scale: `docs/RECOVERY.md`. Only Claude Opus or the owner creates `safe/` tags. Their
+Branches: Claude pushes only to `claude/*`, Codex only to `codex/*`; claim an item by pushing
+`claude/<item-id>-<slug>` first, and merge `codex/main` into the main line only after review
+(`docs/BRANCHES.md`, mandatory). Bad agent work at any scale: `docs/RECOVERY.md`. Only Claude Opus or the owner creates `safe/` tags. Their
 commits are prefixed `[codex]`. Use Codex (GPT-6.2 Sol) for well-scoped ROADMAP items with exact
 file lists and hard gates (most strip items, single-channel ports); keep Opus for cross-file
 debugging, the step 5/7 tracer work and reviewing `[codex]` commits.

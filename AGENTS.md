@@ -11,6 +11,8 @@ Run this protocol to the end. Do not stop to ask "should I proceed?": the answer
 1. Read `docs/HANDOFF.md` (where the last agent stopped), then the first unticked item in
    **`docs/CODEX-ROADMAP.md`** (Codex's own task list; never take items from `docs/ROADMAP.md`
    that aren't in it). That item is your task: it names the exact files, the models and the "Done when".
+   **Branches (`docs/BRANCHES.md`, mandatory):** sync `codex/main` with the main line, check the item
+   isn't claimed, claim it as `codex/<item-id>-<slug>`, and work only there. You never push to `claude/*`.
    Then tag the start: `git tag codex/start/$(date +%Y-%m-%d-%H%M) && git push origin --tags`.
 2. Read `CLAUDE.md` sections "Strip conventions", "How to work here" and "Finishing the strip".
 3. `git status`, `git log --oneline -5`, `git stash list`. If the tree is dirty and HANDOFF doesn't
@@ -81,7 +83,7 @@ Answer each line in HANDOFF.md under the item. "Probably" is not an answer.
 
 ## Safety rails
 
-- **Never commit a failing gate** to `claude/great-johnson-yfcc6q`. Unfinished work goes to a branch:
+- **Never push to `claude/*`.** Your integration branch is `codex/main`; never merge a failing gate into it. Unfinished work goes to a branch:
   `git stash push -m "wip: <item>"; git push origin "stash@{0}:refs/heads/wip/<item>"`.
 - **Loop breaker:** if the same error survives 3 fix attempts, stop that item: stash and push it as
   above, write "BLOCKED: <error, what you tried>" in HANDOFF.md, and move to the next item. Don't

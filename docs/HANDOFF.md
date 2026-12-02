@@ -20,6 +20,8 @@ each). The plan itself lives in `docs/ROADMAP.md`; don't duplicate it here.
 - **Open questions for the owner:** (1) is the inert `window.*LinkPresentation*` no-op fine, or should the
   markdown rich-link code go too? (2) remove the leftover `isMachineScoped` /
   `ExtensionInstallSource.SETTINGS_SYNC` now or later?
+- **Active work (claims, see `docs/BRANCHES.md`):** none.
+- **Review findings for Codex:** none.
 - **Blocked:** none.
 - **Last safe tag:** `safe/2026-12-02-opus` (`f1317079`). Recovery: `docs/RECOVERY.md`.
 - **Noticed (not done, out of scope for now):** `openAgentsWindow` / `showAgentsLauncher` stubs in

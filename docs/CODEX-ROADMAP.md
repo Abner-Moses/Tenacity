@@ -5,7 +5,8 @@ marked "→ Codex". That split keeps the two agents out of each other's files. E
 a Sonnet-class task: one clear change, an exact file list, a hard "Done when". Before starting,
 read `AGENTS.md` (protocol, gates, checklist) and CLAUDE.md "Strip conventions".
 
-Per item: tag the start (`docs/RECOVERY.md`), do it, run the four gates, answer the checklist in
+Per item: claim it on its own branch `codex/<item-id>-<slug>` from `codex/main` (`docs/BRANCHES.md`),
+tag the start (`docs/RECOVERY.md`), do it, run the four gates, answer the checklist in
 `docs/HANDOFF.md`, commit `[codex] <prefix>: <what>`, push, tick the box here AND the matching
 ROADMAP box, then the next item. If blocked: follow the loop breaker in AGENTS.md and move on.
 
