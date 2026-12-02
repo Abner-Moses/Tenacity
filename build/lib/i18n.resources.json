@@ -635,10 +635,6 @@
 			"project": "vscode-workbench"
 		},
 		{
-			"name": "vs/workbench/contrib/processExplorer",
-			"project": "vscode-workbench"
-		},
-		{
 			"name": "vs/workbench/contrib/remoteCodingAgents",
 			"project": "vscode-workbench"
 		},

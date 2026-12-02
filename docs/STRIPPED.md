@@ -75,7 +75,7 @@ then run `pnpm run typecheck-client` and work through the errors. Most of the co
 - [x] Integrated browser: `platform/browserView`, `workbench/services/browserView`, `workbench/contrib/browserView`,
       `platform/webContentExtractor`, `extensions/simple-browser`.
 - [x] Screenshot tool: `workbench/contrib/screenshotTool`.
-- [ ] Process explorer: `workbench/contrib/processExplorer`, `platform/process`, `workbench/services/process`.
+- [x] Process explorer: `workbench/contrib/processExplorer`, `platform/process`, `workbench/services/process`.
 - [ ] (non-src part done) Remote development: `server/`, `/remote` (server package), `workbench/contrib/remote`,
       `extensions/vscode-test-resolver`, `/src/server-main.ts`, `/src/server-cli.ts`,
       `/src/bootstrap-server.ts`. **Keep** the local abstractions the core still calls
@@ -129,3 +129,4 @@ then fix `pnpm run typecheck-client` errors by deleting the dependent code.
   Inline-completion telemetry/structured-logger plumbing that only fed the data channel was deleted. Also deleted early (metered coupling): the Electron update implementations in
   `platform/update/electron-main` (abstract/darwin/win32/linux/snap services, scheduler, not-available dialog, win32UpdateType) and the Inno Setup mutex code in `code/electron-main`.
   Gates: typecheck 0, layers OK, compile OK, test-node 10798 passing, only the 14 Gallery failures.
+- 2026-12-02: Process explorer deleted (`contrib/processExplorer`, `platform/process`, `services/process`) plus its main-process channel in `code/electron-main/app.ts`. Gates green as above.

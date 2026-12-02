@@ -149,7 +149,6 @@ import './contrib/splash/browser/splash.contribution.js';
 import './contrib/remote/browser/remoteStartEntry.contribution.js';
 
 // Process Explorer
-import './contrib/processExplorer/browser/processExplorer.web.contribution.js';
 
 // Browser View
 

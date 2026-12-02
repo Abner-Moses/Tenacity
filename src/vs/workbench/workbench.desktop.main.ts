@@ -84,7 +84,6 @@ import './services/extensions/electron-browser/nativeExtensionService.js';
 import '../platform/userDataProfile/electron-browser/userDataProfileStorageService.js';
 import './services/auxiliaryWindow/electron-browser/auxiliaryWindowService.js';
 import '../platform/extensionManagement/electron-browser/extensionsProfileScannerService.js';
-import './services/process/electron-browser/processService.js';
 import './services/power/electron-browser/powerService.js';
 
 import { registerSingleton } from '../platform/instantiation/common/extensions.js';
@@ -128,7 +127,6 @@ import './contrib/extensions/electron-browser/devtoolsExtensionHost.contribution
 import './contrib/surveys/browser/survey.contribution.js';
 
 // Process Explorer
-import './contrib/processExplorer/electron-browser/processExplorer.contribution.js';
 
 // Remote
 import './contrib/remote/electron-browser/remote.contribution.js';

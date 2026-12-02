@@ -258,7 +258,6 @@ import './contrib/debug/browser/debugViewlet.js';
 import './contrib/markers/browser/markers.contribution.js';
 
 // Process Explorer
-import './contrib/processExplorer/browser/processExplorer.contribution.js';
 
 // Merge Editor
 import './contrib/mergeEditor/browser/mergeEditor.contribution.js';
