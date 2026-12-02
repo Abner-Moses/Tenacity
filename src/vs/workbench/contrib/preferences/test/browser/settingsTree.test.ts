@@ -15,7 +15,6 @@ import { ConfigurationScope } from '../../../../../platform/configuration/common
 import { TestConfigurationService } from '../../../../../platform/configuration/test/common/testConfigurationService.js';
 import { IContextMenuService } from '../../../../../platform/contextview/browser/contextView.js';
 import { IManagedSettingsService, NullManagedSettingsService } from '../../../../../platform/policy/common/copilotManagedSettings.js';
-import { IUserDataSyncEnablementService } from '../../../../../platform/userDataSync/common/userDataSync.js';
 import { ISetting } from '../../../../services/preferences/common/preferences.js';
 import { SettingsTarget } from '../../browser/preferencesWidgets.js';
 import { AbstractSettingRenderer, ISettingChangeEvent, SettingTreeRenderers } from '../../browser/settingsTree.js';
@@ -138,7 +137,6 @@ suite('SettingsTree renderer', () => {
 			instantiationService.stub(IManagedSettingsService, new NullManagedSettingsService());
 			instantiationService.stub(IManagedSettingsPresentationService, store.add(instantiationService.createInstance(ManagedSettingsPresentationService)));
 			instantiationService.stub(IExperimentalSettingsService, store.add(new ExperimentalSettingsService()));
-			instantiationService.stub(IUserDataSyncEnablementService, { isEnabled: () => false });
 			const contextMenuService = new class extends TestContextMenuService {
 				delegate: Parameters<IContextMenuService['showContextMenu']>[0] | undefined;
 				override showContextMenu(delegate: Parameters<IContextMenuService['showContextMenu']>[0]): void {

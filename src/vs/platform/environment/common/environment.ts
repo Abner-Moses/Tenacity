@@ -61,7 +61,6 @@ export interface IEnvironmentService {
 	appSharedDataHome: URI;
 
 	// --- settings sync
-	userDataSyncHome: URI;
 	sync: 'on' | 'off' | undefined;
 
 	// --- continue edit session

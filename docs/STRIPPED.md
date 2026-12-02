@@ -49,8 +49,8 @@ then run `pnpm run typecheck-client` and work through the errors. Most of the co
 - [ ] Settings: remove `chat.*` and AI settings. `chat.disableAIFeatures` goes away with them.
 
 ## 2. Microsoft cloud services
-- [ ] Settings Sync: `platform/userDataSync`, `workbench/services/userDataSync`, `workbench/contrib/userDataSync`.
-- [ ] Cloud Changes: `workbench/contrib/editSessions`.
+- [x] Settings Sync: `platform/userDataSync`, `workbench/services/userDataSync`, `workbench/contrib/userDataSync`.
+- [x] Cloud Changes: `workbench/contrib/editSessions`.
 - [x] Remote Tunnels: `platform/remoteTunnel`, `workbench/contrib/remoteTunnel`, `extensions/tunnel-forwarding`, and `/cli` (Microsoft's Rust tunnels CLI).
 - [ ] (non-src part done) Accounts: `extensions/microsoft-authentication`, `extensions/github`, `extensions/github-authentication`,
       `platform/defaultAccount`, `workbench/services/accounts`. **Keep** the core
@@ -120,3 +120,7 @@ then fix `pnpm run typecheck-client` errors by deleting the dependent code.
   the reload of cached configuration defaults after extensions register (`ConfigurationDefaultsReloadContribution`).
   `test/unit/node/index.ts` reads the required Node version from `.nvmrc` (`/remote` is gone).
   Gates: typecheck 0, layers OK, compile OK, test-node 11282 passing, only the 14 known Extension Gallery failures.
+- 2026-12-02: Settings Sync + Cloud Changes deleted together (editSessions imported userDataSync). Also deleted what only they used: profile import/export service and resources
+  (`services/userDataProfile/browser/*Resource.ts`, `userDataProfileInit.ts`, `userDataProfileImportExportService.ts`), the `registerProfileContentHandler` proposed API with the
+  configuration-editing gist handler, `workspaceIdentityService`, `remoteExtensionsInit`, web `SwitchProductQualityContribution`, sync UI in settings editor/extensions view.
+  Kept `IEditSessionIdentityService` (git uses the identity-provider API). Gates: typecheck 0, layers OK, compile OK, test-node only the 14 Gallery failures.
