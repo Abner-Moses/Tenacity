@@ -201,16 +201,6 @@ export class WorkspaceTrustRequestHandler extends Disposable implements IWorkben
 					localize('resourcesTrustFoldersRemoteScope', "Your decision is saved in {0} on this computer and lets agent sessions read, modify, and run commands in these folders on {1}. It does not change any trust settings on the remote environment.", this.productService.nameLong, remoteHostLabel),
 					localize('resourcesTrustWorkspaceRemoteScope', "Your decision is saved in {0} on this computer and lets agent sessions read, modify, and run commands in this workspace on {1}. It does not change any trust settings on the remote environment.", this.productService.nameLong, remoteHostLabel)
 				));
-			} else if (options.uri.scheme === AGENT_HOST_SCHEME) {
-				markdownDetails.push(choose(
-					localize('resourcesTrustUnnamedRemoteEnvironment', "This folder is hosted on a remote agent environment."),
-					localize('resourcesTrustFoldersUnnamedRemoteEnvironment', "These folders are hosted on a remote agent environment."),
-					localize('resourcesTrustWorkspaceUnnamedRemoteEnvironment', "This workspace is hosted on a remote agent environment.")
-				), choose(
-					localize('resourcesTrustUnnamedRemoteScope', "Your decision is saved in {0} on this computer and lets agent sessions read, modify, and run commands in this folder. It does not change any trust settings on the remote environment.", this.productService.nameLong),
-					localize('resourcesTrustFoldersUnnamedRemoteScope', "Your decision is saved in {0} on this computer and lets agent sessions read, modify, and run commands in these folders. It does not change any trust settings on the remote environment.", this.productService.nameLong),
-					localize('resourcesTrustWorkspaceUnnamedRemoteScope', "Your decision is saved in {0} on this computer and lets agent sessions read, modify, and run commands in this workspace. It does not change any trust settings on the remote environment.", this.productService.nameLong)
-				));
 			} else {
 				const sessionsTrustNote = getSessionsWindowTrustNote(this.environmentService, this.productService, isWorkspace, isFolders);
 				if (sessionsTrustNote) {

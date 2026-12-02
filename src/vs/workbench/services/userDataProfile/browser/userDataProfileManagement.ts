@@ -40,7 +40,6 @@ export class UserDataProfileManagementService extends Disposable implements IUse
 		@IConfigurationService private readonly configurationService: IConfigurationService,
 		@IUriIdentityService private readonly uriIdentityService: IUriIdentityService,
 		@ILogService private readonly logService: ILogService,
-		@IAgentsModeService private readonly agentsModeService: IAgentsModeService,
 	) {
 		super();
 		this._register(userDataProfileService.onDidChangeCurrentProfile(e => this.onDidChangeCurrentProfile(e)));
@@ -76,7 +75,7 @@ export class UserDataProfileManagementService extends Disposable implements IUse
 	 * session in Agents mode.
 	 */
 	private getWorkspaceIdentifier(): IAnyWorkspaceIdentifier {
-		return this.agentsModeService.getWindowWorkspace() ?? toWorkspaceIdentifier(this.workspaceContextService.getWorkspace());
+		return toWorkspaceIdentifier(this.workspaceContextService.getWorkspace());
 	}
 
 	private getWorkspaceUri(): URI | undefined {

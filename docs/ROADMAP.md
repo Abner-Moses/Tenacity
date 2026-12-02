@@ -24,15 +24,15 @@ Do this on each new Mac. Commands are from CLAUDE.md "Setup on a new Mac".
 
 ## Level 1: Finish the strip (PLAN step 3) — HIGHEST PRIORITY
 
-Current state: branch `wip/strip` does not build. `pnpm run typecheck-client` shows 59 errors.
-Its progress log is at the end of `docs/STRIPPED.md` on that branch.
+Current state (2026-12-02): the strip is on `claude/great-johnson-yfcc6q` and all four gates pass
+(1.1, 1.2, 1.7–1.10 and 1.13 are done; `wip/strip` is obsolete). Open: 1.3–1.6, one item per commit.
 
 **Warning: do not run `pnpm run compile` until typecheck shows 0 errors.** A compile of half-deleted
 sources leaves `out/` with broken imports. The app then shows an empty window.
 
-- [ ] 1.1 Check out the branch. Run `git fetch && git checkout wip/strip`. Read the progress log at the
+- [x] 1.1 Check out the branch. Run `git fetch && git checkout wip/strip`. Read the progress log at the
   end of `docs/STRIPPED.md`. Done when: `git branch --show-current` prints `wip/strip`.
-- [ ] 1.2 Fix the typecheck errors by DELETING code. Run `pnpm run typecheck-client 2>&1 | grep -c "error TS"`.
+- [x] 1.2 Fix the typecheck errors by DELETING code. Run `pnpm run typecheck-client 2>&1 | grep -c "error TS"`.
   Work on one file at a time. Rules:
   - Delete the code that uses a removed feature.
   - Do not re-create a removed type, constant or service to make an error go away.
@@ -64,10 +64,10 @@ sources leaves `out/` with broken imports. The app then shows an empty window.
   First run `grep -rn "@anthropic-ai/claude-agent-sdk\|@openai/codex\|@modelcontextprotocol/sdk" src build`.
   If a hit is in code you are deleting, delete it first. Then remove the entries from `package.json`.
   Done when: the grep prints no hits and `pnpm install` exits 0.
-- [ ] 1.7 Gate A, typecheck: `pnpm run typecheck-client 2>&1 | grep -c "error TS"` prints `0`.
-- [ ] 1.8 Gate B, layers: `pnpm run valid-layers-check` exits 0.
-- [ ] 1.9 Gate C, compile: `pnpm run compile` exits 0. Only run it now, after 1.7 passes.
-- [ ] 1.10 Gate D, tests: `pnpm run test-node` (about 3 min). Every failure listed must be under the
+- [x] 1.7 Gate A, typecheck: `pnpm run typecheck-client 2>&1 | grep -c "error TS"` prints `0`.
+- [x] 1.8 Gate B, layers: `pnpm run valid-layers-check` exits 0.
+- [x] 1.9 Gate C, compile: `pnpm run compile` exits 0. Only run it now, after 1.7 passes.
+- [x] 1.10 Gate D, tests: `pnpm run test-node` (about 3 min). Every failure listed must be under the
   title "Extension Gallery Service" (there were 14 before the strip; there may be fewer now). Any
   failure under any other title fails the gate: fix it by deleting the test only if it tests a
   removed feature, otherwise fix the code.
@@ -79,7 +79,7 @@ sources leaves `out/` with broken imports. The app then shows an empty window.
 - [ ] 1.12 Tick every finished item in `docs/STRIPPED.md` and add the final log line. Update
   `docs/PLAN.md` step 3 to done, and the "Finishing the strip" section of `CLAUDE.md`.
   Commit with `strip: tick checklist`.
-- [ ] 1.13 Merge `wip/strip` into `claude/great-johnson-yfcc6q`. Run `git checkout claude/great-johnson-yfcc6q`,
+- [x] 1.13 Merge `wip/strip` into `claude/great-johnson-yfcc6q`. Run `git checkout claude/great-johnson-yfcc6q`,
   then `git merge wip/strip`. Run the gates 1.7 to 1.10 again on the merged tree. Then `git push`.
   Done when: all four gates pass on `claude/great-johnson-yfcc6q` and the push succeeds.
 

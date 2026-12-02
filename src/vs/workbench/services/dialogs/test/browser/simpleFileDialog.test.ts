@@ -250,9 +250,6 @@ suite('SimpleFileDialog', () => {
 		return { dialog, get promptedUri() { return promptedUri; } };
 	}
 
-	for (const value of ['Q:\\', 'Q:/', 'Q:']) {
-	}
-
 	test('creates nested missing folders from a folder-only open dialog', async () => {
 		const root = URI.from({ scheme: Schemas.inMemory, path: '/root' });
 		const existingFolder = resources.joinPath(root, 'folderA');

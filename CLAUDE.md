@@ -111,16 +111,16 @@ deleted feature leaves a win32/linux-only branch behind, delete that branch too.
 **The prioritized work list is `docs/ROADMAP.md`. Do its lowest unfinished level first.**
 How to add a Rust channel in detail: `src-tauri/src/services/README.md`.
 
-Status as of 2026-12-01 (details per step in `docs/PLAN.md`):
+Status as of 2026-12-02 (details per step in `docs/PLAN.md`):
 - Done on this branch: steps 1 and 2; step 5.1 (`vscode:windowConfig`, `vscode:fetchShellEnv`);
   step 5.2 (`logger`, `storage`, `localFilesystem`); `nativeHost` partly (window, OS, shell,
   clipboard, network; **dialogs not yet**); the official logo / app icon (step 4).
-- **Step 3 (strip) is unfinished, on branch `wip/strip`.** It does not build:
-  `pnpm run typecheck-client` shows **59 errors** (down from 3199). Its progress log is at the
-  end of `docs/STRIPPED.md` on that branch. **This is the first thing to finish.** See
-  "Finishing the strip" below.
-- None of the new Rust channels have run against a working workbench yet, because the
-  workbench can't load until the strip is finished and `out/` is recompiled.
+- **Step 3 (strip): the tree is green again (2026-12-02)**, on `claude/great-johnson-yfcc6q`
+  itself (the owner's "Pre Weekly" commit brought the strip here; `wip/strip` is obsolete).
+  All four gates pass. Still to delete: the unchecked items in `docs/STRIPPED.md` groups 2 and 3
+  and the AI devDependencies (`docs/ROADMAP.md` 1.3–1.6). Keep the gates green after each one.
+- `out/` compiles again, so the tracer (step 5) can run now; none of the new Rust channels has
+  been tried against the stripped workbench yet.
 
 ### Setup on a new Mac (once)
 ```bash
@@ -135,7 +135,8 @@ cargo test --workspace                                 # Rust tests
 If `cargo` or `pnpm` fails with "Could not resolve host", it's a transient DNS problem: retry.
 
 ### Finishing the strip (step 3)
-1. `git fetch && git checkout wip/strip`. Read the progress log at the end of `docs/STRIPPED.md`.
+1. Work on `claude/great-johnson-yfcc6q`. Read the progress log at the end of `docs/STRIPPED.md`.
+   Delete one unchecked STRIPPED.md item at a time.
 2. Loop: `pnpm run typecheck-client` (≈15 s), then fix the errors **by deleting** the code that
    used removed features (CLAUDE.md rule 3). Don't re-create deleted types, constants or services
    to make errors go away. If an error is in a feature that STRIPPED.md group 2 or 3 removes,
@@ -146,8 +147,7 @@ If `cargo` or `pnpm` fails with "Could not resolve host", it's a transient DNS p
 4. Gates, all required: `pnpm run typecheck-client` = 0 errors; `pnpm run valid-layers-check`
    passes; `pnpm run compile` exits 0; `pnpm run test-node` has no failures except the 14 known
    ones in "Extension Gallery Service" (they failed before the strip too).
-5. Then commit in pieces (AI, cloud, extras), tick `docs/STRIPPED.md`, and merge `wip/strip`
-   into `claude/great-johnson-yfcc6q` (or rebase it on top). Push.
+5. Commit each item once the gates pass (`strip: remove <item>`), tick it in `docs/STRIPPED.md`. Push.
 
 ### Continuing step 5 (the tracer bullet)
 The method: run the app, read what breaks, port exactly that, repeat.

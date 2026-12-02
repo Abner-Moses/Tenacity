@@ -201,11 +201,6 @@ suite('SettingsEditor2', () => {
 			return { editor, assignments, managedSettings, managedSettingsChanged, searchModel, settings, rebuild, read, tree, settingsModel, treeFilter: instantiationService.createInstance(SettingsTreeFilter, viewState, false), searchInput: input, viewState, changeConfiguration, onDidRender: onDidRender.event, contextViewService: instantiationService.get(IContextViewService) };
 		}
 
-		for (const [key, policyKey, managedValue] of [
-			['test.managedGeneric', 'test.genericPolicy', false],
-		] as const) {
-		}
-
 		test('configuration changes do not rebuild assignment-filtered results', async () => {
 			const { assignments, changeConfiguration, rebuild, searchModel } = createEditor();
 			assignments.setAssignment('test.assigned', true);

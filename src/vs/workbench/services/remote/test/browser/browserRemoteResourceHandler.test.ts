@@ -11,7 +11,7 @@ import { URI } from '../../../../../base/common/uri.js';
 import { mock } from '../../../../../base/test/common/mock.js';
 import { ensureNoDisposablesAreLeakedInTestSuite } from '../../../../../base/test/common/utils.js';
 import { BrowserResourceService } from '../../../../../platform/files/browser/browserResourceService.js';
-import { createFileSystemProviderError, FileOperationError, FileOperationResult, FileSystemProviderErrorCode, IFileContent, IFileService } from '../../../../../platform/files/common/files.js';
+import { IFileContent, IFileService } from '../../../../../platform/files/common/files.js';
 import { IRemoteResourceRequest } from '../../../../browser/web.api.js';
 import { BrowserRemoteResourceLoader } from '../../browser/browserRemoteResourceHandler.js';
 
@@ -36,7 +36,6 @@ suite('BrowserRemoteResourceLoader', () => {
 		const browserResources = store.add(new BrowserResourceService((id, resource) => URI.from({
 			scheme: 'https', authority: 'workbench.test', path: '/resource', query: new URLSearchParams({ resourceId: id }).toString(), fragment: resource.fragment,
 		}), fileService));
-		store.add(browserResources.registerScheme(AGENT_HOST_SCHEME));
 		store.add(new BrowserRemoteResourceLoader({ path: '/resource', onDidReceiveRequest: requests.event }, fileService, browserResources));
 
 		async function request(uri: URI) {
@@ -58,11 +57,4 @@ suite('BrowserRemoteResourceLoader', () => {
 			reads: [resource.toString()],
 		});
 	});
-
-	for (const { error, status } of [
-		{ error: new FileOperationError('Missing image', FileOperationResult.FILE_NOT_FOUND), status: 404 },
-		{ error: createFileSystemProviderError('Sandbox offline', FileSystemProviderErrorCode.Unavailable), status: 500 },
-		{ error: createFileSystemProviderError('Image read denied', FileSystemProviderErrorCode.NoPermissions), status: 500 },
-	]) {
-	}
 });

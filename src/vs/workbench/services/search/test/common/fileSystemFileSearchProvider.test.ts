@@ -20,11 +20,11 @@ import { FileSystemFileSearchProvider } from '../../common/fileSystemFileSearchP
 
 suite('FileSystemFileSearchProvider', () => {
 	const disposables = ensureNoDisposablesAreLeakedInTestSuite();
-	const root = toAgentHostUri(URI.parse('file:///C:/Users/test/project with spaces'), 'windows-host');
+	const root = URI.from({ scheme: 'test-fs', path: '/C:/Users/test/project with spaces' });
 
 	async function setup(files: Record<string, string>, provider = disposables.add(new InMemoryFileSystemProvider())) {
 		const fileService = disposables.add(new FileService(new NullLogService()));
-		disposables.add(fileService.registerProvider(AGENT_HOST_SCHEME, provider));
+		disposables.add(fileService.registerProvider('test-fs', provider));
 		await fileService.createFolder(root);
 		for (const [path, content] of Object.entries(files)) {
 			const resource = joinPath(root, path);

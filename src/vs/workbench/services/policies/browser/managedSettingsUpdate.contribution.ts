@@ -10,7 +10,7 @@ import { Codicon } from '../../../../base/common/codicons.js';
 import { Disposable, toDisposable } from '../../../../base/common/lifecycle.js';
 import { autorun } from '../../../../base/common/observable.js';
 import { IConfigurationService } from '../../../../platform/configuration/common/configuration.js';
-import { observableConfigValue } from '../../../../platform/observable/common/platformObservableUtils.js';
+
 import { ContextKeyExpr, IContextKeyService } from '../../../../platform/contextkey/common/contextkey.js';
 import { AccessibleContentProvider, AccessibleViewProviderId, AccessibleViewType } from '../../../../platform/accessibility/browser/accessibleView.js';
 import { AccessibleViewRegistry } from '../../../../platform/accessibility/browser/accessibleViewRegistry.js';
@@ -33,7 +33,6 @@ export class ManagedSettingsUpdateContribution extends Disposable implements IWo
 	) {
 		super();
 		const context = ManagedSettingsUpdateRequiredContext.bindTo(contextKeyService);
-		const hidden = observableConfigValue<boolean>(ChatAIDisabledSettingId, false, configurationService);
 		let dismissed = false;
 		let lastMessage: string | undefined;
 		this._register(toDisposable(() => {
@@ -44,7 +43,7 @@ export class ManagedSettingsUpdateContribution extends Disposable implements IWo
 		}));
 		this._register(autorun(reader => {
 			const info = updateService.updateInfo.read(reader);
-			const visible = !!info && !hidden.read(reader);
+			const visible = !!info;
 			context.set(visible);
 			if (environmentService.isSessionsWindow) {
 				return;

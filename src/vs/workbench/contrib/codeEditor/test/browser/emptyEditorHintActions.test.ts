@@ -27,7 +27,7 @@ import { TestConfigurationService } from '../../../../../platform/configuration/
 
 suite('EmptyEditorHintActionsWidget', () => {
 
-	const store = ensureNoDisposablesAreLeakedInTestSuite();
+	ensureNoDisposablesAreLeakedInTestSuite();
 
 });
 

@@ -832,29 +832,6 @@ suite('ExtHostAuthentication', () => {
 			});
 		});
 
-		test('retains context when selecting a new MCP account', async () => {
-			const provider = disposables.add(new ContextAuthProvider());
-			const existing = await provider.createSession(['read'], context);
-			registerProvider('context-provider', provider, true);
-			await extHostAuthentication.$getSessions('context-provider', undefined, {});
-			mainInstantiationService.stub(IAuthenticationMcpAccessService, new class extends mock<IAuthenticationMcpAccessService>() {
-				override updateAllowedMcpServers(): void { }
-			}());
-			const mcpAuthentication = disposables.add(mainInstantiationService.createInstance(AuthenticationMcpService));
-			const quickInput = mainInstantiationService.get(IQuickInputService);
-			assert.ok(quickInput instanceof AuthTestQuickInputService);
-			quickInput.selectedItemIndex = -1;
-			provider.requests.length = 0;
-
-			await mcpAuthentication.selectSession('context-provider', 'mcp-server', 'MCP Server', ['read'], [existing], context);
-
-			assert.deepStrictEqual(provider.requests.filter(request => request.operation === 'create').map(({ options }) => [
-				options.authorizationServer?.toString(true), options.clientId, options.resource, options.audience
-			]), [
-				[authorizationServer.toString(true), context.clientId, context.resource, context.audience]
-			]);
-		});
-
 		test('account-wide consent clears access requests but preserves another resource sign-in', async () => {
 			const provider = disposables.add(new ContextAuthProvider());
 			const otherContext = { ...context, resource: 'https://resource.example/b' };

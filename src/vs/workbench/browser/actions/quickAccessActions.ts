@@ -16,8 +16,6 @@ import { ILocalizedString } from '../../../platform/action/common/action.js';
 import { AnythingQuickAccessProviderRunOptions } from '../../../platform/quickinput/common/quickAccess.js';
 import { Codicon } from '../../../base/common/codicons.js';
 
-const UNIFIED_AGENTS_BAR_SETTING = 'chat.unifiedAgentsBar.enabled';
-
 //#region Quick access management commands and keys
 
 const globalQuickAccessKeybinding = {

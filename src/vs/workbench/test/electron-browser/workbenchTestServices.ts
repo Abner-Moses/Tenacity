@@ -107,13 +107,6 @@ export class TestNativeHostService implements INativeHostService {
 	async openAgentsWindow(_options?: { folderUri?: UriComponents; sessionResource?: UriComponents }): Promise<void> { }
 	async showAgentsLauncher(): Promise<void> { }
 
-	readonly onDidChangeAgentHostEditorState = Event.None;
-	async getAgentHostEditorState(): Promise<IAgentHostEditorState> { return { revision: 0, editorSessionCount: 0, sessions: [], lastShown: undefined, lastCopilotHarnessIntroductionSessionCount: undefined, invitation: undefined }; }
-	async updateAgentHostEditorState(): Promise<void> { }
-	async claimAgentsWindowInvitation(): Promise<IAgentsWindowInvitation | undefined> { return undefined; }
-	async markAgentsWindowInvitationShown(): Promise<void> { }
-	async releaseAgentsWindowInvitation(): Promise<void> { }
-
 	async syncSystemWideKeybindings(_keybindings: INativeSystemWideKeybinding[]): Promise<INativeSystemWideKeybindingResult> { return { failed: [] }; }
 
 	async toggleFullScreen(): Promise<void> { }

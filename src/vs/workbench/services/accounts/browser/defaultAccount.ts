@@ -6,7 +6,7 @@
 import { distinct } from '../../../../base/common/arrays.js';
 import { Barrier, RunOnceScheduler, ThrottledDelayer, timeout } from '../../../../base/common/async.js';
 import { CancellationToken } from '../../../../base/common/cancellation.js';
-import { CopilotServiceKind, ICopilotTokenInfo, IDefaultAccount, IDefaultAccountAuthenticationProvider, IEntitlementsData, IPolicyData, MICROSOFT_DEFAULT_ACCOUNT_PROVIDER_ID, asGitHubAccount } from '../../../../base/common/defaultAccount.js';
+import { ICopilotTokenInfo, IDefaultAccount, IDefaultAccountAuthenticationProvider, IEntitlementsData, IPolicyData, asGitHubAccount } from '../../../../base/common/defaultAccount.js';
 import { getErrorMessage } from '../../../../base/common/errors.js';
 import { Emitter, Event } from '../../../../base/common/event.js';
 import { Disposable, DisposableStore } from '../../../../base/common/lifecycle.js';
@@ -14,7 +14,7 @@ import { equals } from '../../../../base/common/objects.js';
 import { isWeb } from '../../../../base/common/platform.js';
 import { IDefaultChatAgent } from '../../../../base/common/product.js';
 import { extUri } from '../../../../base/common/resources.js';
-import { isObject, isUndefined, Mutable } from '../../../../base/common/types.js';
+import { isUndefined, Mutable } from '../../../../base/common/types.js';
 import { URI } from '../../../../base/common/uri.js';
 import { IRequestContext } from '../../../../base/parts/request/common/request.js';
 import { localize2 } from '../../../../nls.js';
@@ -32,7 +32,7 @@ import { asJson, asText, IRequestService, isSuccess, readHeader, retryAfterFromH
 import { IStorageService, StorageScope, StorageTarget } from '../../../../platform/storage/common/storage.js';
 import { ITelemetryService } from '../../../../platform/telemetry/common/telemetry.js';
 import { IWorkbenchContribution, registerWorkbenchContribution2, WorkbenchPhase } from '../../../common/contributions.js';
-import { AuthenticationSession, AuthenticationSessionAccount, AuthenticationSessionsChangeEvent, IAuthenticationExtensionsService, IAuthenticationService } from '../../authentication/common/authentication.js';
+import { AuthenticationSession, AuthenticationSessionAccount, IAuthenticationExtensionsService, IAuthenticationService } from '../../authentication/common/authentication.js';
 import { IWorkbenchEnvironmentService } from '../../environment/common/environmentService.js';
 import { IExtensionService } from '../../extensions/common/extensions.js';
 import { IHostService } from '../../host/browser/host.js';
@@ -69,8 +69,6 @@ export const enum DefaultAccountStatus {
 
 export const CONTEXT_DEFAULT_ACCOUNT_STATE = new RawContextKey<string>('defaultAccountStatus', DefaultAccountStatus.Uninitialized);
 const CACHED_POLICY_DATA_KEY = 'defaultAccount.cachedPolicyData';
-/** Holds the label of the remembered Microsoft account. Kept apart from the account preferences of the authentication service for now. */
-const MICROSOFT_ACCOUNT_KEY = 'defaultAccount.microsoftAccount';
 const ACCOUNT_DATA_POLL_INTERVAL_MS = 60 * 60 * 1000; // 1 hour
 const MANAGED_SETTINGS_REQUEST_TIMEOUT_MS = 5000;
 
@@ -218,16 +216,6 @@ export class DefaultAccountService extends Disposable implements IDefaultAccount
 	async signOut(): Promise<void> {
 		await this.initBarrier.wait();
 		await this.defaultAccountProvider?.signOut();
-	}
-
-	async rememberMicrosoftAccount(account: { readonly id: string; readonly label: string }, service: CopilotServiceKind): Promise<void> {
-		await this.initBarrier.wait();
-		await this.defaultAccountProvider?.rememberMicrosoftAccount(account, service);
-	}
-
-	async forgetMicrosoftAccount(): Promise<void> {
-		await this.initBarrier.wait();
-		await this.defaultAccountProvider?.forgetMicrosoftAccount();
 	}
 
 	resolveGitHubUrl(path: string): string | undefined {
@@ -464,10 +452,6 @@ export class DefaultAccountProvider extends Disposable implements IDefaultAccoun
 		}));
 
 		this._register(this.authenticationService.onDidChangeSessions(e => {
-			if (e.providerId === MICROSOFT_DEFAULT_ACCOUNT_PROVIDER_ID && this.isMicrosoftDefaultAccountEnabled()) {
-				void this.onDidChangeMicrosoftSessions(e.event);
-				return;
-			}
 			const defaultAccountProvider = this.getDefaultAccountAuthenticationProvider();
 			if (e.providerId !== defaultAccountProvider.id) {
 				return;
@@ -498,15 +482,6 @@ export class DefaultAccountProvider extends Disposable implements IDefaultAccoun
 				return;
 			}
 			this.logService.debug('[DefaultAccount] Account preference changed for default account provider, updating default account');
-			this.updateDefaultAccount();
-		}));
-
-		// The stored choice is followed wherever it was changed. This window's own remember and forget also await the update, and both coincide in one throttled run.
-		this._register(this.onDidChangeRememberedMicrosoftAccount(() => {
-			if (!this.isMicrosoftDefaultAccountEnabled()) {
-				return;
-			}
-			this.logService.debug('[DefaultAccount] Remembered Microsoft account changed, updating default account');
 			this.updateDefaultAccount();
 		}));
 
@@ -645,25 +620,6 @@ export class DefaultAccountProvider extends Disposable implements IDefaultAccoun
 		);
 		if (!refreshRequirement.effective) {
 			this.setManagedSettingsFreshness(MANAGED_SETTINGS_FRESHNESS_NOT_REQUIRED);
-		}
-
-		if (this.isMicrosoftDefaultAccountEnabled() && this.isAccountProviderAvailable({ id: MICROSOFT_DEFAULT_ACCOUNT_PROVIDER_ID })) {
-			try {
-				const microsoftAccount = await this.getMicrosoftDefaultAccount();
-				if (microsoftAccount) {
-					this.blockManagedSettingsFreshnessWithoutToken(refreshRequirement);
-					return microsoftAccount;
-				}
-			} catch (error) {
-				this.logService.error('[DefaultAccount] Error while reading the Microsoft default account', getErrorMessage(error));
-				// A failed lookup is neither a sign-in nor a sign-out: keep the current account.
-				// A GitHub account goes on to the GitHub path below, which resolves it together with its managed settings.
-				const keptAccount = this._defaultAccount;
-				if (!keptAccount || !asGitHubAccount(keptAccount.defaultAccount)) {
-					this.blockManagedSettingsFreshnessWithoutToken(refreshRequirement);
-					return keptAccount;
-				}
-			}
 		}
 
 		if (!this.isAccountProviderAvailable(defaultAccountProvider)) {
@@ -1714,129 +1670,10 @@ export class DefaultAccountProvider extends Disposable implements IDefaultAccoun
 		await this.commandService.executeCommand('_signOutOfAccount', { providerId: this.defaultAccount.authenticationProvider.id, accountLabel: this.defaultAccount.accountName });
 	}
 
-	async rememberMicrosoftAccount(account: { readonly id: string; readonly label: string }, service: CopilotServiceKind): Promise<void> {
-		if (!this.isMicrosoftDefaultAccountEnabled()) {
-			return;
-		}
-		this.storeRememberedMicrosoftAccount(account.label, service);
-		await this.updateDefaultAccount();
-	}
-
-	async forgetMicrosoftAccount(): Promise<void> {
-		this.removeRememberedMicrosoftAccount();
-		await this.updateDefaultAccount();
-	}
-
-	// The remembered Microsoft account is stored, read, removed and watched by the four members below only.
-	// They are the only place that names its storage key and scope, so that moving it elsewhere changes just these.
-
-	private storeRememberedMicrosoftAccount(label: string, service: CopilotServiceKind): void {
-		this.storageService.store(MICROSOFT_ACCOUNT_KEY, { label, service }, StorageScope.APPLICATION, StorageTarget.MACHINE);
-	}
-
-	private removeRememberedMicrosoftAccount(): void {
-		this.storageService.remove(MICROSOFT_ACCOUNT_KEY, StorageScope.APPLICATION);
-	}
-
-	/** Reads the stored account. A value that is not a stored object is the label of an account remembered without a service. */
-	private get rememberedMicrosoftAccount(): { readonly label: string; readonly service?: CopilotServiceKind } | undefined {
-		const stored = this.storageService.get(MICROSOFT_ACCOUNT_KEY, StorageScope.APPLICATION);
-		if (!stored) {
-			return undefined;
-		}
-		try {
-			const parsed: unknown = JSON.parse(stored);
-			if (isObject(parsed)) {
-				const { label, service } = parsed as { readonly label?: unknown; readonly service?: unknown };
-				if (typeof label === 'string') {
-					return { label, service: service === 'github' || service === 'm365' ? service : undefined };
-				}
-			}
-		} catch {
-			// Not JSON: an older build stored the label alone.
-		}
-		return { label: stored };
-	}
-
-	/** Fires when the remembered account changed. */
-	private get onDidChangeRememberedMicrosoftAccount(): Event<unknown> {
-		return this.storageService.onDidChangeValue(StorageScope.APPLICATION, MICROSOFT_ACCOUNT_KEY, this._store);
-	}
-
-	private isMicrosoftDefaultAccountEnabled(): boolean {
-		return this.configurationService.getValue(AgentHostCopilotM365EnabledSettingId) === true;
-	}
-
-	/** Whether a Microsoft default account or a remembered Microsoft account exists, so that Microsoft provider changes can affect the default account. */
-	private hasMicrosoftDefaultAccountState(): boolean {
-		return this.defaultAccount?.authenticationProvider.id === MICROSOFT_DEFAULT_ACCOUNT_PROVIDER_ID
-			|| !!this.rememberedMicrosoftAccount?.label;
-	}
-
 	/** Whether the registration or unregistration of the given authentication provider affects the default account. */
 	private isFollowedProviderRegistration(providerId: string): boolean {
-		return providerId === this.getDefaultAccountAuthenticationProvider().id
-			|| (providerId === MICROSOFT_DEFAULT_ACCOUNT_PROVIDER_ID && this.isMicrosoftDefaultAccountEnabled() && this.hasMicrosoftDefaultAccountState());
+		return providerId === this.getDefaultAccountAuthenticationProvider().id;
 	}
-
-	/**
-	 * Returns the Microsoft default account for the remembered account label, or `undefined` when there is none.
-	 * Throws when the sessions of the Microsoft provider cannot be read.
-	 */
-	private async getMicrosoftDefaultAccount(): Promise<IDefaultAccountData | undefined> {
-		const remembered = this.rememberedMicrosoftAccount;
-		if (!remembered?.label) {
-			return undefined;
-		}
-		const sessions = await this.authenticationService.getSessions(MICROSOFT_DEFAULT_ACCOUNT_PROVIDER_ID, undefined, {}, true);
-		const session = sessions.find(s => s.account.label === remembered.label);
-		if (!session) {
-			return undefined;
-		}
-		return {
-			accountId: session.account.id,
-			defaultAccount: {
-				authenticationProvider: {
-					id: MICROSOFT_DEFAULT_ACCOUNT_PROVIDER_ID,
-					name: this.authenticationService.getProvider(MICROSOFT_DEFAULT_ACCOUNT_PROVIDER_ID).label,
-					enterprise: false
-				},
-				accountName: session.account.label,
-				sessionId: session.id,
-				enterprise: false,
-				...(remembered.service ? { copilotService: remembered.service } : {})
-			},
-			policyData: null,
-			copilotTokenInfo: null
-		};
-	}
-
-	/**
-	 * Handles changes of the Microsoft provider's sessions. The remembered account is forgotten only when the
-	 * session of the current Microsoft default account was removed and no session of that account remains.
-	 */
-	private async onDidChangeMicrosoftSessions(event: AuthenticationSessionsChangeEvent): Promise<void> {
-		const current = this.defaultAccount;
-		const currentIsMicrosoft = current?.authenticationProvider.id === MICROSOFT_DEFAULT_ACCOUNT_PROVIDER_ID;
-		if (!this.hasMicrosoftDefaultAccountState()) {
-			return;
-		}
-		const currentSessionRemoved = currentIsMicrosoft && (event.removed?.some(session => session.id === current.sessionId) ?? false);
-		if (currentSessionRemoved) {
-			try {
-				const sessions = await this.authenticationService.getSessions(MICROSOFT_DEFAULT_ACCOUNT_PROVIDER_ID, undefined, {}, true);
-				if (this.rememberedMicrosoftAccount?.label === current.accountName && !sessions.some(session => session.account.label === current.accountName)) {
-					this.logService.info('[DefaultAccount] The remembered Microsoft account signed out, forgetting it');
-					await this.forgetMicrosoftAccount();
-					return;
-				}
-			} catch (error) {
-				this.logService.error('[DefaultAccount] Error while reading Microsoft sessions', getErrorMessage(error));
-			}
-		}
-		await this.updateDefaultAccount();
-	}
-
 }
 
 class DefaultAccountProviderContribution extends Disposable implements IWorkbenchContribution {

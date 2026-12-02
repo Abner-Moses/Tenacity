@@ -9,7 +9,6 @@ import { autorun, observableFromEvent } from '../../../../base/common/observable
 import { ILanguageFeaturesService } from '../../../../editor/common/services/languageFeatures.js';
 import { inlineCompletionProviderGetMatcher, providerIdSchemaUri } from '../../../../editor/contrib/inlineCompletions/browser/controller/commands.js';
 import { Extensions, IJSONContributionRegistry } from '../../../../platform/jsonschemas/common/jsonContributionRegistry.js';
-import { wrapInHotClass1 } from '../../../../platform/observable/common/wrapInHotClass.js';
 import { Registry } from '../../../../platform/registry/common/platform.js';
 import { IWorkbenchContribution, registerWorkbenchContribution2, WorkbenchPhase } from '../../../common/contributions.js';
 

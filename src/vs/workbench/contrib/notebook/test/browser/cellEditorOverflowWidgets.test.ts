@@ -173,7 +173,6 @@ suite('Notebook cell editor overflow widgets', () => {
 			viewUpdateShowOutputs(): void { }
 			viewUpdateHideOuputs(): void { }
 		});
-		services.stubInstance(CellChatPart, emptyPart);
 		services.stubInstance(CellComments, emptyPart);
 		services.stubInstance(CellContextKeyPart, emptyPart);
 		services.stubInstance(CellExecutionPart, emptyPart);

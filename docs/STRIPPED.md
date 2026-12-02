@@ -51,7 +51,7 @@ then run `pnpm run typecheck-client` and work through the errors. Most of the co
 ## 2. Microsoft cloud services
 - [ ] Settings Sync: `platform/userDataSync`, `workbench/services/userDataSync`, `workbench/contrib/userDataSync`.
 - [ ] Cloud Changes: `workbench/contrib/editSessions`.
-- [ ] (non-src part done) Remote Tunnels: `platform/remoteTunnel`, `workbench/contrib/remoteTunnel`, `extensions/tunnel-forwarding`, and `/cli` (Microsoft's Rust tunnels CLI).
+- [x] Remote Tunnels: `platform/remoteTunnel`, `workbench/contrib/remoteTunnel`, `extensions/tunnel-forwarding`, and `/cli` (Microsoft's Rust tunnels CLI).
 - [ ] (non-src part done) Accounts: `extensions/microsoft-authentication`, `extensions/github`, `extensions/github-authentication`,
       `platform/defaultAccount`, `workbench/services/accounts`. **Keep** the core
       `workbench/services/authentication` (the extension API needs it).
@@ -61,7 +61,7 @@ then run `pnpm run typecheck-client` and work through the errors. Most of the co
       `@microsoft/1ds-*` and `tas-client` dependencies. **Keep** the `ITelemetryService`
       interface with only the null implementation. Thousands of call sites use it and it costs nothing.
 - [ ] `platform/dataChannel`, `workbench/services/dataChannel`, `workbench/contrib/{emergencyAlert,share,meteredConnection}`, `platform/meteredConnection`.
-- [ ] Issue reporter: `workbench/contrib/issue` (Help → Report Issue becomes a link to our repo).
+- [x] Issue reporter: `workbench/contrib/issue` (Help → Report Issue becomes a link to our repo).
 - [ ] Enterprise policy: `platform/policy` (native/file managed settings), `workbench/contrib/policyExport`,
       `@vscode/policy-watcher`.
 - [ ] (non-src part done: dev-tunnels, copilot-api, foundry-local-sdk, tas-client dropped; copilot-sdk, 1ds, policy-watcher kept while src imports them) Dependencies tied to these: `@microsoft/dev-tunnels-*`, `@microsoft/copilot-sdk`, `@vscode/copilot-api`, `foundry-local-sdk`.
@@ -72,9 +72,9 @@ then run `pnpm run typecheck-client` and work through the errors. Most of the co
       debugger) and drop the other two.
 
 ## 3. Other removals the owner chose
-- [ ] (non-src part done) Integrated browser: `platform/browserView`, `workbench/services/browserView`, `workbench/contrib/browserView`,
+- [x] Integrated browser: `platform/browserView`, `workbench/services/browserView`, `workbench/contrib/browserView`,
       `platform/webContentExtractor`, `extensions/simple-browser`.
-- [ ] Screenshot tool: `workbench/contrib/screenshotTool`.
+- [x] Screenshot tool: `workbench/contrib/screenshotTool`.
 - [ ] Process explorer: `workbench/contrib/processExplorer`, `platform/process`, `workbench/services/process`.
 - [ ] (non-src part done) Remote development: `server/`, `/remote` (server package), `workbench/contrib/remote`,
       `extensions/vscode-test-resolver`, `/src/server-main.ts`, `/src/server-cli.ts`,
@@ -84,7 +84,7 @@ then run `pnpm run typecheck-client` and work through the errors. Most of the co
 - [x] Extra themes: `extensions/theme-{abyss,kimbie-dark,monokai,monokai-dimmed,quietlight,red,solarized-dark,solarized-light,tomorrow-night-blue,modern-icons}`.
       **Keep** `extensions/theme-defaults` (Dark/Light Modern + High Contrast, needed for accessibility)
       and `extensions/theme-seti` (file icons). More themes install from Open VSX.
-- [ ] Profiles: `workbench/contrib/userDataProfile` (UI, profile switcher, import/export). **Keep**
+- [x] Profiles: `workbench/contrib/userDataProfile` (UI, profile switcher, import/export). **Keep**
       `platform/userDataProfile` / `workbench/services/userDataProfile` reduced to the single default
       profile. Nearly every service is wired through it.
 - [ ] Update: reduce `platform/update` + `workbench/contrib/update` to "Check for Updates…" and the
@@ -102,7 +102,7 @@ then run `pnpm run typecheck-client` and work through the errors. Most of the co
 
 ## Strip progress log
 
-Work in progress, no commits yet. Helper approach: delete folders, drop import lines whose target file is gone,
+Committed with the owner's "Pre Weekly" commit (35d3afc0). Helper approach: delete folders, drop import lines whose target file is gone,
 then fix `pnpm run typecheck-client` errors by deleting the dependent code.
 
 - 2026-12-01: Group 1 (AI) in `src/`: deleted all listed AI folders plus extra AI code: `platform/{artifactIntegrations,customizationMarketplace,sandbox,networkFilter}`,
@@ -114,3 +114,9 @@ then fix `pnpm run typecheck-client` errors by deleting the dependent code.
   `{platform,workbench/services}/assignment`, `src/vs/server` + `src/server-main.ts`, `src/server-cli.ts`, `src/bootstrap-server.ts`,
   release-notes editor (`contrib/update/browser/releaseNotes*`; Show Release Notes now opens `product.releaseNotesUrl`).
   typecheck-client: 3199 → ~215 errors. Next: remaining workbench call sites (gotoSymbolQuickAccess, tasks, notebook cell diagnostics, scm, terminal inline hint, configurationService).
+- 2026-12-02: typecheck 59 → 0 by deleting the leftover callers (prompt-file API command, MCP/agent-host
+  test stubs, M365 default account, experiment-driven configuration defaults, chat entitlement in the
+  policy gate, MCP profile initializer, Quiet Light theme test). Kept from the experiment contribution:
+  the reload of cached configuration defaults after extensions register (`ConfigurationDefaultsReloadContribution`).
+  `test/unit/node/index.ts` reads the required Node version from `.nvmrc` (`/remote` is gone).
+  Gates: typecheck 0, layers OK, compile OK, test-node 11282 passing, only the 14 known Extension Gallery failures.

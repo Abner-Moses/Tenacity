@@ -202,16 +202,6 @@ function longLabelEditorSpecs(): IEditorSpec[] {
 	];
 }
 
-/** Chats with long titles, as the tabs of a chat window's chat part show them, each with its status icon. */
-function longChatTitleEditorSpecs(): IEditorSpec[] {
-	const chat = (path: string) => URI.from({ scheme: 'fixture-chat', path });
-	return [
-		{ resource: chat('/1'), name: 'Chat Windows', icon: ThemeIcon.fromId(Codicon.gitPullRequest.id), pinned: true, active: true },
-		{ resource: chat('/2'), name: 'Bug: Changes pill shows wrong chat\'s diffs; canvas error', icon: ThemeIcon.fromId(Codicon.gitPullRequest.id), pinned: true },
-		{ resource: chat('/3'), name: 'Fix #346721: workspace child of a no-workspace session', icon: ThemeIcon.fromId(Codicon.copilot.id), pinned: true },
-	];
-}
-
 // ============================================================================
 // File decorations
 // ============================================================================

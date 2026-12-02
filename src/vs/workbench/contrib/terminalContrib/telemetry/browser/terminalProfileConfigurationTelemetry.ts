@@ -9,9 +9,6 @@ import { ITelemetryService } from '../../../../../platform/telemetry/common/tele
 import { TerminalSettingId } from '../../../../../platform/terminal/common/terminal.js';
 
 const terminalProfileSettings = [
-	{ settingId: TerminalChatAgentToolsSettingId.TerminalProfileLinux, profileType: 'chat', os: 'linux' },
-	{ settingId: TerminalChatAgentToolsSettingId.TerminalProfileMacOs, profileType: 'chat', os: 'osx' },
-	{ settingId: TerminalChatAgentToolsSettingId.TerminalProfileWindows, profileType: 'chat', os: 'windows' },
 	{ settingId: TerminalSettingId.AutomationProfileLinux, profileType: 'automation', os: 'linux' },
 	{ settingId: TerminalSettingId.AutomationProfileMacOs, profileType: 'automation', os: 'osx' },
 	{ settingId: TerminalSettingId.AutomationProfileWindows, profileType: 'automation', os: 'windows' },

@@ -25,8 +25,6 @@ import { CommandCenterLabel } from './commandCenterLabel.js';
 import { IEditorGroupsService } from '../../../services/editor/common/editorGroupsService.js';
 import { IHoverService } from '../../../../platform/hover/browser/hover.js';
 
-const AGENT_STATUS_ENABLED_SETTING = 'chat.agentsControl.enabled';
-
 export class CommandCenterControl {
 
 	private readonly _disposables = new DisposableStore();

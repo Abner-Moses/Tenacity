@@ -175,7 +175,6 @@ suite('Files - ExplorerView', () => {
 		let controllers: Map<ExplorerItem, ICompressedNavigationController[]>;
 		let refreshGate: DeferredPromise<void> | undefined;
 		let contextService: SwitchingContextService;
-		let uriIdentityService: IUriIdentityService;
 
 		setup(async () => {
 			const createItem = (path: string, isDirectory = false) => new ExplorerItem(URI.file(path), fileService, configService, NullFilesConfigurationService, undefined, isDirectory);
@@ -228,7 +227,7 @@ suite('Files - ExplorerView', () => {
 			instantiationService.stub(IOpenerService, {});
 			contextService = new SwitchingContextService(ds.add(new Emitter<WorkbenchState>()), ds.add(new Emitter<IWorkspaceFoldersChangeEvent>()));
 			instantiationService.stub(IWorkspaceContextService, contextService);
-			uriIdentityService = instantiationService.get(IUriIdentityService);
+			instantiationService.get(IUriIdentityService);
 			instantiationService.stub(ILabelService, ds.add(instantiationService.createInstance(LabelService)));
 
 			view = ds.add(instantiationService.createInstance(TestExplorerView, {

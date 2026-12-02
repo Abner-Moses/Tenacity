@@ -12,9 +12,6 @@ import { TerminalSettingId } from '../../../../../../platform/terminal/common/te
 import { TerminalProfileConfigurationTelemetry } from '../../browser/terminalProfileConfigurationTelemetry.js';
 
 const profileSettings = [
-	{ settingId: TerminalChatAgentToolsSettingId.TerminalProfileLinux, profileType: 'chat', os: 'linux', value: { path: '/bin/bash' } },
-	{ settingId: TerminalChatAgentToolsSettingId.TerminalProfileMacOs, profileType: 'chat', os: 'osx', value: { path: '/bin/zsh' } },
-	{ settingId: TerminalChatAgentToolsSettingId.TerminalProfileWindows, profileType: 'chat', os: 'windows', value: { path: 'pwsh.exe' } },
 	{ settingId: TerminalSettingId.AutomationProfileLinux, profileType: 'automation', os: 'linux', value: { path: '/bin/bash' } },
 	{ settingId: TerminalSettingId.AutomationProfileMacOs, profileType: 'automation', os: 'osx', value: { path: '/bin/zsh' } },
 	{ settingId: TerminalSettingId.AutomationProfileWindows, profileType: 'automation', os: 'windows', value: { path: 'pwsh.exe' } },
@@ -62,7 +59,7 @@ suite('TerminalProfileConfigurationTelemetry', () => {
 	});
 
 	test('reports settings that already have configured values', () => {
-		const configuredSettings = [profileSettings[0], profileSettings[7]];
+		const configuredSettings = [profileSettings[0], profileSettings[4]];
 		const configurationService = new TestConfigurationService(Object.fromEntries(configuredSettings.map(setting => [setting.settingId, setting.value])));
 		const telemetryService = new TestTelemetryService();
 		store.add(new TerminalProfileConfigurationTelemetry(configurationService, telemetryService));
