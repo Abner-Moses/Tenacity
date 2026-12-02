@@ -44,7 +44,6 @@ import { IOutlineService } from '../../../../services/outline/browser/outline.js
 import { LayoutSettings, ModernUIEditorTabStyle } from '../../../../services/layout/browser/layoutService.js';
 import { TestContextService } from '../../../common/workbenchTestServices.js';
 import { workbenchInstantiationService } from '../../workbenchTestServices.js';
-import { CHAT_PART_OPTIONS } from '../../../../contrib/chatWindow/browser/chatWindow.js';
 import { ComponentFixtureContext, createEditorServices, createTextModel, defineComponentFixture, defineThemedFixtureGroup, waitForFixtureCondition } from '../fixtureUtils.js';
 import '../../../../contrib/modernUI/browser/media/tabs.css';
 import '../../../../contrib/modernUI/browser/media/editorBorder.css';
@@ -750,10 +749,6 @@ function createLayoutFixtures() {
 		LongNamesShrink: defineComponentFixture({
 			render: render(true, { partOptions: { tabSizing: 'shrink' }, editors: longLabelEditorSpecs(), width: 520 }),
 			expectedVisualDescriptions: ['Shrink-sized long labels ellipsize while preserving extensions and action targets.'],
-		}),
-		ChatPartLongTitles: defineComponentFixture({
-			render: render(true, { partOptions: CHAT_PART_OPTIONS, editors: longChatTitleEditorSpecs(), width: 640 }),
-			expectedVisualDescriptions: ['The tabs of a chat window\'s chat part are equally wide, at most as wide as fixed-size editor tabs by default, keep each chat\'s status icon, and ellipsize long chat titles before the Close action.'],
 		}),
 		ModifiedAndMultiSelected: defineComponentFixture({
 			render: render(true, { editors: multiSelectEditorSpecs() }),

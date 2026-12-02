@@ -20,14 +20,11 @@ import product from '../../product.json' with { type: 'json' };
 import packageJson from '../../package.json' with { type: 'json' };
 import { isWebExtension, type IScannedBuiltinExtension } from '../lib/extensions.ts';
 import { runBuildFast } from './build-fast.ts';
-import { bundleDevTunnelsWeb, devTunnelsWebOutDir } from './devTunnelsWeb.ts';
-import { agentHostCryptoOutDir, bundleAgentHostCrypto } from './agentHostCrypto.ts';
 import { copyFile, mapWithConcurrency, MAX_CONCURRENT_FILE_OPERATIONS, transpileFile } from './transpile.ts';
 import { copyResources } from './resources.ts';
 import { optimizeSvgFiles } from './svg.ts';
 import { assertOneByteStartupBundle, bundleAssetLoaders, desktopWorkbenchEntryPoint, getBundleOptions } from './bundle.ts';
 import { compileStandaloneFiles } from './standalone.ts';
-import { copyMobileLibraries, mobileDirectory, mobileEntryPoint, mobilePlugin, mobileQuality, packageMobileExtensions, prepareMobile, writeMobileManifest } from './mobile.ts';
 
 const globAsync = promisify(glob);
 
@@ -104,15 +101,9 @@ const desktopWorkerEntryPoints = [
 // Desktop workbench and code entry points
 const desktopEntryPoints = [
 	desktopWorkbenchEntryPoint,
-	'vs/sessions/sessions.desktop.main',
 	'vs/workbench/contrib/debug/node/telemetryApp',
 	'vs/platform/files/node/watcher/watcherMain',
-	'vs/platform/localTranscription/node/localTranscriptionMain',
 	'vs/platform/terminal/node/ptyHostMain',
-	'vs/platform/agentHost/node/agentHostMain',
-	'vs/platform/agentHost/node/diffWorkerMain',
-	'vs/platform/agentHost/node/copilot/extensionHost/agentHostExtensionBootstrap',
-	'vs/platform/agentHost/node/copilot/extensionHost/agentHostExtensionApi',
 	'vs/workbench/api/node/extensionHostProcess',
 ];
 
@@ -120,13 +111,6 @@ const codeEntryPoints = [
 	'vs/code/node/cliProcessMain',
 	'vs/code/electron-utility/sharedProcess/sharedProcessMain',
 	'vs/code/electron-browser/workbench/workbench',
-	'vs/sessions/electron-browser/sessions',
-];
-
-// Additional web-only entry points (CDN build only, not in server-web)
-const sessionsWebEntryPoint = 'vs/sessions/sessions.web.main.internal';
-const webOnlyEntryPoints = [
-	sessionsWebEntryPoint,
 ];
 
 const keyboardMapEntryPoints = [
@@ -140,8 +124,6 @@ const serverEntryPoints = [
 	'vs/workbench/api/node/extensionHostProcess',
 	'vs/platform/files/node/watcher/watcherMain',
 	'vs/platform/terminal/node/ptyHostMain',
-	'vs/platform/agentHost/node/agentHostMain',
-	'vs/platform/agentHost/node/diffWorkerMain',
 ];
 
 /**
@@ -170,14 +152,7 @@ function getEntryPointsForTarget(target: BuildTarget): string[] {
 		case 'web':
 			return [
 				...workerEntryPoints,
-				...webOnlyEntryPoints,
 				'vs/workbench/workbench.web.main.internal', // web workbench only (no browser shell)
-				...keyboardMapEntryPoints,
-			];
-		case 'mobile':
-			return [
-				...workerEntryPoints,
-				mobileEntryPoint,
 				...keyboardMapEntryPoints,
 			];
 		default:
@@ -194,8 +169,6 @@ function getCssBundleEntryPointsForTarget(target: BuildTarget): Set<string> {
 			return new Set([
 				desktopWorkbenchEntryPoint,
 				'vs/code/electron-browser/workbench/workbench',
-				'vs/sessions/sessions.desktop.main',
-				'vs/sessions/electron-browser/sessions',
 			]);
 		case 'server':
 			return new Set(); // Server has no UI
@@ -206,10 +179,7 @@ function getCssBundleEntryPointsForTarget(target: BuildTarget): Set<string> {
 		case 'web':
 			return new Set([
 				'vs/workbench/workbench.web.main.internal',
-				'vs/sessions/sessions.web.main.internal',
 			]);
-		case 'mobile':
-			return new Set([mobileEntryPoint]);
 		default:
 			throw new Error(`Unknown target: ${target}`);
 	}
@@ -230,14 +200,11 @@ async function cleanDir(dir: string): Promise<void> {
  * Scan for built-in extensions in the given directory.
  * Returns an array of extension entries for the builtinExtensionsScannerService.
  */
-function scanBuiltinExtensions(extensionsRoot: string, required = false): Array<IScannedBuiltinExtension> {
+function scanBuiltinExtensions(extensionsRoot: string): Array<IScannedBuiltinExtension> {
 	const scannedExtensions: Array<IScannedBuiltinExtension> = [];
 	const extensionsPath = path.join(REPO_ROOT, extensionsRoot);
 
 	if (!fs.existsSync(extensionsPath)) {
-		if (required) {
-			throw new Error(`Missing local extension sources: ${extensionsPath}`);
-		}
 		return scannedExtensions;
 	}
 
@@ -420,10 +387,9 @@ function fileContentMapperPlugin(outDir: string, target: BuildTarget): esbuild.P
 				// Inject built-in extensions list
 				if (contents.includes('/*BUILD->INSERT_BUILTIN_EXTENSIONS*/')) {
 					if (builtinExtensionsReplacement === undefined) {
-						if (target === 'web' || target === 'server-web' || target === 'mobile') {
-							const extensionsRoot = target === 'mobile' ? `${mobileDirectory}/extensions`
-								: target === 'server-web' ? '.build/extensions' : '.build/web/extensions';
-							const builtinExtensions = JSON.stringify(scanBuiltinExtensions(extensionsRoot, target === 'mobile'));
+						if (target === 'web' || target === 'server-web') {
+							const extensionsRoot = target === 'server-web' ? '.build/extensions' : '.build/web/extensions';
+							const builtinExtensions = JSON.stringify(scanBuiltinExtensions(extensionsRoot));
 							// Remove the outer brackets since the placeholder is inside an array literal
 							builtinExtensionsReplacement = builtinExtensions.substring(1, builtinExtensions.length - 1);
 						} else {
@@ -476,24 +442,6 @@ async function transpile(outDir: string, excludeTests: boolean): Promise<void> {
 // ============================================================================
 
 async function bundle(outDir: string, doMinify: boolean, doNls: boolean, doManglePrivates: boolean, target: BuildTarget, sourceMapBaseUrl?: string): Promise<void> {
-	if (target !== 'mobile') {
-		return bundleToOutput(outDir, doMinify, doNls, doManglePrivates, target, sourceMapBaseUrl);
-	}
-	if (!doMinify || !doNls || sourceMapBaseUrl) {
-		throw new Error('Mobile requires minification and isolated NLS, with local source maps. Use pnpm run bundle-mobile.');
-	}
-	const release = await prepareMobile(REPO_ROOT, outDir);
-	try {
-		mobileQuality(quality, process.env['VSCODE_QUALITY']);
-		await packageMobileExtensions(REPO_ROOT);
-		await bundleToOutput(outDir, doMinify, doNls, doManglePrivates, target);
-	} finally {
-		await release();
-	}
-}
-
-async function bundleToOutput(outDir: string, doMinify: boolean, doNls: boolean, doManglePrivates: boolean, target: BuildTarget, sourceMapBaseUrl?: string): Promise<void> {
-	const mobile = target === 'mobile';
 	await cleanDir(outDir);
 
 	// Write build date file (used by packaging to embed in product.json).
@@ -535,9 +483,6 @@ async function bundleToOutput(outDir: string, doMinify: boolean, doNls: boolean,
 
 		// Use CSS external plugin for entry points that don't need bundled CSS
 		const plugins: esbuild.Plugin[] = bundleCssEntryPoints.has(entryPoint) ? [] : [cssExternalPlugin()];
-		if (mobile) {
-			plugins.push(mobilePlugin(REPO_ROOT));
-		}
 		// Add content mapper plugin to inject product config and builtin extensions
 		plugins.push(contentMapperPlugin);
 		if (doNls) {
@@ -553,7 +498,6 @@ async function bundleToOutput(outDir: string, doMinify: boolean, doNls: boolean,
 
 		const buildOptions: esbuild.BuildOptions = {
 			...getBundleOptions(doMinify, 'neutral'),
-			...(mobile ? { absWorkingDir: REPO_ROOT, metafile: true } : {}),
 			entryPoints: needsCssBundling
 				? [{ in: entryPath, out: entryPoint }]
 				: [entryPath],
@@ -569,13 +513,7 @@ async function bundleToOutput(outDir: string, doMinify: boolean, doNls: boolean,
 
 		buildResults.push({ outPath, result });
 	};
-	if (mobile) {
-		for (const entryPoint of allEntryPoints) {
-			await bundleEntryPoint(entryPoint);
-		}
-	} else {
-		await Promise.all(allEntryPoints.map(bundleEntryPoint));
-	}
+	await Promise.all(allEntryPoints.map(bundleEntryPoint));
 
 	// Bundle bootstrap files (with minimist inlined) directly from TypeScript source
 	for (const entry of bootstrapEntryPoints) {
@@ -610,7 +548,7 @@ async function bundleToOutput(outDir: string, doMinify: boolean, doNls: boolean,
 		const nlsResult = await finalizeNLS(
 			nlsCollector,
 			path.join(REPO_ROOT, outDir),
-			mobile ? undefined : [path.join(REPO_ROOT, 'out-build')]
+			[path.join(REPO_ROOT, 'out-build')]
 		);
 		indexMap = nlsResult.indexMap;
 	}
@@ -746,33 +684,8 @@ async function bundleToOutput(outDir: string, doMinify: boolean, doNls: boolean,
 	// Compile standalone TypeScript files (like Electron preload scripts) that cannot be bundled
 	await compileStandaloneFiles(path.join(REPO_ROOT, SRC_DIR), outDirPath, target, doMinify, sourceMapBaseUrl);
 
-	if (target !== 'server') {
-		await bundleAgentHostCrypto({
-			minify: doMinify,
-			outDir: path.join(outDir, agentHostCryptoOutDir),
-			sourceMapBaseUrl: sourceMapBaseUrl ? `${sourceMapBaseUrl}/${agentHostCryptoOutDir}` : undefined,
-		});
-	}
-
-	if (allEntryPoints.includes(sessionsWebEntryPoint) || mobile) {
-		await bundleDevTunnelsWeb({
-			minify: doMinify,
-			outDir: path.join(outDir, devTunnelsWebOutDir),
-			sourceMapBaseUrl: sourceMapBaseUrl ? `${sourceMapBaseUrl}/${devTunnelsWebOutDir}` : undefined,
-		});
-	}
-
 	// Finish emitted assets and copied resources before packaging computes integrity data.
 	await optimizeSvgFiles(outDirPath, doMinify);
-
-	if (mobile) {
-		await copyMobileLibraries(REPO_ROOT);
-		const inputs = new Set(buildResults.flatMap(({ result }) => Object.keys(result.metafile?.inputs ?? {})));
-		if (!commit) {
-			throw new Error('Mobile requires a Git revision to identify the build.');
-		}
-		await writeMobileManifest(REPO_ROOT, { commit, version, date: buildDate, quality: mobileQuality(quality, process.env['VSCODE_QUALITY']) }, inputs);
-	}
 
 	console.log(`[bundle] Done in ${Date.now() - t1}ms (${bundled} bundles)`);
 }
@@ -795,7 +708,6 @@ async function watch(): Promise<void> {
 	try {
 		await transpile(outDir, false);
 		await copyAllNonTsFiles(outDir, false);
-		await bundleAgentHostCrypto({ outDir: path.join(outDir, agentHostCryptoOutDir) });
 		console.log(`Finished transpilation with 0 errors after ${Date.now() - t1} ms`);
 	} catch (err) {
 		console.error('[watch] Initial build failed:', err);
@@ -893,7 +805,6 @@ Commands:
 	build-fast         Incrementally build changed development outputs
 	transpile          Transpile TypeScript to JavaScript (single-file, fast)
 	bundle             Bundle entry points into optimized bundles
-	bundle-mobile      Build the isolated, minified mobile package in out-mobile/
 
 Options for 'build-fast':
 	--force            Ignore incremental state and rebuild selected lanes
@@ -933,12 +844,6 @@ async function main(): Promise<void> {
 
 	try {
 		switch (command) {
-			case 'bundle-mobile':
-				if (process.argv.length > 3) {
-					throw new Error('bundle-mobile uses fixed build settings and output; command-line options are not supported.');
-				}
-				await bundle(`${mobileDirectory}/out`, true, true, true, 'mobile');
-				break;
 			case 'build-fast':
 				await runBuildFast(REPO_ROOT, options.force, options.clientOnly);
 				break;
@@ -958,8 +863,7 @@ async function main(): Promise<void> {
 					const t1 = Date.now();
 					await transpile(outDir, options.excludeTests);
 					await copyAllNonTsFiles(outDir, options.excludeTests);
-					await bundleAgentHostCrypto({ outDir: path.join(outDir, agentHostCryptoOutDir) });
-					console.log(`[transpile] Done in ${Date.now() - t1}ms`);
+								console.log(`[transpile] Done in ${Date.now() - t1}ms`);
 				}
 				break;
 

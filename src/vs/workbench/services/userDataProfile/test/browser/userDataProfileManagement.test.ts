@@ -16,7 +16,6 @@ import { IWorkbenchEnvironmentService } from '../../../environment/common/enviro
 import { IExtensionService } from '../../../extensions/common/extensions.js';
 import { UserDataProfileManagementService } from '../../browser/userDataProfileManagement.js';
 import { IUserDataProfileService } from '../../common/userDataProfile.js';
-import { IAgentsModeService } from '../../../agentsMode/common/agentsMode.js';
 
 suite('UserDataProfileManagementService', () => {
 
@@ -50,7 +49,6 @@ suite('UserDataProfileManagementService', () => {
 		instantiationService.stub(IWorkspaceContextService, {
 			getWorkspace: () => workspace,
 		});
-		instantiationService.stub(IAgentsModeService, { getWindowWorkspace: () => agentsMode ? { id: 'window-id', configPath: projectWorkspaceFile } : undefined });
 		instantiationService.stub(IWorkbenchEnvironmentService, { remoteAuthority: undefined });
 		instantiationService.stub(IUriIdentityService, { extUri });
 		instantiationService.stub(IExtensionService, {

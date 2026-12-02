@@ -12,7 +12,6 @@ import { RawContextKey } from '../../../../platform/contextkey/common/contextkey
 import { IExtensionGalleryService, IGalleryExtension } from '../../../../platform/extensionManagement/common/extensionManagement.js';
 import { createDecorator } from '../../../../platform/instantiation/common/instantiation.js';
 import { IProductService } from '../../../../platform/product/common/productService.js';
-import { IChatEntitlementService } from '../../../services/chat/common/chatEntitlementService.js';
 import { ISearchResult, ISettingsEditorModel } from '../../../services/preferences/common/preferences.js';
 
 export interface IWorkbenchSettingsConfiguration {
@@ -41,7 +40,6 @@ export interface IPreferencesSearchService {
 
 	getLocalSearchProvider(filter: string): ISearchProvider;
 	getRemoteSearchProvider(filter: string, newExtensionsOnly?: boolean): ISearchProvider | undefined;
-	getAiSearchProvider(filter: string): IAiSearchProvider | undefined;
 }
 
 export interface ISearchProvider {
@@ -52,15 +50,9 @@ export interface IRemoteSearchProvider extends ISearchProvider {
 	setFilter(filter: string): void;
 }
 
-export interface IAiSearchProvider extends IRemoteSearchProvider {
-	getLLMRankedResults(token: CancellationToken): Promise<ISearchResult | null>;
-}
-
 export const CONTEXT_PREFERENCES_SEARCH_FOCUS = new RawContextKey<boolean>('inPreferencesSearch', false);
 
 export const SETTINGS_EDITOR_COMMAND_CLEAR_SEARCH_RESULTS = 'settings.action.clearSearchResults';
-export const SETTINGS_EDITOR_COMMAND_SHOW_AI_RESULTS = 'settings.action.showAIResults';
-export const SETTINGS_EDITOR_COMMAND_TOGGLE_AI_SEARCH = 'settings.action.toggleAiSearch';
 export const SETTINGS_EDITOR_COMMAND_SHOW_CONTEXT_MENU = 'settings.action.showContextMenu';
 export const SETTINGS_EDITOR_COMMAND_SUGGEST_FILTERS = 'settings.action.suggestFilters';
 
@@ -78,7 +70,6 @@ export const CONTEXT_KEYBINDINGS_SEARCH_FOCUS = new RawContextKey<boolean>('inKe
 export const CONTEXT_KEYBINDINGS_SEARCH_HAS_VALUE = new RawContextKey<boolean>('keybindingsSearchHasValue', false);
 export const CONTEXT_KEYBINDING_FOCUS = new RawContextKey<boolean>('keybindingFocus', false);
 export const CONTEXT_WHEN_FOCUS = new RawContextKey<boolean>('whenFocus', false);
-export const CONTEXT_AI_SETTING_RESULTS_AVAILABLE = new RawContextKey<boolean>('aiSettingResultsAvailable', false);
 
 export const KEYBINDINGS_EDITOR_COMMAND_SEARCH = 'keybindings.editor.searchKeybindings';
 export const KEYBINDINGS_EDITOR_COMMAND_CLEAR_SEARCH_RESULTS = 'keybindings.editor.clearSearchResults';
@@ -123,11 +114,8 @@ export const EXTENSION_FETCH_TIMEOUT_MS = 1000;
 export const STRING_MATCH_SEARCH_PROVIDER_NAME = 'local';
 export const TF_IDF_SEARCH_PROVIDER_NAME = 'tfIdf';
 export const FILTER_MODEL_SEARCH_PROVIDER_NAME = 'filterModel';
-export const EMBEDDINGS_SEARCH_PROVIDER_NAME = 'embeddingsFull';
-export const LLM_RANKED_SEARCH_PROVIDER_NAME = 'llmRanked';
 
 export enum WorkbenchSettingsEditorSettings {
-	ShowAISearchToggle = 'workbench.settings.showAISearchToggle',
 	EnableNaturalLanguageSearch = 'workbench.settings.enableNaturalLanguageSearch',
 }
 
@@ -139,7 +127,6 @@ export type ExtensionToggleData = {
 let cachedExtensionToggleData: ExtensionToggleData | undefined;
 
 export async function getExperimentalExtensionToggleData(
-	chatEntitlementService: IChatEntitlementService,
 	extensionGalleryService: IExtensionGalleryService,
 	productService: IProductService,
 ): Promise<ExtensionToggleData | undefined> {
@@ -148,10 +135,6 @@ export async function getExperimentalExtensionToggleData(
 	}
 
 	if (!extensionGalleryService.isEnabled()) {
-		return undefined;
-	}
-
-	if (chatEntitlementService.sentiment.hidden || chatEntitlementService.sentiment.disabled) {
 		return undefined;
 	}
 

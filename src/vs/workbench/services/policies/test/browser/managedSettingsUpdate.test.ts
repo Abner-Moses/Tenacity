@@ -11,7 +11,6 @@ import { toDisposable } from '../../../../../base/common/lifecycle.js';
 import { autorun } from '../../../../../base/common/observable.js';
 import { mock } from '../../../../../base/test/common/mock.js';
 import { ensureNoDisposablesAreLeakedInTestSuite } from '../../../../../base/test/common/utils.js';
-import { ChatAIDisabledSettingId } from '../../../../../platform/chat/common/chatSettings.js';
 import { AccessibleViewRegistry } from '../../../../../platform/accessibility/browser/accessibleViewRegistry.js';
 import { TestConfigurationService } from '../../../../../platform/configuration/test/common/testConfigurationService.js';
 import { IDefaultAccountService, IManagedSettingsCompatibilityError } from '../../../../../platform/defaultAccount/common/defaultAccount.js';
@@ -148,57 +147,6 @@ suite('Managed settings update presentation', () => {
 		store.add(autorun(reader => seen.push(service.updateInfo.read(reader))));
 		setUpdate(State.Ready(update, true, false));
 		assert.deepStrictEqual(seen, [undefined]);
-	});
-
-	test('banner and read-only view context follow late compatibility and honor personal AI hiding', async () => {
-		const { service, setError, setUpdate } = createService();
-		const configuration = new TestConfigurationService();
-		store.add(configuration.onDidChangeConfigurationEmitter);
-		const contexts = new MockContextKeyService();
-		const shown: IBannerItem[] = [];
-		let active: IBannerItem | undefined;
-		const banners = new class extends mock<IBannerService>() {
-			override show(item: IBannerItem): void { shown.push(item); active = item; }
-			override hide(id: string): void { if (active?.id === id) { active = undefined; } }
-		}();
-		const contribution = store.add(new ManagedSettingsUpdateContribution(service, configuration, contexts, banners, editorEnvironment));
-		const states: { visible: boolean | undefined; banner: boolean }[] = [];
-		const capture = () => states.push({ visible: ManagedSettingsUpdateRequiredContext.getValue(contexts), banner: !!active });
-		capture();
-		setError(error);
-		capture();
-		setError({ ...error });
-		active?.onClose?.();
-		active = undefined;
-		setUpdate(State.Ready(update, true, false));
-		capture();
-		setError(null);
-		capture();
-		setError(error);
-		capture();
-		await configuration.setUserConfiguration(ChatAIDisabledSettingId, true);
-		configuration.onDidChangeConfigurationEmitter.fire({ affectsConfiguration: () => true, affectedKeys: new Set([ChatAIDisabledSettingId]), source: 1, change: { keys: [ChatAIDisabledSettingId], overrides: [] } });
-		capture();
-		contribution.dispose();
-		capture();
-		assert.deepStrictEqual({
-			states,
-			shown: shown.map(item => ({ neutral: item.neutral, message: item.message, action: item.actions?.[0]?.label })),
-		}, {
-			states: [
-				{ visible: false, banner: false },
-				{ visible: true, banner: true },
-				{ visible: true, banner: false },
-				{ visible: false, banner: false },
-				{ visible: true, banner: true },
-				{ visible: false, banner: false },
-				{ visible: false, banner: false },
-			],
-			shown: [
-				{ neutral: true, message: getManagedSettingsUpdateInfo(error, product, idle).message, action: 'Check for Updates' },
-				{ neutral: true, message: getManagedSettingsUpdateInfo(error, product, idle).message, action: 'Restart to Update' },
-			],
-		});
 	});
 
 	test('initially blocked editor publishes the banner without opening a Chat view', () => {

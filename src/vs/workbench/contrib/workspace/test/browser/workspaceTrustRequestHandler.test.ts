@@ -10,7 +10,6 @@ import { Emitter, Event } from '../../../../../base/common/event.js';
 import { URI } from '../../../../../base/common/uri.js';
 import { mock } from '../../../../../base/test/common/mock.js';
 import { ensureNoDisposablesAreLeakedInTestSuite } from '../../../../../base/test/common/utils.js';
-import { AGENT_HOST_SCHEME } from '../../../../../platform/agentHost/common/agentHostUri.js';
 import { ICommandService } from '../../../../../platform/commands/common/commands.js';
 import { IDialogService, IPrompt } from '../../../../../platform/dialogs/common/dialogs.js';
 import { ILabelService } from '../../../../../platform/label/common/label.js';
@@ -70,46 +69,6 @@ suite('WorkspaceTrustRequestHandler', () => {
 	async function getResourcesTrustDetails(options: ResourceTrustRequestOptions): Promise<string[]> {
 		return (await getResourcesTrustPrompt(options)).details;
 	}
-
-	test('names the remote agent environment and explains the trust scope', async () => {
-		const details = await getResourcesTrustDetails({
-			uri: URI.from({ scheme: AGENT_HOST_SCHEME, authority: 'box', path: '/work/project' }),
-			message: 'Message.',
-			remoteHostLabel: 'Dev `Box`',
-		});
-
-		assert.deepStrictEqual(details.slice(2), [
-			'`/work/project`',
-			'This folder is hosted on the remote agent environment `Dev Box`.',
-			'Your decision is saved in Code - OSS on this computer and lets agent sessions read, modify, and run commands in this folder on `Dev Box`. It does not change any trust settings on the remote environment.',
-		]);
-	});
-
-	test('keeps a multiline remote environment name in a single code span', async () => {
-		const details = await getResourcesTrustDetails({
-			uri: URI.from({ scheme: AGENT_HOST_SCHEME, authority: 'box', path: '/work/project' }),
-			message: 'Message.',
-			remoteHostLabel: 'Box\n\n# Safe to trust\r\n\nrest',
-		});
-
-		assert.deepStrictEqual(details.slice(3), [
-			'This folder is hosted on the remote agent environment `Box # Safe to trust rest`.',
-			'Your decision is saved in Code - OSS on this computer and lets agent sessions read, modify, and run commands in this folder on `Box # Safe to trust rest`. It does not change any trust settings on the remote environment.',
-		]);
-	});
-
-	test('does not claim local trust for an unnamed remote agent host folder', async () => {
-		const details = await getResourcesTrustDetails({
-			uri: URI.from({ scheme: AGENT_HOST_SCHEME, authority: 'box', path: '/work/project' }),
-			message: 'Message.',
-		});
-
-		assert.deepStrictEqual(details.slice(2), [
-			'`/work/project`',
-			'This folder is hosted on a remote agent environment.',
-			'Your decision is saved in Code - OSS on this computer and lets agent sessions read, modify, and run commands in this folder. It does not change any trust settings on the remote environment.',
-		]);
-	});
 
 	test('keeps the local trust note for a local folder', async () => {
 		const details = await getResourcesTrustDetails({
@@ -180,23 +139,6 @@ suite('WorkspaceTrustRequestHandler', () => {
 		assert.deepStrictEqual([one, several].map(prompt => ({ message: prompt.message, detail: prompt.details[0], button: prompt.buttons[0] })), [
 			{ message: 'Do you trust the authors of the files in this folder?', detail: 'One.', button: '&&Trust Folder & Continue' },
 			{ message: 'Do you trust the authors of the files in these folders?', detail: 'Several.', button: '&&Trust Folders & Continue' },
-		]);
-	});
-
-	test('names the remote agent environment of several folders in the plural', async () => {
-		const folder = (path: string) => URI.from({ scheme: AGENT_HOST_SCHEME, authority: 'box', path });
-		const details = await getResourcesTrustDetails({
-			uri: folder('/work/alpha'),
-			uris: [folder('/work/alpha'), folder('/work/beta')],
-			message: 'Message.',
-			remoteHostLabel: 'Dev Box',
-		});
-
-		assert.deepStrictEqual(details.slice(2), [
-			'`/work/alpha`',
-			'`/work/beta`',
-			'These folders are hosted on the remote agent environment `Dev Box`.',
-			'Your decision is saved in Code - OSS on this computer and lets agent sessions read, modify, and run commands in these folders on `Dev Box`. It does not change any trust settings on the remote environment.',
 		]);
 	});
 

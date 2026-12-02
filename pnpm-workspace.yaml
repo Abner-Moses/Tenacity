@@ -5,8 +5,6 @@ packages:
   - .vscode/extensions/vscode-pr-pinger
   - extensions
   - extensions/configuration-editing
-  - extensions/copilot
-  - extensions/copilot/chat-lib
   - extensions/css-language-features
   - extensions/css-language-features/server
   - extensions/debug-auto-launch
@@ -15,8 +13,6 @@ packages:
   - extensions/extension-editing
   - extensions/git
   - extensions/git-base
-  - extensions/github
-  - extensions/github-authentication
   - extensions/grunt
   - extensions/gulp
   - extensions/html-language-features
@@ -29,24 +25,18 @@ packages:
   - extensions/markdown-language-features/test-workspace/checkbox-count-extension
   - extensions/markdown-math
   - extensions/merge-conflict
-  - extensions/mermaid-markdown-features
-  - extensions/microsoft-authentication
   - extensions/notebook-renderers
   - extensions/npm
   - extensions/pdf-preview
   - extensions/php-language-features
   - extensions/references-view
   - extensions/search-result
-  - extensions/simple-browser
   - extensions/terminal-suggest
-  - extensions/tunnel-forwarding
   - extensions/typescript-language-features
   - extensions/vscode-api-tests
   - extensions/vscode-colorize-perf-tests
   - extensions/vscode-colorize-tests
-  - extensions/vscode-test-resolver
   - scripts
-  - src/vs/sessions/test/e2e
   - test/automation
   - test/componentFixtures/playwright
   - test/integration/browser
@@ -98,8 +88,6 @@ optimisticRepeatInstall: false
 ignoredOptionalDependencies:
   - '@parcel/watcher-*'
 allowBuilds:
-  '@azure/msal-node-extensions@5.3.2': true
-  '@azure/msal-node-runtime@0.20.1': true
   '@parcel/watcher@2.5.6': true
   '@playwright/browser-chromium@1.61.1': true
   '@vscode/deviceid@0.1.5': true
@@ -118,7 +106,6 @@ allowBuilds:
   es5-ext: false
   esbuild@0.27.2: true
   esbuild@0.28.1: true
-  foundry-local-sdk@2.2.1: true
   fsevents@1.2.13: true
   fsevents@2.3.2: true
   fsevents@2.3.3: true
@@ -142,7 +129,6 @@ overrides:
   '@vscode/web-editors@0.0.2-150>@vscode/hubrpc': 0.0.2-54
   '@vscode/web-editors@0.0.2-104>@vscode/hubrpc': 0.0.2-54
   '@vscode/web-editors@0.0.2-41>@vscode/hubrpc': 0.0.2-15
-  '@azure/msal-node-extensions@5.3.2>keytar': file:extensions/microsoft-authentication/packageMocks/keytar
   # pdf.js needs a native canvas only in Node.js; the PDF preview runs it in a webview
   'pdfjs-dist>@napi-rs/canvas': '-'
 # @vscode/extension-telemetry requires @microsoft/applicationinsights-common without declaring it. Each
@@ -152,5 +138,3 @@ packageExtensions:
   '@vscode/extension-telemetry':
     dependencies:
       '@microsoft/applicationinsights-common': ^3.3.4
-patchedDependencies:
-  foundry-local-sdk: build/npm/patches/foundry-local-sdk.patch

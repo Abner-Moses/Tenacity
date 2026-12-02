@@ -35,7 +35,6 @@ import { IExtensionFeaturesManagementService } from '../../../services/extension
 import { IExtensionHostProfile, IExtensionService } from '../../../services/extensions/common/extensions.js';
 import { AbstractRuntimeExtensionsEditor, IRuntimeExtension } from '../browser/abstractRuntimeExtensionsEditor.js';
 import { IExtensionsWorkbenchService } from '../common/extensions.js';
-import { ReportExtensionIssueAction } from '../common/reportExtensionIssueAction.js';
 import { SlowExtensionAction } from './extensionsSlowActions.js';
 
 export const IExtensionHostProfileService = createDecorator<IExtensionHostProfileService>('extensionHostProfileService');
@@ -118,13 +117,6 @@ export class RuntimeExtensionsEditor extends AbstractRuntimeExtensionsEditor {
 	protected _createSlowExtensionAction(element: IRuntimeExtension): Action | null {
 		if (element.unresponsiveProfile) {
 			return this._instantiationService.createInstance(SlowExtensionAction, element.description, element.unresponsiveProfile);
-		}
-		return null;
-	}
-
-	protected _createReportExtensionIssueAction(element: IRuntimeExtension): Action | null {
-		if (element.marketplaceInfo) {
-			return this._instantiationService.createInstance(ReportExtensionIssueAction, element.description);
 		}
 		return null;
 	}

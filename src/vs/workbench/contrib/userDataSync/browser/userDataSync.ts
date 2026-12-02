@@ -50,7 +50,6 @@ import { Categories } from '../../../../platform/action/common/actionCommonCateg
 import { IHostService } from '../../../services/host/browser/host.js';
 import { ITextFileService } from '../../../services/textfile/common/textfiles.js';
 import { ctxIsMergeResultEditor, ctxMergeBaseUri } from '../../mergeEditor/common/mergeEditor.js';
-import { IWorkbenchIssueService } from '../../issue/common/issue.js';
 import { IUserDataProfileService } from '../../../services/userDataProfile/common/userDataProfile.js';
 import { ILocalizedString } from '../../../../platform/action/common/action.js';
 import { isWeb } from '../../../../base/common/platform.js';
@@ -115,8 +114,7 @@ export class UserDataSyncWorkbenchContribution extends Disposable implements IWo
 		@IAuthenticationService private readonly authenticationService: IAuthenticationService,
 		@IUserDataSyncStoreManagementService private readonly userDataSyncStoreManagementService: IUserDataSyncStoreManagementService,
 		@IHostService private readonly hostService: IHostService,
-		@ICommandService private readonly commandService: ICommandService,
-		@IWorkbenchIssueService private readonly workbenchIssueService: IWorkbenchIssueService
+		@ICommandService private readonly commandService: ICommandService
 	) {
 		super();
 
@@ -303,11 +301,6 @@ export class UserDataSyncWorkbenchContribution extends Disposable implements IWo
 								id: 'Show Sync Logs',
 								label: localize('show sync logs', "Show Log"),
 								run: () => this.commandService.executeCommand(SHOW_SYNC_LOG_COMMAND_ID)
-							}),
-							toAction({
-								id: 'Report Issue',
-								label: localize('report issue', "Report Issue"),
-								run: () => this.workbenchIssueService.openReporter()
 							})
 						]
 					}

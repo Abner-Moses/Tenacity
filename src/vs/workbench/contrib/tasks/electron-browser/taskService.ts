@@ -49,8 +49,6 @@ import { IThemeService } from '../../../../platform/theme/common/themeService.js
 import { IInstantiationService } from '../../../../platform/instantiation/common/instantiation.js';
 import { IRemoteAgentService } from '../../../services/remote/common/remoteAgentService.js';
 import { IAccessibilitySignalService } from '../../../../platform/accessibilitySignal/browser/accessibilitySignalService.js';
-import { IChatService } from '../../chat/common/chatService/chatService.js';
-import { IChatAgentService } from '../../chat/common/participants/chatAgents.js';
 import { IHostService } from '../../../services/host/browser/host.js';
 
 interface IWorkspaceFolderConfigurationResult {
@@ -97,8 +95,6 @@ export class TaskService extends AbstractTaskService {
 		@IInstantiationService instantiationService: IInstantiationService,
 		@IRemoteAgentService remoteAgentService: IRemoteAgentService,
 		@IAccessibilitySignalService accessibilitySignalService: IAccessibilitySignalService,
-		@IChatService _chatService: IChatService,
-		@IChatAgentService _chatAgentService: IChatAgentService,
 		@IHostService _hostService: IHostService,
 		@IWorkspaceEditingService workspaceEditingService: IWorkspaceEditingService
 	) {
@@ -138,8 +134,6 @@ export class TaskService extends AbstractTaskService {
 			lifecycleService,
 			remoteAgentService,
 			instantiationService,
-			_chatService,
-			_chatAgentService,
 			_hostService,
 			workspaceEditingService
 		);

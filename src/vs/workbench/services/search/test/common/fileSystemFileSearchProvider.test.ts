@@ -11,7 +11,6 @@ import { CancellationError } from '../../../../../base/common/errors.js';
 import { dirname, joinPath } from '../../../../../base/common/resources.js';
 import { URI } from '../../../../../base/common/uri.js';
 import { ensureNoDisposablesAreLeakedInTestSuite } from '../../../../../base/test/common/utils.js';
-import { AGENT_HOST_SCHEME, fromAgentHostUri, toAgentHostUri } from '../../../../../platform/agentHost/common/agentHostUri.js';
 import { createFileSystemProviderError, FileSystemProviderErrorCode, FileType } from '../../../../../platform/files/common/files.js';
 import { InMemoryFileSystemProvider } from '../../../../../platform/files/common/inMemoryFilesystemProvider.js';
 import { FileService } from '../../../../../platform/files/common/fileService.js';
@@ -36,21 +35,6 @@ suite('FileSystemFileSearchProvider', () => {
 		const query: IFileQuery = { type: QueryType.File, folderQueries: [{ folder: root }] };
 		return { fileService, search, query };
 	}
-
-	test('finds unopened Windows files and preserves the remote authority and URI metadata', async () => {
-		const { search, query } = await setup({ 'package.json': '{}', 'src/agentHostUpdateRecovery.ts': '', 'README.md': '' });
-		const result = await search.fileSearch({ ...query, filePattern: 'ahur.ts' });
-
-		assert.deepStrictEqual({
-			files: result.results.map(match => ({ authority: match.resource.authority, original: fromAgentHostUri(match.resource).toString() })),
-			limitHit: result.limitHit,
-			messages: result.messages,
-		}, {
-			files: [{ authority: 'windows-host', original: 'file:///c%3A/Users/test/project%20with%20spaces/src/agentHostUpdateRecovery.ts' }],
-			limitHit: false,
-			messages: [],
-		});
-	});
 
 	test('respects excludes, sibling clauses, and nested ignore files without reading outside the query root', async () => {
 		const listed: string[] = [];

@@ -41,7 +41,6 @@ import { UserInteractionService } from '../../../../../platform/userInteraction/
 import { TestStorageService } from '../../../../test/common/workbenchTestServices.js';
 import { CellEditState, IBaseCellEditorOptions, IActiveNotebookEditorDelegate, ICellViewModel, INotebookEditorCreationOptions } from '../../browser/notebookBrowser.js';
 import { CellContentPart, CellPartsCollection } from '../../browser/view/cellPart.js';
-import { CellChatPart } from '../../browser/view/cellParts/chat/cellChatPart.js';
 import { CellComments } from '../../browser/view/cellParts/cellComments.js';
 import { CellContextKeyPart } from '../../browser/view/cellParts/cellContextKeys.js';
 import { CellDragAndDropController } from '../../browser/view/cellParts/cellDnd.js';

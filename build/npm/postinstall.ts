@@ -204,9 +204,6 @@ async function main() {
 			if (process.env['CXXFLAGS']) { env['CXXFLAGS'] = ''; }
 			if (process.env['LDFLAGS']) { env['LDFLAGS'] = ''; }
 			nativeTasks.push(install(env));
-		} else if (dir === 'remote') {
-			// remote/.pnpmfile.mjs sets the native module build variables of remote/package.json.
-			nativeTasks.push(install(getRemoteEnv()));
 		} else if (dir === '.build/distro/npm/remote') {
 			// Distro roots have no `nativeBuild` field or pnpmfile: build for the remote server like remote/.
 			nativeTasks.push(install(applyEnv(getRemoteEnv(), getNativeBuildEnv(path.join(root, 'remote')))));

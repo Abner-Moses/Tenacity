@@ -119,16 +119,10 @@ async function installHeaders() {
 	const nodeGypScript = process.env.npm_config_node_gyp!;
 
 	const local = getHeaderInfo(path.join(import.meta.dirname, '..', '..'));
-	const remote = getHeaderInfo(path.join(import.meta.dirname, '..', '..', 'remote'));
 
 	if (local !== undefined) {
 		// Both disturl and target come from a file checked into our repository
 		await installNodeGypHeaders(nodeGypScript, local.disturl, local.target);
-	}
-
-	if (remote !== undefined) {
-		// Both disturl and target come from a file checked into our repository
-		await installNodeGypHeaders(nodeGypScript, remote.disturl, remote.target);
 	}
 
 	// Overlay the custom headers in build/npm/headers on top of

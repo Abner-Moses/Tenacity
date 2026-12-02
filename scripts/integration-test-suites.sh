@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Runs the extension host suites of scripts/test-integration.sh and scripts/test-remote-integration.sh,
+# Runs the extension host suites of scripts/test-integration.sh,
 # which source this file. Most of the time of a suite is starting VS Code, which takes a fraction of
 # the machine, so running suites in parallel shortens a run.
 #

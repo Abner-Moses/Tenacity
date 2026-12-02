@@ -297,12 +297,6 @@ export abstract class AbstractRuntimeExtensionsEditor extends EditorPane {
 				if (slowExtensionAction) {
 					data.actionbar.push(slowExtensionAction, { icon: false, label: true });
 				}
-				if (isNonEmptyArray(element.status.runtimeErrors)) {
-					const reportExtensionIssueAction = this._createReportExtensionIssueAction(element);
-					if (reportExtensionIssueAction) {
-						data.actionbar.push(reportExtensionIssueAction, { icon: false, label: true });
-					}
-				}
 
 				let title: string;
 				if (activationTimes) {
@@ -481,10 +475,6 @@ export abstract class AbstractRuntimeExtensionsEditor extends EditorPane {
 				}
 			));
 
-			const reportExtensionIssueAction = this._createReportExtensionIssueAction(e.element);
-			if (reportExtensionIssueAction) {
-				actions.push(reportExtensionIssueAction);
-			}
 			actions.push(new Separator());
 
 			if (e.element.marketplaceInfo) {
@@ -515,7 +505,6 @@ export abstract class AbstractRuntimeExtensionsEditor extends EditorPane {
 	protected abstract _getProfileInfo(): IExtensionHostProfile | null;
 	protected abstract _getUnresponsiveProfile(extensionId: ExtensionIdentifier): IExtensionHostProfile | undefined;
 	protected abstract _createSlowExtensionAction(element: IRuntimeExtension): Action | null;
-	protected abstract _createReportExtensionIssueAction(element: IRuntimeExtension): Action | null;
 }
 
 export class ShowRuntimeExtensionsAction extends Action2 {

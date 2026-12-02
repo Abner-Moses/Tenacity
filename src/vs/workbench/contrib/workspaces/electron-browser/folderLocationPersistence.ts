@@ -4,7 +4,6 @@
  *--------------------------------------------------------------------------------------------*/
 
 import { CancellationToken, CancellationTokenSource } from '../../../../base/common/cancellation.js';
-import { Event } from '../../../../base/common/event.js';
 import { Disposable, DisposableStore, MutableDisposable, toDisposable } from '../../../../base/common/lifecycle.js';
 import { URI } from '../../../../base/common/uri.js';
 import { localize } from '../../../../nls.js';
@@ -16,7 +15,6 @@ import { IWorkspaceContextService, isSingleFolderWorkspaceIdentifier, toWorkspac
 import { IUriIdentityService } from '../../../../platform/uriIdentity/common/uriIdentity.js';
 import { IWindowFolderLocation } from '../../../../platform/window/common/window.js';
 import { IWorkbenchContribution } from '../../../common/contributions.js';
-import { IAgentsModeService } from '../../../services/agentsMode/common/agentsMode.js';
 import { INativeWorkbenchEnvironmentService } from '../../../services/environment/electron-browser/environmentService.js';
 import { IWorkspaceEditingService } from '../../../services/workspaces/common/workspaceEditing.js';
 
@@ -61,14 +59,11 @@ export class FolderLocationPersistenceContribution extends Disposable implements
 		@INotificationService private readonly notificationService: INotificationService,
 		@IUriIdentityService private readonly uriIdentityService: IUriIdentityService,
 		@ILogService private readonly logService: ILogService,
-		@IAgentsModeService private readonly agentsModeService: IAgentsModeService,
 	) {
 		super();
 
 		this._register(this.folderLocationService.onDidChangeLocation(e => {
-			if (!this.agentsModeService.isActive) {
-				this.persist(this.folderLocationService.getLocation(e.folder));
-			}
+			this.persist(this.folderLocationService.getLocation(e.folder));
 		}));
 
 		const missing = environmentService.folderLocationMissing;
@@ -84,13 +79,8 @@ export class FolderLocationPersistenceContribution extends Disposable implements
 		if (persisted) {
 			const cts = new CancellationTokenSource();
 			this._register(toDisposable(() => cts.dispose(true)));
-			if (this.agentsModeService.isActive) {
-				// The window's own folder shows again once the window leaves the mode
-				this._register(Event.once(Event.filter(this.agentsModeService.onDidChange, active => !active))(() => this.restore(persisted, cts.token)));
-			} else {
-				this.restore(persisted, cts.token);
-			}
-		} else if (!this.agentsModeService.isActive) {
+			this.restore(persisted, cts.token);
+		} else {
 
 			// A switch may have been confirmed before this contribution was instantiated
 			const current = this.contextService.getWorkspace();
@@ -144,8 +134,8 @@ export class FolderLocationPersistenceContribution extends Disposable implements
 		const primary = workspace.uri ?? workspace.folders[0].uri;
 
 		const resolved = await this.resolve(primary, location, token, FOLDER_LOCATION_RESTORE_TIMEOUT);
-		if (token.isCancellationRequested || this.agentsModeService.isActive || this.folderLocationService.getLocation(this.contextService.getWorkspace().folders[0]) || !this.isAtAlternate(location)) {
-			return; // disposed, switched by someone else, or entered Agents mode in the meantime
+		if (token.isCancellationRequested || this.folderLocationService.getLocation(this.contextService.getWorkspace().folders[0]) || !this.isAtAlternate(location)) {
+			return; // disposed or switched by someone else in the meantime
 		}
 
 		if (resolved) {
@@ -259,7 +249,6 @@ export class FolderLocationPersistenceContribution extends Disposable implements
 		store.add(this.folderLocationService.onDidChangeLocation(stop));
 		store.add(this.contextService.onDidChangeWorkbenchState(stop));
 		store.add(this.contextService.onDidChangeWorkspaceFolders(stop));
-		store.add(this.agentsModeService.onDidChange(stop));
 
 		const cts = new CancellationTokenSource();
 		store.add(toDisposable(() => cts.dispose(true)));
@@ -273,7 +262,7 @@ export class FolderLocationPersistenceContribution extends Disposable implements
 	private isStillAt(primary: URI, location: URI): boolean {
 		const workspace = this.contextService.getWorkspace();
 		const folder = workspace.folders[0];
-		return !!folder && !this.agentsModeService.isActive && isSingleFolderWorkspaceIdentifier(toWorkspaceIdentifier(workspace))
+		return !!folder && isSingleFolderWorkspaceIdentifier(toWorkspaceIdentifier(workspace))
 			&& this.uriIdentityService.extUri.isEqual(workspace.uri ?? folder.uri, primary)
 			&& !this.folderLocationService.getLocation(folder)
 			&& this.isAtAlternate(location);

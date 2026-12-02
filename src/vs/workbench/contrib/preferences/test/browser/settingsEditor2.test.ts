@@ -21,8 +21,7 @@ import { TestConfigurationService } from '../../../../../platform/configuration/
 import { IContextViewService } from '../../../../../platform/contextview/browser/contextView.js';
 import { IExtensionGalleryService, IExtensionManagementService } from '../../../../../platform/extensionManagement/common/extensionManagement.js';
 import { IEditorProgressService, IProgressRunner } from '../../../../../platform/progress/common/progress.js';
-import { COPILOT_SANDBOX_ALLOW_BYPASS_KEY, COPILOT_SANDBOX_ALLOW_DEV_TOOL_ACCESS_KEY, COPILOT_SANDBOX_ALLOW_LOCAL_NETWORK_KEY, COPILOT_SANDBOX_ALLOW_OUTBOUND_KEY, COPILOT_SANDBOX_ENABLED_KEY, COPILOT_SANDBOX_LSP_SERVERS_KEY, COPILOT_SANDBOX_MCP_SERVERS_KEY, IManagedSettingsService } from '../../../../../platform/policy/common/copilotManagedSettings.js';
-import { AgentSandboxSettingId } from '../../../../../platform/sandbox/common/settings.js';
+import { IManagedSettingsService } from '../../../../../platform/policy/common/copilotManagedSettings.js';
 import { IUserDataSyncEnablementService } from '../../../../../platform/userDataSync/common/userDataSync.js';
 import { ExperimentalSettingsService, IExperimentalSettingsService } from '../../../../services/configuration/common/experimentalSettings.js';
 import { IEditorGroupsService } from '../../../../services/editor/common/editorGroupsService.js';
@@ -40,36 +39,6 @@ import { SettingsTargetsWidget } from '../../browser/preferencesWidgets.js';
 import { IManagedSettingsPresentationService, ManagedSettingsPresentationService } from '../../../../services/configuration/common/managedSettingsPresentation.js';
 import { terminalContribConfiguration } from '../../../terminal/terminalContribExports.js';
 import { Registry } from '../../../../../platform/registry/common/platform.js';
-
-suite('SettingsTargetsWidget Agents mode', () => {
-	const store = ensureNoDisposablesAreLeakedInTestSuite();
-
-	test('keeps normal workspace targets until explicitly enabled, and restores them on exit', async () => {
-		const instantiationService = workbenchInstantiationService(undefined, store);
-		const parent = DOM.append(document.body, DOM.$('div'));
-		store.add(toDisposable(() => parent.remove()));
-		const widget = store.add(instantiationService.createInstance(SettingsTargetsWidget, parent, undefined));
-		const targets: ConfigurationTarget[] = [];
-		store.add(widget.onDidTargetChange(target => {
-			if (typeof target === 'number') {
-				targets.push(target);
-			}
-		}));
-		await widget.updateTarget(ConfigurationTarget.WORKSPACE);
-		const initial = { target: widget.settingsTarget, empty: parent.querySelector('.monaco-action-bar')!.classList.contains('empty-workbench') };
-		widget.setAgentsMode(true);
-		widget.setAgentsMode(true);
-		const active = { target: widget.settingsTarget, empty: parent.querySelector('.monaco-action-bar')!.classList.contains('empty-workbench') };
-		widget.setAgentsMode(false);
-		const restored = { target: widget.settingsTarget, empty: parent.querySelector('.monaco-action-bar')!.classList.contains('empty-workbench') };
-		assert.deepStrictEqual({ initial, active, restored, targets }, {
-			initial: { target: ConfigurationTarget.WORKSPACE, empty: false },
-			active: { target: ConfigurationTarget.USER_LOCAL, empty: true },
-			restored: { target: ConfigurationTarget.USER_LOCAL, empty: false },
-			targets: [ConfigurationTarget.WORKSPACE, ConfigurationTarget.USER_LOCAL],
-		});
-	});
-});
 
 suite('SettingsEditor2', () => {
 	const store = ensureNoDisposablesAreLeakedInTestSuite();
@@ -212,7 +181,7 @@ suite('SettingsEditor2', () => {
 			editor['searchResultModel'] = editor['createFilterModel']();
 			const searchModel = editor['searchResultModel']!;
 			tocModel.currentSearchModel = searchModel;
-			editor['renderResultCountMessages'](false);
+			editor['renderResultCountMessages']();
 			editor['refreshTree']();
 			const rebuild = sinon.spy(searchModel, 'updateChildren');
 			const read = () => ({
@@ -232,91 +201,9 @@ suite('SettingsEditor2', () => {
 			return { editor, assignments, managedSettings, managedSettingsChanged, searchModel, settings, rebuild, read, tree, settingsModel, treeFilter: instantiationService.createInstance(SettingsTreeFilter, viewState, false), searchInput: input, viewState, changeConfiguration, onDidRender: onDidRender.event, contextViewService: instantiationService.get(IContextViewService) };
 		}
 
-		test('resolved sandbox policies refresh policy-filtered results and removal without configuration changes', () => {
-			const keys = [AgentSandboxSettingId.AgentSandboxEnabled, AgentSandboxSettingId.AgentSandboxAllowUnsandboxedCommands];
-			const { managedSettings, managedSettingsChanged, read, rebuild } = createEditor('@hasPolicy', false, keys);
-			const initial = read().renderedKeys;
-			managedSettings[COPILOT_SANDBOX_ENABLED_KEY] = true;
-			managedSettingsChanged.fire();
-			const required = read();
-			managedSettingsChanged.fire();
-			const unchangedRebuilds = rebuild.callCount;
-			managedSettings[COPILOT_SANDBOX_ALLOW_BYPASS_KEY] = true;
-			managedSettingsChanged.fire();
-			const bypassAllowed = read().renderedKeys;
-			managedSettings[COPILOT_SANDBOX_ALLOW_BYPASS_KEY] = false;
-			managedSettingsChanged.fire();
-			const bypassDenied = read().renderedKeys;
-			delete managedSettings[COPILOT_SANDBOX_ENABLED_KEY];
-			delete managedSettings[COPILOT_SANDBOX_ALLOW_BYPASS_KEY];
-			managedSettingsChanged.fire();
-
-			assert.deepStrictEqual({
-				initial, required: { keys: required.renderedKeys, count: required.count },
-				unchangedRebuilds, bypassAllowed, bypassDenied, removed: read().renderedKeys,
-			}, {
-				initial: [], required: { keys, count: '2 Settings Found' },
-				unchangedRebuilds: 1, bypassAllowed: keys.slice(0, 1), bypassDenied: keys, removed: [],
-			});
-		});
-
-		test('outbound policy changes refresh managed results independently of sandbox enablement', () => {
-			const key = AgentSandboxSettingId.AgentSandboxAllowNetwork;
-			const { managedSettings, managedSettingsChanged, read, rebuild } = createEditor('@hasPolicy', false, [key]);
-			const initial = read().renderedKeys;
-			managedSettings[COPILOT_SANDBOX_ALLOW_OUTBOUND_KEY] = false;
-			managedSettingsChanged.fire();
-			const denied = read();
-			managedSettingsChanged.fire();
-			const unchangedRebuilds = rebuild.callCount;
-			managedSettings[COPILOT_SANDBOX_ALLOW_OUTBOUND_KEY] = true;
-			managedSettingsChanged.fire();
-			const allowed = read().renderedKeys;
-			managedSettings[COPILOT_SANDBOX_ALLOW_OUTBOUND_KEY] = false;
-			managedSettingsChanged.fire();
-			delete managedSettings[COPILOT_SANDBOX_ALLOW_OUTBOUND_KEY];
-			managedSettingsChanged.fire();
-
-			assert.deepStrictEqual({
-				initial, denied: { keys: denied.renderedKeys, count: denied.count },
-				unchangedRebuilds, allowed, removed: read().renderedKeys,
-			}, {
-				initial: [], denied: { keys: [key], count: '1 Setting Found' },
-				unchangedRebuilds: 1, allowed: [], removed: [],
-			});
-		});
-
 		for (const [key, policyKey, managedValue] of [
-			[AgentSandboxSettingId.AgentSandboxMcpServers, COPILOT_SANDBOX_MCP_SERVERS_KEY, true],
-			[AgentSandboxSettingId.AgentSandboxLspServers, COPILOT_SANDBOX_LSP_SERVERS_KEY, true],
-			[AgentSandboxSettingId.AgentSandboxAllowDevToolAccess, COPILOT_SANDBOX_ALLOW_DEV_TOOL_ACCESS_KEY, false],
-			[AgentSandboxSettingId.AgentSandboxAllowLocalNetwork, COPILOT_SANDBOX_ALLOW_LOCAL_NETWORK_KEY, false],
 			['test.managedGeneric', 'test.genericPolicy', false],
 		] as const) {
-			test(`${key} policy changes refresh managed results and unlock when not restricted`, () => {
-				const { managedSettings, managedSettingsChanged, read, rebuild } = createEditor('@hasPolicy', false, [key]);
-				const initial = read().renderedKeys;
-				managedSettings[policyKey] = managedValue;
-				managedSettingsChanged.fire();
-				const required = read();
-				managedSettingsChanged.fire();
-				const unchangedRebuilds = rebuild.callCount;
-				managedSettings[policyKey] = !managedValue;
-				managedSettingsChanged.fire();
-				const optional = read().renderedKeys;
-				managedSettings[policyKey] = managedValue;
-				managedSettingsChanged.fire();
-				delete managedSettings[policyKey];
-				managedSettingsChanged.fire();
-
-				assert.deepStrictEqual({
-					initial, required: { keys: required.renderedKeys, count: required.count },
-					unchangedRebuilds, optional, removed: read().renderedKeys,
-				}, {
-					initial: [], required: { keys: [key], count: '1 Setting Found' },
-					unchangedRebuilds: 1, optional: [], removed: [],
-				});
-			});
 		}
 
 		test('configuration changes do not rebuild assignment-filtered results', async () => {
