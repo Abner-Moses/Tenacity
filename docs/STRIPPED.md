@@ -130,3 +130,6 @@ then fix `pnpm run typecheck-client` errors by deleting the dependent code.
   `platform/update/electron-main` (abstract/darwin/win32/linux/snap services, scheduler, not-available dialog, win32UpdateType) and the Inno Setup mutex code in `code/electron-main`.
   Gates: typecheck 0, layers OK, compile OK, test-node 10798 passing, only the 14 Gallery failures.
 - 2026-12-02: Process explorer deleted (`contrib/processExplorer`, `platform/process`, `services/process`) plus its main-process channel in `code/electron-main/app.ts`. Gates green as above.
+- 2026-12-02: deleted Settings Sync + Cloud Changes (9411f9e6), dataChannel/share/meteredConnection/emergencyAlert and the
+  Electron update services (6d30077b), process explorer (ba5a7edc); each commit passed all four gates. Telemetry/experiments
+  is half done on branch `wip/telemetry-strip` (~10 typecheck errors). Cost: ~80k Sonnet tokens per item.

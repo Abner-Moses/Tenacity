@@ -37,8 +37,8 @@ starts and serves `vscode-file://`.
 *Passed 2026-12-01 on macOS (details in AUDIT.md findings).*
 
 ## ◐ Step 3: Strip
-**In progress, tree green (2026-12-02).** Groups 1 and most of 3 are deleted; the rest of groups 2
-and 3 are open (`docs/ROADMAP.md` 1.3–1.6). How: CLAUDE.md → "Finishing the strip".
+**In progress, tree green (2026-12-02).** Group 1 and most of groups 2 and 3 are deleted; telemetry, accounts,
+policy and the update UI are open (`docs/ROADMAP.md` 1.3–1.6). How: CLAUDE.md → "Finishing the strip".
 
 Follow `STRIPPED.md` group by group (AI → Microsoft cloud → other removals). Don't port
 anything you're about to delete.

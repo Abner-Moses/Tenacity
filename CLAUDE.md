@@ -6,6 +6,47 @@ of Electron, with a **Rust main process**. Target: **macOS only for now** (owner
 2026-12-01). Windows comes later; Linux is out of scope. Mark macOS-only code with a
 `// shortcut: macOS only, …` comment so it's easy to find when Windows starts.
 
+## If the user just types "continue"
+
+That means: pick up the next unfinished task without asking. Do this, in order:
+1. Read the "Current state and how to continue" section below, then `docs/ROADMAP.md`.
+2. Check the tree: `git status`, `git log --oneline -5`, `git stash list`. A stash named
+   `wip: <item>` is an unfinished strip item: pop it and finish it, or drop it and redo the item.
+3. Do the setup in "Setup on a new Mac" if `node_modules/` or `out/` is missing.
+4. Run the four gates (typecheck, layers, compile, test-node; see "Finishing the strip") to confirm
+   the tree is green before you change anything.
+5. Take the **first unticked item** in `docs/ROADMAP.md` (lowest level first). Do it, run the gates,
+   update the docs (rule below), commit, push. Then the next item.
+6. Stop and ask the user only for a decision not covered by `docs/DECISIONS.md`.
+
+## Token management (owner's rules)
+
+The owner works on a weekly usage limit. Real numbers from 2026-12-02: one focused subagent
+fixing ~15–25 typecheck errors used 66–94k tokens; the whole remaining project is estimated at
+11–28M tokens (most likely ~20M). Steps 5 and 7 carry the most risk.
+
+**Model mix**
+- **Haiku:** mechanical work with an exact list: unused imports/variables, ticking docs, renames,
+  grep-and-report. Give it the exact files and errors.
+- **Sonnet:** most real work: deleting a strip item and its fallout, porting one Rust channel,
+  writing tests. One item per agent.
+- **Opus (the main session):** plans, splits work, reviews agent diffs (agents do delete real
+  behaviour by mistake: check every deletion that isn't plainly AI/cloud), runs the final gates,
+  commits. Don't do bulk edits in the main session.
+
+**Discipline**
+- One task per agent, a narrow prompt with exact file paths, and an explicit "done when".
+  Parallel agents only on **disjoint files**; strip deletions run one at a time (their typecheck
+  errors overlap).
+- Never paste whole files or full logs into context: `grep`, `head`, `tail`, `wc -l`, `sed -n a,bp`.
+  Pipe long command output to a file and grep it.
+- Ask agents for a short report (sha + one line per item), not their transcript.
+- Run the slow gates (compile, test-node ≈ 1–3 min) once per item, not after every edit.
+- Prefer deleting to rewriting: deletion is cheap; re-creating a removed service is forbidden anyway.
+- When the budget runs low: stop starting new items, stash unfinished work as `wip: <item>`,
+  update "Current state" below, commit and push. A clean handoff beats half an item.
+- Re-estimate after each level: record actual vs. estimated tokens in `docs/ROADMAP.md`.
+
 Read these before changing anything:
 - `docs/ROADMAP.md`: the prioritized work list (levels, tasks, gates). **Start here.**
 - `docs/PLAN.md`: the numbered steps, what's done, and what's next.
@@ -111,16 +152,37 @@ deleted feature leaves a win32/linux-only branch behind, delete that branch too.
 **The prioritized work list is `docs/ROADMAP.md`. Do its lowest unfinished level first.**
 How to add a Rust channel in detail: `src-tauri/src/services/README.md`.
 
-Status as of 2026-12-02 (details per step in `docs/PLAN.md`):
-- Done on this branch: steps 1 and 2; step 5.1 (`vscode:windowConfig`, `vscode:fetchShellEnv`);
-  step 5.2 (`logger`, `storage`, `localFilesystem`); `nativeHost` partly (window, OS, shell,
-  clipboard, network; **dialogs not yet**); the official logo / app icon (step 4).
-- **Step 3 (strip): the tree is green again (2026-12-02)**, on `claude/great-johnson-yfcc6q`
-  itself (the owner's "Pre Weekly" commit brought the strip here; `wip/strip` is obsolete).
-  All four gates pass. Still to delete: the unchecked items in `docs/STRIPPED.md` groups 2 and 3
-  and the AI devDependencies (`docs/ROADMAP.md` 1.3–1.6). Keep the gates green after each one.
-- `out/` compiles again, so the tracer (step 5) can run now; none of the new Rust channels has
-  been tried against the stripped workbench yet.
+Status as of 2026-12-02, end of the owner's session (details per step in `docs/PLAN.md`):
+- **Done:** steps 1 and 2; step 5.1 (`vscode:windowConfig`, `vscode:fetchShellEnv`); step 5.2
+  (`logger`, `storage`, `localFilesystem`); `nativeHost` partly (window, OS, shell, clipboard,
+  network; **dialogs not yet**); logo and app icon (step 4).
+- **Step 3 (strip): tree green** on `claude/great-johnson-yfcc6q` (all four gates pass at
+  `ba5a7edc`). Deleted so far: all AI (group 1); Settings Sync, Cloud Changes, remote tunnels,
+  dataChannel/share/meteredConnection/emergencyAlert, issue reporter, profiles UI (group 2);
+  integrated browser, screenshot tool, process explorer, remote server, extra themes, the Electron
+  update implementations (group 3). Old branch `wip/strip` is obsolete; ignore it.
+- **Next task (ROADMAP 1.4): finish telemetry/experiments.** Half-done work is on branch
+  `wip/telemetry-strip` (a stash commit, ~10 typecheck errors left: `cliProcessMain`,
+  `mainThreadTelemetry`, update experiments, `terminal.typeAhead`, debug test imports,
+  `workbench.desktop.main` custom-endpoint telemetry import, `extHostTelemetry.test`). Restore it
+  with `git fetch origin wip/telemetry-strip && git stash apply FETCH_HEAD`, or redo the item from
+  scratch if that is simpler. Then: accounts (`platform/defaultAccount`,
+  `workbench/services/accounts`), policy (`platform/policy`, `@vscode/policy-watcher`), 1DS deps.
+- **Then (ROADMAP 1.5):** reduce `workbench/contrib/update` to "Check for Updates…" (the update
+  service has no implementation now, until the Rust updater, step 10).
+- Kept on purpose: `IEditSessionIdentityService` (the git extension uses it); the proposed API
+  `window.*LinkPresentation*` as an inert no-op (markdown-language-features calls it).
+- **Open questions for the owner** (don't decide them yourself): (1) is the inert linkPresentation
+  no-op fine, or should the markdown rich-link code go too? (2) remove the leftover
+  `isMachineScoped` / `ExtensionInstallSource.SETTINGS_SYNC` now or later?
+- `out/` compiles, so the tracer (step 5) can run as soon as Level 1 is done; none of the Rust
+  channels has been tried against the stripped workbench yet.
+- **Compared with upstream Code-OSS 1.150.0** (the initial commit `9e39aa22`): files 21,691 → ~9,400,
+  `src/` TypeScript files 12,434 → ~5,300, built-in extensions 97 → 78. `base/` and `editor/` are
+  untouched. Electron code is still present (deleted per channel as Rust replaces it, STRIPPED
+  group 4) but never runs.
+- **Token calibration:** a strip item costs ~80k Sonnet tokens (4 items = 322k); a batch of ~20
+  typecheck fixes 66–94k. Whole remaining project: ~11–28M tokens.
 
 ### Setup on a new Mac (once)
 ```bash
