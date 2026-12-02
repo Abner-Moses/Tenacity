@@ -9,7 +9,10 @@ of Electron, with a **Rust main process**. Target: **macOS only for now** (owner
 ## If the user just types "continue"
 
 That means: pick up the next unfinished task without asking. Do this, in order:
-1. Read the "Current state and how to continue" section below, then `docs/ROADMAP.md`.
+1. Read `docs/HANDOFF.md` (where the last agent, Claude or Codex, stopped), then the "Current
+   state" section below, then `docs/ROADMAP.md`.
+   **Review unreviewed `[codex]` commits first** (listed in HANDOFF): `git show --stat <sha>`, then
+   read the risky deletions; fix omissions in a follow-up commit and clear them from the list.
 2. Check the tree: `git status`, `git log --oneline -5`, `git stash list`. A stash named
    `wip: <item>` is an unfinished strip item: pop it and finish it, or drop it and redo the item.
 3. Do the setup in "Setup on a new Mac" if `node_modules/` or `out/` is missing.
@@ -18,6 +21,12 @@ That means: pick up the next unfinished task without asking. Do this, in order:
 5. Take the **first unticked item** in `docs/ROADMAP.md` (lowest level first). Do it, run the gates,
    update the docs (rule below), commit, push. Then the next item.
 6. Stop and ask the user only for a decision not covered by `docs/DECISIONS.md`.
+7. Before you stop (always, even mid-item): rewrite the "Now" section of `docs/HANDOFF.md`, commit, push.
+
+Codex/GPT agents work from `AGENTS.md` (same plan, same gates, same `docs/HANDOFF.md`). Their
+commits are prefixed `[codex]`. Use Codex (GPT-6.2 Sol) for well-scoped ROADMAP items with exact
+file lists and hard gates (most strip items, single-channel ports); keep Opus for cross-file
+debugging, the step 5/7 tracer work and reviewing `[codex]` commits.
 
 ## Token management (owner's rules)
 
