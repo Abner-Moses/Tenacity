@@ -78,7 +78,6 @@ import { ExtensionGalleryResourceType, ExtensionGalleryServiceUrlConfigKey, getE
 import { fromNow } from '../../../../base/common/date.js';
 import { hash } from '../../../../base/common/hash.js';
 import { IUserDataProfilesService } from '../../../../platform/userDataProfile/common/userDataProfile.js';
-import { IMeteredConnectionService } from '../../../../platform/meteredConnection/common/meteredConnection.js';
 
 interface IExtensionStateProvider<T> {
 	(extension: Extension): T;
@@ -1161,8 +1160,7 @@ export class ExtensionsWorkbenchService extends Disposable implements IExtension
 		@IViewsService private readonly viewsService: IViewsService,
 		@IFileDialogService private readonly fileDialogService: IFileDialogService,
 		@IQuickInputService private readonly quickInputService: IQuickInputService,
-		@IAllowedExtensionsService private readonly allowedExtensionsService: IAllowedExtensionsService,
-		@IMeteredConnectionService private readonly meteredConnectionService: IMeteredConnectionService
+		@IAllowedExtensionsService private readonly allowedExtensionsService: IAllowedExtensionsService
 	) {
 		super();
 
@@ -1305,15 +1303,6 @@ export class ExtensionsWorkbenchService extends Disposable implements IExtension
 			}
 		}));
 
-		this._register(this.meteredConnectionService.onDidChangeIsConnectionMetered(() => {
-			if (this.isAutoCheckUpdatesEnabled()) {
-				this.checkForUpdates('Connection is no longer metered');
-			}
-			if (isWeb && !this.isAutoUpdateEnabled()) {
-				this.autoUpdateBuiltinExtensions();
-			}
-		}));
-
 		// Update AutoUpdate Contexts
 		this.hasOutdatedExtensionsContextKey.set(this.outdated.length > 0);
 
@@ -1343,9 +1332,6 @@ export class ExtensionsWorkbenchService extends Disposable implements IExtension
 	}
 
 	private isAutoUpdateEnabled(): boolean {
-		if (this.meteredConnectionService.isConnectionMetered) {
-			return false;
-		}
 		return this.getAutoUpdateValue() !== 'off';
 	}
 
@@ -2393,9 +2379,6 @@ export class ExtensionsWorkbenchService extends Disposable implements IExtension
 	}
 
 	private isAutoCheckUpdatesEnabled(): boolean {
-		if (this.meteredConnectionService.isConnectionMetered) {
-			return false;
-		}
 		return this.configurationService.getValue(AutoCheckUpdatesConfigurationKey);
 	}
 
@@ -2422,9 +2405,6 @@ export class ExtensionsWorkbenchService extends Disposable implements IExtension
 	}
 
 	private async autoUpdateBuiltinExtensions(): Promise<void> {
-		if (this.meteredConnectionService.isConnectionMetered) {
-			return;
-		}
 		await this.checkForUpdates(undefined, true);
 		const toUpdate = this.outdated.filter(e => e.isBuiltin);
 		await Promises.settled(toUpdate.map(e => this.install(e, e.local?.preRelease ? { installPreReleaseVersion: true } : undefined)));
@@ -2446,11 +2426,6 @@ export class ExtensionsWorkbenchService extends Disposable implements IExtension
 	}
 
 	private async autoUpdateExtensions(): Promise<void> {
-		if (this.meteredConnectionService.isConnectionMetered) {
-			this.logService.trace('[Extensions]: Skipping auto-update because connection is metered');
-			return;
-		}
-
 		const toUpdate: IExtension[] = [];
 		const disabledAutoUpdate = [];
 		const consentRequired = [];

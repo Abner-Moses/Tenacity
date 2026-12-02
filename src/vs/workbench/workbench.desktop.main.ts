@@ -43,7 +43,6 @@ import './services/url/electron-browser/urlService.js';
 import './services/lifecycle/electron-browser/lifecycleService.js';
 import './services/title/electron-browser/titleService.js';
 import './services/host/electron-browser/nativeHostService.js';
-import '../platform/meteredConnection/electron-browser/meteredConnectionService.js';
 import './services/request/electron-browser/requestService.js';
 import './services/github/electron-browser/githubService.js';
 import './services/clipboard/electron-browser/clipboardService.js';
@@ -185,7 +184,6 @@ import './contrib/encryption/electron-browser/encryption.contribution.js';
 import './contrib/modernUI/electron-browser/frostedGlass.contribution.js';
 
 // Emergency Alert
-import './contrib/emergencyAlert/electron-browser/emergencyAlert.contribution.js';
 
 // MCP
 

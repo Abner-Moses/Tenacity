@@ -16,7 +16,6 @@
 	"jsonValidationRegistry",
 	"keybindings",
 	"languages",
-	"linkPresentationProviders",
 	"localizations",
 	"menus",
 	"notebookPreload",

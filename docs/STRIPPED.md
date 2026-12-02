@@ -60,7 +60,7 @@ then run `pnpm run typecheck-client` and work through the errors. Most of the co
       (tas-client), `workbench/contrib/{surveys,tags,editTelemetry,telemetry}`,
       `@microsoft/1ds-*` and `tas-client` dependencies. **Keep** the `ITelemetryService`
       interface with only the null implementation. Thousands of call sites use it and it costs nothing.
-- [ ] `platform/dataChannel`, `workbench/services/dataChannel`, `workbench/contrib/{emergencyAlert,share,meteredConnection}`, `platform/meteredConnection`.
+- [x] `platform/dataChannel`, `workbench/services/dataChannel`, `workbench/contrib/{emergencyAlert,share,meteredConnection}`, `platform/meteredConnection`.
 - [x] Issue reporter: `workbench/contrib/issue` (Help → Report Issue becomes a link to our repo).
 - [ ] Enterprise policy: `platform/policy` (native/file managed settings), `workbench/contrib/policyExport`,
       `@vscode/policy-watcher`.
@@ -124,3 +124,8 @@ then fix `pnpm run typecheck-client` errors by deleting the dependent code.
   (`services/userDataProfile/browser/*Resource.ts`, `userDataProfileInit.ts`, `userDataProfileImportExportService.ts`), the `registerProfileContentHandler` proposed API with the
   configuration-editing gist handler, `workspaceIdentityService`, `remoteExtensionsInit`, web `SwitchProductQualityContribution`, sync UI in settings editor/extensions view.
   Kept `IEditSessionIdentityService` (git uses the identity-provider API). Gates: typecheck 0, layers OK, compile OK, test-node only the 14 Gallery failures.
+- 2026-12-02: dataChannel, emergencyAlert, share, meteredConnection deleted with their ext-host glue (`mainThread/extHost` Share, DataChannels, MeteredConnection) and proposed APIs
+  `dataChannels`, `shareProvider`, `envIsConnectionMetered` (git autofetch no longer checks metered). `window.*LinkPresentation*` (proposed, used by markdown-language-features) kept as an inert no-op.
+  Inline-completion telemetry/structured-logger plumbing that only fed the data channel was deleted. Also deleted early (metered coupling): the Electron update implementations in
+  `platform/update/electron-main` (abstract/darwin/win32/linux/snap services, scheduler, not-available dialog, win32UpdateType) and the Inno Setup mutex code in `code/electron-main`.
+  Gates: typecheck 0, layers OK, compile OK, test-node 10798 passing, only the 14 Gallery failures.

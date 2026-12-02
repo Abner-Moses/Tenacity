@@ -82,9 +82,6 @@ import './mainThreadAuthentication.js';
 import './mainThreadTimeline.js';
 import './mainThreadTesting.js';
 import './mainThreadSecretState.js';
-import './mainThreadShare.js';
-import './mainThreadDataChannels.js';
-import './mainThreadMeteredConnection.js';
 import './mainThreadGitExtensionService.js';
 
 export class ExtensionPoints implements IWorkbenchContribution {

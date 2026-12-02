@@ -419,10 +419,6 @@
 			"project": "vscode-workbench"
 		},
 		{
-			"name": "vs/workbench/services/dataChannel",
-			"project": "vscode-workbench"
-		},
-		{
 			"name": "vs/workbench/services/dialogs",
 			"project": "vscode-workbench"
 		},
@@ -587,10 +583,6 @@
 			"project": "vscode-workbench"
 		},
 		{
-			"name": "vs/workbench/contrib/share",
-			"project": "vscode-workbench"
-		},
-		{
 			"name": "vs/workbench/contrib/accessibility",
 			"project": "vscode-workbench"
 		},
@@ -640,10 +632,6 @@
 		},
 		{
 			"name": "vs/workbench/contrib/mcp",
-			"project": "vscode-workbench"
-		},
-		{
-			"name": "vs/workbench/contrib/meteredConnection",
 			"project": "vscode-workbench"
 		},
 		{

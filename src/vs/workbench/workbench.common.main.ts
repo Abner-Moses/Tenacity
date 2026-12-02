@@ -124,7 +124,6 @@ import './services/lifecycle/common/unattendedRestart.js';
 import './services/userAttention/browser/userAttentionBrowser.js';
 import './services/editor/browser/editorPaneService.js';
 import './services/editor/common/customEditorLabelService.js';
-import './services/dataChannel/browser/dataChannelService.js';
 import './services/github/browser/githubService.js';
 import './services/log/common/defaultLogLevels.js';
 
@@ -422,10 +421,8 @@ import './contrib/bracketPairColorizer2Telemetry/browser/bracketPairColorizer2Te
 import './contrib/accessibility/browser/accessibility.contribution.js';
 
 // Metered Connection
-import './contrib/meteredConnection/browser/meteredConnection.contribution.js';
 
 // Share
-import './contrib/share/browser/share.contribution.js';
 
 // Synchronized Scrolling
 import './contrib/scrollLocking/browser/scrollLocking.contribution.js';

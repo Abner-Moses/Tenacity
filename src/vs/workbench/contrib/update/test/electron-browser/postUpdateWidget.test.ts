@@ -9,12 +9,11 @@ import { bufferToStream, VSBuffer } from '../../../../../base/common/buffer.js';
 import { IRequestContext } from '../../../../../base/parts/request/common/request.js';
 import { mock } from '../../../../../base/test/common/mock.js';
 import { ensureNoDisposablesAreLeakedInTestSuite } from '../../../../../base/test/common/utils.js';
-import { CommandsRegistry, ICommandService } from '../../../../../platform/commands/common/commands.js';
+import { ICommandService } from '../../../../../platform/commands/common/commands.js';
 import { TestConfigurationService } from '../../../../../platform/configuration/test/common/testConfigurationService.js';
 import { IHoverService } from '../../../../../platform/hover/browser/hover.js';
 import { ILayoutService } from '../../../../../platform/layout/browser/layoutService.js';
 import { IMarkdownRendererService } from '../../../../../platform/markdown/browser/markdownRenderer.js';
-import { IMeteredConnectionService } from '../../../../../platform/meteredConnection/common/meteredConnection.js';
 import { IOpenerService } from '../../../../../platform/opener/common/opener.js';
 import { IProductService } from '../../../../../platform/product/common/productService.js';
 import { IRequestService } from '../../../../../platform/request/common/request.js';
@@ -38,7 +37,7 @@ class TestRequestService extends mock<IRequestService>() {
 suite('PostUpdateWidgetContribution (Electron)', () => {
 	const store = ensureNoDisposablesAreLeakedInTestSuite();
 
-	function createContribution(isConnectionMetered: boolean): TestRequestService {
+	function createContribution(): TestRequestService {
 		const requestService = new TestRequestService();
 		const configurationService = new TestConfigurationService();
 		store.add(configurationService.onDidChangeConfigurationEmitter);
@@ -53,9 +52,6 @@ suite('PostUpdateWidgetContribution (Electron)', () => {
 			new class extends mock<IHoverService>() { },
 			new class extends mock<ILayoutService>() { },
 			new class extends mock<IMarkdownRendererService>() { },
-			new class extends mock<IMeteredConnectionService>() {
-				override readonly isConnectionMetered = isConnectionMetered;
-			},
 			new class extends mock<IOpenerService>() { },
 			new class extends mock<IProductService>() {
 				override readonly version = '1.135.0';
@@ -73,23 +69,11 @@ suite('PostUpdateWidgetContribution (Electron)', () => {
 		return requestService;
 	}
 
-	test('requests update info automatically after a version change when unmetered', async () => {
-		const requestService = createContribution(false);
+	test('requests update info automatically after a version change', async () => {
+		const requestService = createContribution();
 
 		await timeout(0);
 
-		assert.strictEqual(requestService.requestCount, 1);
-	});
-
-	test('skips the automatic request while metered but preserves the explicit command', async () => {
-		const requestService = createContribution(true);
-
-		await timeout(0);
-		assert.strictEqual(requestService.requestCount, 0);
-
-		const command = CommandsRegistry.getCommand('_update.showUpdateInfo');
-		assert.ok(command);
-		await command.handler(undefined as never);
 		assert.strictEqual(requestService.requestCount, 1);
 	});
 });
