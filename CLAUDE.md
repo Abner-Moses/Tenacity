@@ -47,6 +47,29 @@ fixing ~15–25 typecheck errors used 66–94k tokens; the whole remaining proje
   update "Current state" below, commit and push. A clean handoff beats half an item.
 - Re-estimate after each level: record actual vs. estimated tokens in `docs/ROADMAP.md`.
 
+## Strip conventions (decided 2026-12-02; follow them, don't re-decide)
+
+- **Widely injected service → keep the interface plus its null implementation, delete the rest.**
+  Examples: `ITelemetryService` → `NullTelemetryService` (`platform/telemetry/common/telemetryUtils.ts`),
+  `IPolicyService` → `NullPolicyService` (`platform/policy/common/policy.ts`), `IRemoteAgentService`
+  returning "no remote". Don't strip every call site of a no-op service.
+- **Narrow service (a few callers, only served a removed feature) → delete it and the calling branch.**
+  Example: `IDefaultAccountService`, `IChatEntitlementService`, `IWorkbenchAssignmentService`.
+- **Extension API stays shaped.** `vscode.chat`, `vscode.lm`, telemetry env APIs, and proposed APIs a
+  kept built-in extension calls (e.g. `window.*LinkPresentation*`) stay as inert no-ops.
+- **Generic behaviour that lived inside removed code is kept.** Example: the experiment contribution
+  also reloaded cached configuration defaults after extensions registered; that part was kept as
+  `ConfigurationDefaultsReloadContribution` in `configurationService.ts`. Read a removed class before
+  deleting it whole.
+- **Tests:** delete tests of removed features; adapt tests of kept behaviour (e.g. replace the
+  agent-host URI scheme with a plain `test-fs` scheme). Keep `ensureNoDisposablesAreLeakedInTestSuite()`
+  calls even when the `store` variable is unused.
+- **Unfinished work** is pushed, never left local: `git stash push -m "wip: <item>"` then
+  `git push origin "stash@{0}:refs/heads/wip/<item>"`, and name the branch in "Current state".
+- **Agents make mistakes in deletions.** The reviewer (main session) reads every non-AI deletion in
+  `git diff` before committing (`git diff --stat`, then the risky files only).
+- Local hooks on the owner's machine may block `git checkout -- <file>`; repair a file with an edit.
+
 Read these before changing anything:
 - `docs/ROADMAP.md`: the prioritized work list (levels, tasks, gates). **Start here.**
 - `docs/PLAN.md`: the numbered steps, what's done, and what's next.
@@ -161,7 +184,7 @@ Status as of 2026-12-02, end of the owner's session (details per step in `docs/P
   dataChannel/share/meteredConnection/emergencyAlert, issue reporter, profiles UI (group 2);
   integrated browser, screenshot tool, process explorer, remote server, extra themes, the Electron
   update implementations (group 3). Old branch `wip/strip` is obsolete; ignore it.
-- **Next task (ROADMAP 1.4): finish telemetry/experiments.** Half-done work is on branch
+- **Next task (ROADMAP 1.4a, exact per-file directions there): finish telemetry/experiments.** Half-done work is on branch
   `wip/telemetry-strip` (a stash commit, ~10 typecheck errors left: `cliProcessMain`,
   `mainThreadTelemetry`, update experiments, `terminal.typeAhead`, debug test imports,
   `workbench.desktop.main` custom-endpoint telemetry import, `extHostTelemetry.test`). Restore it

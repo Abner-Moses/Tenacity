@@ -43,22 +43,50 @@ sources leaves `out/` with broken imports. The app then shows an empty window.
 - [x] 1.3 Keep the extension API namespaces inert. In `src/vs/workbench/api/common/extHost.api.impl.ts`,
   `chat`, `lm`, `ai`, `speech` and `interactive` stay as objects. Models, participants and registrations
   return no-op disposables. Done when: the file has no imports of deleted files, and 1.2 still passes.
-- [ ] 1.4 Finish the STRIPPED.md group 2 items (Microsoft cloud). Do each folder in
-  `docs/STRIPPED.md` section 2 that is still unchecked: `src/vs/platform/userDataSync`,
-  `src/vs/workbench/services/userDataSync`, `src/vs/workbench/contrib/userDataSync`,
-  `src/vs/workbench/contrib/editSessions`, `src/vs/platform/defaultAccount`,
-  `src/vs/workbench/services/accounts` (keep `src/vs/workbench/services/authentication`),
-  the 1DS telemetry appenders (keep only the null `ITelemetryService`), `src/vs/platform/assignment`
-  and the other items in section 2 (surveys, tags, telemetry contribs, `platform/dataChannel`,
-  `workbench/services/dataChannel`, `emergencyAlert`, `share`, `meteredConnection`), and
-  `src/vs/platform/policy` with `@vscode/policy-watcher`.
-  Done when: each item is deleted, and 1.2 passes after each one.
-- [ ] 1.5 Finish the STRIPPED.md group 3 items. Delete `src/vs/workbench/contrib/processExplorer`,
-  `src/vs/platform/process`, `src/vs/workbench/services/process`. Keep `IRemoteAgentService` returning
-  "no remote" in `src/vs/workbench/contrib/remote` (or its service) until typecheck proves it can go.
-  Delete the Electron and Squirrel update implementations (`updateService.darwin.ts`,
-  `updateService.win32.ts` and similar) under `src/vs/platform/update` and `src/vs/workbench/contrib/update`.
-  Done when: each item is deleted and 1.2 passes.
+- [ ] 1.4 Finish STRIPPED.md group 2. Do these sub-items **in this order, one commit each**
+  (`strip: remove <sub-item>`), all four gates green before each commit. Each costs ~80k Sonnet tokens.
+  Already done: Settings Sync, Cloud Changes, dataChannel/share/meteredConnection/emergencyAlert.
+  - [ ] 1.4a **Telemetry and experiments.** Half-done on branch `wip/telemetry-strip`:
+    `git fetch origin wip/telemetry-strip && git stash apply FETCH_HEAD`, then `pnpm run typecheck-client`.
+    ~10 errors remain; fix each one like this:
+    - `cliProcessMain.ts`, `sharedProcessMain.ts`, `code/electron-main/app.ts`: delete the telemetry
+      appender/service construction; register `NullTelemetryService` from
+      `platform/telemetry/common/telemetryUtils.ts` where an `ITelemetryService` is required.
+    - `mainThreadTelemetry.ts` / `extHostTelemetry.test.ts`: keep the ext-host `vscode.env.telemetry*`
+      API shape (extensions call it) but always report telemetry as disabled (`isTelemetryEnabled: false`);
+      delete tests that assert events are sent.
+    - `update/browser/updateExperiments.ts` and `terminalContrib/typeAhead` experiment code: delete the
+      experiment branch, keep the default behaviour.
+    - `workbench.desktop.main.ts` import of `customEndpointTelemetryService`: delete the import line
+      (the service file is gone).
+    - Keep `ITelemetryService` (interface) and the null implementation: hundreds of files inject it.
+      Do NOT strip every `telemetryService.publicLog2(...)` call; they are no-ops on the null service.
+  - [ ] 1.4b **Accounts.** `platform/defaultAccount` + `workbench/services/accounts` (the Copilot/GitHub
+    "default account"; ~30 files use `IDefaultAccountService`). Delete both folders. In each caller,
+    delete the code path that reads the default account (it only served Copilot, entitlements and
+    sync). Keep `workbench/services/authentication` (extensions use `vscode.authentication`).
+    Find callers: `grep -rl "IDefaultAccountService\|platform/defaultAccount/" src/vs`.
+  - [ ] 1.4c **Policy.** Keep `platform/policy/common/policy.ts` (`IPolicyService`, `NullPolicyService`):
+    the configuration service needs the interface. Delete the implementations:
+    `platform/policy/node/*`, `platform/policy/common/{filePolicyService,fileManagedSettings*,nativeManagedSettingsIpc,managedSettingsFreshness,copilotManagedSettings,multiplexPolicyService,policyIpc}.ts`,
+    `workbench/services/policies/*` (account policy gate, managed settings UI). Register
+    `NullPolicyService` wherever `code/electron-main` or the workbench main files created a real one.
+    Then remove `@vscode/policy-watcher` from `package.json` and run `pnpm install`.
+  - [ ] 1.4d **1DS deps.** `grep -rn "@microsoft/1ds" src build package.json`; when only `build/` hits
+    are left (Azure/Electron packaging, group 4), remove the entries from `package.json`, `pnpm install`.
+- [ ] 1.5 Finish STRIPPED.md group 3. Already done: process explorer, Electron update implementations.
+  - [ ] 1.5a **Update UI.** In `workbench/contrib/update/browser/` keep `update.contribution.ts` and
+    `update.ts` reduced to the "Check for Updates…" command and the "restart to update" notification.
+    Delete `postUpdateWidget.ts`, `outdatedBuildReminder.ts`, `updateTitleBarEntry.ts`,
+    `updateTooltip.ts`, `updateExperiments.ts`, `unattendedRestartParticipants.ts` and their registrations.
+    `IUpdateService` has no main-process implementation until the Rust updater (step 10), but
+    `workbench.desktop.main.ts:41` still imports `services/update/electron-browser/updateService.js`,
+    which calls the unported `update` channel. Replace that import with
+    `./services/update/browser/updateService.js` (`BrowserUpdateService`, idle without an update URL)
+    and delete `services/update/electron-browser/`. Add a W-row in
+    `docs/WORKAROUNDS.md` for this shortcut.
+  - [ ] 1.5b **Remote UI.** `workbench/contrib/remote`: delete what typecheck allows; keep
+    `IRemoteAgentService` returning "no remote" (core code asks it).
 - [x] 1.6 Remove leftover AI devDependencies from `package.json` (repo root):
   `@anthropic-ai/claude-agent-sdk`, `@openai/codex`, `@modelcontextprotocol/sdk`.
   First run `grep -rn "@anthropic-ai/claude-agent-sdk\|@openai/codex\|@modelcontextprotocol/sdk" src build`.
