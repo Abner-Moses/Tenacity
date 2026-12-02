@@ -9,7 +9,9 @@ agents share the same plan (`docs/ROADMAP.md`) and the same checkpoint file (`do
 
 Run this protocol to the end. Do not stop to ask "should I proceed?": the answer is always yes.
 1. Read `docs/HANDOFF.md` (where the last agent stopped), then the first unticked item in
-   `docs/ROADMAP.md`. That item is your task. Its text names the exact files and the "Done when".
+   **`docs/CODEX-ROADMAP.md`** (Codex's own task list; never take items from `docs/ROADMAP.md`
+   that aren't in it). That item is your task: it names the exact files, the models and the "Done when".
+   Then tag the start: `git tag codex/start/$(date +%Y-%m-%d-%H%M) && git push origin --tags`.
 2. Read `CLAUDE.md` sections "Strip conventions", "How to work here" and "Finishing the strip".
 3. `git status`, `git log --oneline -5`, `git stash list`. If the tree is dirty and HANDOFF doesn't
    explain it, stash it as `wip: unknown` and push it (see Safety rails), then start clean.
@@ -18,6 +20,37 @@ Run this protocol to the end. Do not stop to ask "should I proceed?": the answer
    `corepack enable && pnpm install && pnpm run compile`.
 5. Do the task. Then run the gates. Then do the "Before you say done" checklist. Then commit, push,
    update `docs/HANDOFF.md`, and take the next unticked item. Repeat until the budget runs low.
+
+## Model routing and subagents
+
+You are the driver (main session, normally **gpt-6.2-sol**). Delegate with the subagents defined in
+`.codex/agents/` (Codex loads project agents from there). Spawn them explicitly, by name, e.g.
+"Spawn `scout` to map every user of IDefaultAccountService, wait for it, then ...".
+
+| Model | Use it for | Known weaknesses (late-2026 reviews) → our rail |
+|---|---|---|
+| **gpt-6.2-sol** (driver, `porter`) | planning an item, Rust ports, integrating subagent results, final gates | Weaker repo comprehension than 6.1 Sol (codebase-QnA score dropped ~14 pts); overengineers, writes defensive code and too many tests; may stop early or omit edge cases → always run `scout` before deleting/porting; smallest diff; one test per non-trivial function; the checklist in this file. |
+| **gpt-6.1-sol** (`scout`, `reviewer`) | read-only tracing ("who uses this and why"), reviewing commits | Slow and costlier per task → read-only jobs only, one per item, never bulk edits. |
+| **gpt-6.1-terra** (`strip-fixer`) | mechanical edits from an exact list: typecheck fixes, deletions, import cleanup | Close to Sol on reading code at lower cost, but fails file checks at minimal reasoning effort → always effort `medium` or higher; give exact files and errors. |
+| **gpt-6.1-luna** | extraction only: summarise a test log, list gate results, count grep hits | Not a coding model (very low command-line coding scores) → never let it edit code or decide anything. |
+
+Model IDs above are the expected Codex names; confirm with your Codex model picker and fix
+`.codex/agents/*.toml` if a name differs. Subagents inherit your sandbox and approvals.
+
+Delegation rules:
+- Parallel subagents only for **read-only** work, or for edits on **disjoint files**. Strip typecheck
+  fixes run one subagent at a time (their errors overlap).
+- Each subagent prompt: exact files, exact errors or symbols, "Done when", "do not commit".
+- You (the driver) own correctness: re-run the gates yourself, read the diff, then commit. Never commit
+  a subagent's work on its word alone.
+- **Continuous improvement:** at the end of each item, run `reviewer` on your commit(s). Fix real
+  findings in a new commit. When a mistake repeats, add one rule to this file (or the agent's
+  `developer_instructions`) in the same commit, and note it in HANDOFF "Log".
+
+## Recovery
+
+Every session starts with a `codex/start/...` tag. If work goes wrong at any scale (one commit, one
+session, or many), follow `docs/RECOVERY.md`. Never force-push or reset the shared branch.
 
 ## Gates (all four, in this order, after every item)
 
@@ -62,8 +95,9 @@ Answer each line in HANDOFF.md under the item. "Probably" is not an answer.
   Never force-push. Never rewrite history. Never `git reset --hard` over uncommitted work.
 - **Decisions:** if `docs/DECISIONS.md`, CLAUDE.md "Strip conventions" and the ROADMAP item don't
   answer it, write the question in HANDOFF.md "Open questions", skip that item, do the next one.
-- Commit message prefix `[codex]` (e.g. `[codex] strip: remove policy implementations`) so a
-  reviewer can find your commits. Push after each commit.
+- Commit message prefix `[codex]` (e.g. `[codex] strip: remove policy implementations`) and a body
+  line `model: <model that wrote the change>`. Push after each commit. Tick the box in
+  `docs/CODEX-ROADMAP.md` and the matching `docs/ROADMAP.md` box.
 
 ## Context discipline (keep each request small)
 

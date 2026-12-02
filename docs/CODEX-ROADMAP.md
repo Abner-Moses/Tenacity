@@ -1,0 +1,72 @@
+# CODEX-ROADMAP: the exact tasks Codex owns
+
+Codex works **only** on the items here, top to bottom. Claude works on `docs/ROADMAP.md` items not
+marked "→ Codex". That split keeps the two agents out of each other's files. Each item is sized like
+a Sonnet-class task: one clear change, an exact file list, a hard "Done when". Before starting,
+read `AGENTS.md` (protocol, gates, checklist) and CLAUDE.md "Strip conventions".
+
+Per item: tag the start (`docs/RECOVERY.md`), do it, run the four gates, answer the checklist in
+`docs/HANDOFF.md`, commit `[codex] <prefix>: <what>`, push, tick the box here AND the matching
+ROADMAP box, then the next item. If blocked: follow the loop breaker in AGENTS.md and move on.
+
+Suggested model per item (see AGENTS.md "Model routing"): **driver** = the model the main session
+runs; **delegate** = a subagent from `.codex/agents/`.
+
+## Part A: finish the strip (ROADMAP 1.4–1.5)
+
+- [ ] **C1 = ROADMAP 1.4a Telemetry and experiments.** Driver: gpt-6.2-sol. Delegate the ~10
+  mechanical typecheck fixes to `strip-fixer` (gpt-6.1-terra), one file group per subagent.
+  Start: `git fetch origin wip/telemetry-strip && git stash apply FETCH_HEAD`.
+  Exact per-file fixes: ROADMAP 1.4a. Keep `ITelemetryService` + `NullTelemetryService`.
+  Done when: four gates green; `grep -rn "1dsAppender\|customEndpointTelemetryService" src` empty.
+- [ ] **C2 = ROADMAP 1.4b Accounts.** Driver: gpt-6.2-sol. First run `scout` (gpt-6.1-sol, read-only):
+  "list every file importing `platform/defaultAccount/` or using `IDefaultAccountService`, and for
+  each, the lines that read the account and what kept feature (if any) they affect". Then delete per
+  that list. Keep `workbench/services/authentication`.
+  Done when: gates green; `grep -rln "IDefaultAccountService\|platform/defaultAccount/" src` empty.
+- [ ] **C3 = ROADMAP 1.4c Policy.** Driver: gpt-6.2-sol, delegate deletions to `strip-fixer`.
+  Exact file list: ROADMAP 1.4c. Keep `platform/policy/common/policy.ts`.
+  Done when: gates green; `ls src/vs/platform/policy/node` fails; `@vscode/policy-watcher` absent
+  from `package.json`; `pnpm install` exits 0.
+- [ ] **C4 = ROADMAP 1.4d 1DS dependencies.** Delegate entirely to `strip-fixer`.
+  Done when: `grep -rn "@microsoft/1ds" src package.json` empty; `pnpm install` exits 0; gates green.
+- [ ] **C5 = ROADMAP 1.5a Update UI.** Driver: gpt-6.2-sol. Exact steps: ROADMAP 1.5a (switch
+  `workbench.desktop.main.ts:41` to the browser update service, delete the listed files). Add the
+  WORKAROUNDS.md row. Done when: gates green; `src/vs/workbench/services/update/electron-browser` gone.
+- [ ] **C6 = ROADMAP 1.5b Remote UI.** Driver: gpt-6.2-sol after a `scout` pass on
+  `workbench/contrib/remote`. Keep `IRemoteAgentService` returning "no remote".
+  Done when: gates green; what was kept is listed in HANDOFF with the reason.
+- [ ] **C7 Review checkpoint.** Run `reviewer` (gpt-6.1-sol, high effort) over
+  `git log codex/start/<first tag of Part A>..HEAD`: "for each commit, list behaviour of KEPT features
+  that the diff removed or changed". Fix real findings in new commits. Done when: findings are fixed
+  or written in HANDOFF "Open questions". Then ask the owner/Claude for a `safe/` tag.
+
+## Part B: contained Rust channel ports (ROADMAP Level 3 items Claude doesn't need first)
+
+Pattern for every port: `src-tauri/src/services/README.md`. Read the upstream TS **client** and the
+upstream **main-process implementation** before writing Rust. Same channel name, command names,
+argument and return shapes, error names. One unit test per non-trivial function. Gates: the four +
+`cargo test --workspace`. Commit `[codex] main: port <channel> channel`.
+
+- [ ] **C8 `encryption` channel (= ROADMAP 3.6).** Upstream: client
+  `src/vs/workbench/services/encryption/electron-browser/encryptionService.ts` (registers
+  `'encryption'` as a main-process remote service), interface `src/vs/platform/encryption/common/encryptionService.ts`,
+  implementation `src/vs/platform/encryption/electron-main/encryptionMainService.ts`, registration
+  `src/vs/code/electron-main/app.ts` (~line 1299). Rust: `src-tauri/src/services/encryption.rs`
+  using the macOS Keychain via the `keyring` crate (ask the owner before adding the dependency:
+  write it in HANDOFF "Open questions" and skip to C9 if no answer is recorded in DECISIONS.md).
+  Done when: `encrypt` then `decrypt` round-trips in a unit test; `isEncryptionAvailable` returns true
+  on macOS; registered in `src-tauri/src/ipc.rs` → `vscode_hello`.
+- [ ] **C9 `keyboardLayout` channel (part of ROADMAP Level 2).** Upstream: interface and client
+  `src/vs/platform/keyboardLayout/common/keyboardLayout.ts` / `keyboardLayoutService.ts`,
+  implementation `src/vs/platform/keyboardLayout/electron-main/keyboardLayoutMainService.ts`,
+  registration `app.ts` (~line 1307). Upstream uses the `native-keymap` addon; the Rust version may
+  return the US layout data first: `// shortcut: fixed US layout, read the real layout via
+  TISCopyCurrentKeyboardLayoutInputSource when non-US users report wrong shortcuts` + a WORKAROUNDS row.
+  Done when: `getKeyboardLayoutData` returns `{ keyboardLayoutInfo, keyboardMapping }` in upstream's
+  shape (unit test on the shape); `onDidChangeKeyboardLayout` is a valid event that never fires.
+
+## Adding items
+
+Only Claude (Opus) or the owner adds items here, after the matching ROADMAP item has exact files and a
+"Done when". Codex may propose items in HANDOFF "Noticed", not add them.

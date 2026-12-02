@@ -8,7 +8,8 @@ each). The plan itself lives in `docs/ROADMAP.md`; don't duplicate it here.
 
 - **Updated:** 2026-12-02 by Claude (Opus 5.5), end of the owner's weekly budget.
 - **Branch / last green commit:** `claude/great-johnson-yfcc6q`. All four gates green.
-- **Next task:** `docs/ROADMAP.md` 1.4a, telemetry and experiments. Half-done work is on
+- **Next task:** Codex → `docs/CODEX-ROADMAP.md` C1 (= ROADMAP 1.4a); Claude → ROADMAP Level 2 (step 5 tracer) once Part A is done.
+  C1 is telemetry and experiments. Half-done work is on
   branch `wip/telemetry-strip`: `git fetch origin wip/telemetry-strip && git stash apply FETCH_HEAD`.
   About 10 typecheck errors are left; the fix for each is written in ROADMAP 1.4a.
 - **After that:** 1.4b accounts → 1.4c policy → 1.4d 1DS deps → 1.5a update UI → 1.5b remote UI →
@@ -20,6 +21,7 @@ each). The plan itself lives in `docs/ROADMAP.md`; don't duplicate it here.
   markdown rich-link code go too? (2) remove the leftover `isMachineScoped` /
   `ExtensionInstallSource.SETTINGS_SYNC` now or later?
 - **Blocked:** none.
+- **Last safe tag:** `safe/2026-12-02-opus` (`f1317079`). Recovery: `docs/RECOVERY.md`.
 - **Noticed (not done, out of scope for now):** `openAgentsWindow` / `showAgentsLauncher` stubs in
   `src/vs/workbench/test/electron-browser/workbenchTestServices.ts`; ESLint was not run on the strip
   changes (`npx eslint` fetched a mismatched version; use the repo's own `pnpm exec eslint`).

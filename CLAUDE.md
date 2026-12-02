@@ -23,7 +23,9 @@ That means: pick up the next unfinished task without asking. Do this, in order:
 6. Stop and ask the user only for a decision not covered by `docs/DECISIONS.md`.
 7. Before you stop (always, even mid-item): rewrite the "Now" section of `docs/HANDOFF.md`, commit, push.
 
-Codex/GPT agents work from `AGENTS.md` (same plan, same gates, same `docs/HANDOFF.md`). Their
+Codex/GPT agents work from `AGENTS.md` and their own task list `docs/CODEX-ROADMAP.md` (ROADMAP
+items 1.4a–1.5b and 3.6 belong to Codex: don't take them unless HANDOFF says Codex is not active).
+Bad agent work at any scale: `docs/RECOVERY.md`. Only Claude Opus or the owner creates `safe/` tags. Their
 commits are prefixed `[codex]`. Use Codex (GPT-6.2 Sol) for well-scoped ROADMAP items with exact
 file lists and hard gates (most strip items, single-channel ports); keep Opus for cross-file
 debugging, the step 5/7 tracer work and reviewing `[codex]` commits.

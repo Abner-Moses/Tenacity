@@ -46,7 +46,7 @@ sources leaves `out/` with broken imports. The app then shows an empty window.
 - [ ] 1.4 Finish STRIPPED.md group 2. Do these sub-items **in this order, one commit each**
   (`strip: remove <sub-item>`), all four gates green before each commit. Each costs ~80k Sonnet tokens.
   Already done: Settings Sync, Cloud Changes, dataChannel/share/meteredConnection/emergencyAlert.
-  - [ ] 1.4a **Telemetry and experiments.** Half-done on branch `wip/telemetry-strip`:
+  - [ ] 1.4a (→ Codex C1) **Telemetry and experiments.** Half-done on branch `wip/telemetry-strip`:
     `git fetch origin wip/telemetry-strip && git stash apply FETCH_HEAD`, then `pnpm run typecheck-client`.
     ~10 errors remain; fix each one like this:
     - `cliProcessMain.ts`, `sharedProcessMain.ts`, `code/electron-main/app.ts`: delete the telemetry
@@ -61,21 +61,21 @@ sources leaves `out/` with broken imports. The app then shows an empty window.
       (the service file is gone).
     - Keep `ITelemetryService` (interface) and the null implementation: hundreds of files inject it.
       Do NOT strip every `telemetryService.publicLog2(...)` call; they are no-ops on the null service.
-  - [ ] 1.4b **Accounts.** `platform/defaultAccount` + `workbench/services/accounts` (the Copilot/GitHub
+  - [ ] 1.4b (→ Codex C2) **Accounts.** `platform/defaultAccount` + `workbench/services/accounts` (the Copilot/GitHub
     "default account"; ~30 files use `IDefaultAccountService`). Delete both folders. In each caller,
     delete the code path that reads the default account (it only served Copilot, entitlements and
     sync). Keep `workbench/services/authentication` (extensions use `vscode.authentication`).
     Find callers: `grep -rl "IDefaultAccountService\|platform/defaultAccount/" src/vs`.
-  - [ ] 1.4c **Policy.** Keep `platform/policy/common/policy.ts` (`IPolicyService`, `NullPolicyService`):
+  - [ ] 1.4c (→ Codex C3) **Policy.** Keep `platform/policy/common/policy.ts` (`IPolicyService`, `NullPolicyService`):
     the configuration service needs the interface. Delete the implementations:
     `platform/policy/node/*`, `platform/policy/common/{filePolicyService,fileManagedSettings*,nativeManagedSettingsIpc,managedSettingsFreshness,copilotManagedSettings,multiplexPolicyService,policyIpc}.ts`,
     `workbench/services/policies/*` (account policy gate, managed settings UI). Register
     `NullPolicyService` wherever `code/electron-main` or the workbench main files created a real one.
     Then remove `@vscode/policy-watcher` from `package.json` and run `pnpm install`.
-  - [ ] 1.4d **1DS deps.** `grep -rn "@microsoft/1ds" src build package.json`; when only `build/` hits
+  - [ ] 1.4d (→ Codex C4) **1DS deps.** `grep -rn "@microsoft/1ds" src build package.json`; when only `build/` hits
     are left (Azure/Electron packaging, group 4), remove the entries from `package.json`, `pnpm install`.
 - [ ] 1.5 Finish STRIPPED.md group 3. Already done: process explorer, Electron update implementations.
-  - [ ] 1.5a **Update UI.** In `workbench/contrib/update/browser/` keep `update.contribution.ts` and
+  - [ ] 1.5a (→ Codex C5) **Update UI.** In `workbench/contrib/update/browser/` keep `update.contribution.ts` and
     `update.ts` reduced to the "Check for Updates…" command and the "restart to update" notification.
     Delete `postUpdateWidget.ts`, `outdatedBuildReminder.ts`, `updateTitleBarEntry.ts`,
     `updateTooltip.ts`, `updateExperiments.ts`, `unattendedRestartParticipants.ts` and their registrations.
@@ -85,7 +85,7 @@ sources leaves `out/` with broken imports. The app then shows an empty window.
     `./services/update/browser/updateService.js` (`BrowserUpdateService`, idle without an update URL)
     and delete `services/update/electron-browser/`. Add a W-row in
     `docs/WORKAROUNDS.md` for this shortcut.
-  - [ ] 1.5b **Remote UI.** `workbench/contrib/remote`: delete what typecheck allows; keep
+  - [ ] 1.5b (→ Codex C6) **Remote UI.** `workbench/contrib/remote`: delete what typecheck allows; keep
     `IRemoteAgentService` returning "no remote" (core code asks it).
 - [x] 1.6 Remove leftover AI devDependencies from `package.json` (repo root):
   `@anthropic-ai/claude-agent-sdk`, `@openai/codex`, `@modelcontextprotocol/sdk`.
@@ -164,7 +164,7 @@ terminal opens the folder. Tick each line there when it passes.
 - [ ] 3.3 Recent folders. Done when: a folder opened once appears under File > Open Recent after restart.
 - [ ] 3.4 Hot exit and backups (upstream `backupMainService.ts`). Done when: an unsaved edit survives a quit and restart.
 - [ ] 3.5 Quit and close veto (upstream `lifecycleMainService.ts`). Done when: quitting with unsaved changes asks first.
-- [ ] 3.6 Keychain: `encryption` channel with the `keyring` crate (`src-tauri/src/services/encryption.rs`).
+- [ ] 3.6 (→ Codex C8) Keychain: `encryption` channel with the `keyring` crate (`src-tauri/src/services/encryption.rs`).
   Done when: a stored secret reads back after restart.
 - [ ] 3.7 `tenacity` shell command (`launch` channel). Done when: `tenacity .` in a terminal opens this folder
   in the running app.
