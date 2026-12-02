@@ -40,7 +40,7 @@ sources leaves `out/` with broken imports. The app then shows an empty window.
   - Do not add stubs that fake success. The only exception is the inert `vscode.chat` / `vscode.lm`
     namespaces (see 1.3).
   Done when: the grep count is `0`.
-- [ ] 1.3 Keep the extension API namespaces inert. In `src/vs/workbench/api/common/extHost.api.impl.ts`,
+- [x] 1.3 Keep the extension API namespaces inert. In `src/vs/workbench/api/common/extHost.api.impl.ts`,
   `chat`, `lm`, `ai`, `speech` and `interactive` stay as objects. Models, participants and registrations
   return no-op disposables. Done when: the file has no imports of deleted files, and 1.2 still passes.
 - [ ] 1.4 Finish the STRIPPED.md group 2 items (Microsoft cloud). Do each folder in
@@ -59,7 +59,7 @@ sources leaves `out/` with broken imports. The app then shows an empty window.
   Delete the Electron and Squirrel update implementations (`updateService.darwin.ts`,
   `updateService.win32.ts` and similar) under `src/vs/platform/update` and `src/vs/workbench/contrib/update`.
   Done when: each item is deleted and 1.2 passes.
-- [ ] 1.6 Remove leftover AI devDependencies from `package.json` (repo root):
+- [x] 1.6 Remove leftover AI devDependencies from `package.json` (repo root):
   `@anthropic-ai/claude-agent-sdk`, `@openai/codex`, `@modelcontextprotocol/sdk`.
   First run `grep -rn "@anthropic-ai/claude-agent-sdk\|@openai/codex\|@modelcontextprotocol/sdk" src build`.
   If a hit is in code you are deleting, delete it first. Then remove the entries from `package.json`.
