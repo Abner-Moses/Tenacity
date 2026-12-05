@@ -245,13 +245,12 @@ Status as of 2026-12-05 (details per step in `docs/PLAN.md`):
 - **Done:** steps 1, 2 and 5 (gate 2.9); **step 3 (strip)** and **step 4 (branding)**; all of ROADMAP Level 1;
   step 5.1 (`vscode:windowConfig`, `vscode:fetchShellEnv`); step 5.2 (`logger`, `storage`, `localFilesystem`);
   ROADMAP 2.1-2.7 (2026-12-05): tracer on the stripped workbench, `nativeHost` startup methods
-  (**dialogs not yet**, 3.1), `userDataProfiles`, `workspaces`, `keyboardLayout`, `menubar`; logo and app icon.
+  (dialogs done in 3.1, W38), `userDataProfiles`, `workspaces`, `keyboardLayout`, `menubar`; logo and app icon.
   The window opens a folder, restores the editor and shows the native menu bar; the tracer log has 0
   `NotImplemented` lines. Gates at the last run: typecheck 0, layers OK, compile OK, test-node only the 14
   known "Extension Gallery Service" failures, cargo test 26 passed.
 - **Level 2 done:** ROADMAP 2.9 gate passed 2026-12-05 (owner by hand: edit, save, quit, reopen).
-- **Next task: Level 3.** First the "Step 6 checklist" in `docs/AUDIT.md`, then 3.1 (dialogs use
-  `tauri-plugin-dialog`, owner 2026-12-05). Manual GUI gates go to the owner: scripted keystrokes don't
+- **Next task: Level 3.** The "Step 6 checklist" is in `docs/AUDIT.md`; 3.1 (dialogs) is done; next 3.2-3.10. Manual GUI gates go to the owner: scripted keystrokes don't
   reach the webview.
 - **Dead-code cleanup done (2026-12-05, owner's request):** Settings Sync leftovers, 13 built-in extensions,
   Markdown rich-link cards + `linkPresentation` API, policy plumbing + `PolicyConfiguration`, Copilot mission

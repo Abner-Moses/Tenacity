@@ -179,7 +179,7 @@ Gate: a manual checklist on macOS. **It doesn't exist yet: first add a section "
 folders, quitting with unsaved changes asks first, reopening restores the session, `tenacity .` from a
 terminal opens the folder. Tick each line there when it passes.
 
-- [ ] 3.1 Finish `nativeHost` dialogs: `showMessageBox`, `showOpenDialog`, `showSaveDialog`, `pick*AndOpen`.
+- [x] 3.1 (done 2026-12-05, W38) Finish `nativeHost` dialogs: `showMessageBox`, `showOpenDialog`, `showSaveDialog`, `pick*AndOpen`.
   Use `tauri-plugin-dialog` (owner's decision, 2026-12-05; it uses `rfd` underneath).
   Done when: opening a file from the File menu shows a native dialog and returns a path.
 - [ ] 3.2 Native menu. Done when: each menu entry from the workbench appears, and one shortcut runs its command.
