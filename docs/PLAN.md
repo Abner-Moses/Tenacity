@@ -49,7 +49,8 @@ anything you're about to delete.
 Done: `product.json`, `tauri.conf.json` (name, bundle id, copyright), **app icon** (2026-12-01: the owner's
 pixel-art lighthouse, cleaned up: smooth rounded corners, Apple's 824/1024 icon grid, C2PA metadata removed;
 sources `resources/tenacity/logo-{day,night}.svg`; 2026-12-02: both logos cleaned up (tower kept as drawn, banded sky, rounded day clouds, re-shaded day rock, straight night beam behind the tower, stars, a hidden `>_` prompt in the lantern glass); the day logo has no beam and an unlit lamp; app icon = day version in `src-tauri/icons/icon.{png,icns}`).
-2026-12-05: user-visible `localize()` strings, the editor playground and the trusted-domains file now say "Tenacity OSS" instead of "VS Code" / "Visual Studio Code" (the About dialog already shows `nameLong`; it has no copyright line). Left on purpose: the user-data folder `code-oss-dev`, extension-author schema descriptions (`extensionsRegistry.ts`), theme IDs, telemetry/debug/test strings, `Code - OSS Dev` dev-product fallback.
+2026-12-05: user-visible `localize()` strings, the editor playground and the trusted-domains file now say "Tenacity OSS" instead of "VS Code" / "Visual Studio Code" (the About dialog already shows `nameLong`; it has no copyright line). Left on purpose: extension-author schema descriptions (`extensionsRegistry.ts`), theme IDs, telemetry/debug/test strings, `Code - OSS Dev` dev-product fallback.
+Dev user-data folder renamed to `tenacity-oss-dev` (TS + Rust, 2026-12-05).
 
 ## ◐ Step 5: Rust main, tracer bullet (one window you can edit files in)
 Done: IPC protocol (`crates/vscode-ipc`), `vscode_hello`/`vscode_message` bridge, `vscode-file://`, preload,

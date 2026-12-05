@@ -221,7 +221,7 @@ terminal opens the folder. Tick each line there when it passes.
 - [ ] 9.2 Update the welcome page wording.
 - [ ] 9.3 Find the remaining strings: `grep -rn "Code - OSS\|Visual Studio Code" src/vs --include=*.ts`.
   Change each user-visible one to Tenacity OSS. Done when: the grep shows only code comments or license text.
-- [ ] 9.4 Rename the dev user-data folder `code-oss-dev` to a Tenacity name. Change BOTH
+- [x] 9.4 Rename the dev user-data folder `code-oss-dev` to a Tenacity name. Change BOTH
   `src/vs/platform/environment/node/userDataPath.ts` (line 48) and `src-tauri/src/window_config.rs` (line 117) in one commit.
   Done when: `grep -rn "code-oss-dev" src/vs/platform src-tauri/src` prints nothing.
 

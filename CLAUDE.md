@@ -339,8 +339,8 @@ Then, in order: `userDataProfiles` (events, plus create/remove), `workspaces`
   (W20, W21). Expect more Chromium-only APIs: gate them on a capability check (rule 5).
 - Debug builds run the workbench "out of sources" (W22): `workbench-dev.html`, `VSCODE_DEV=1`,
   and CSS loaded through an import map built from `cssModules`. If CSS is missing, check that.
-- In dev, user data lives in `~/Library/Application Support/code-oss-dev` (upstream's fixed dev
+- In dev, user data lives in `~/Library/Application Support/tenacity-oss-dev` (was upstream's fixed dev
   name, `userDataPath.ts`; Rust copies it in `window_config.rs`). Delete that folder for a clean
-  start. Renaming it is a step 4 (branding) task and must change TS and Rust together.
+  start. TS and Rust must keep the same name (renamed from `code-oss-dev`).
 - A Tauri command that is a plain `fn` runs on the main thread. Make it `async fn` if it can block
   (see `vscode_invoke`).
