@@ -98,7 +98,10 @@ impl Windows {
 
 	/// The window that has `folder` open, if any.
 	pub fn with_folder(&self, folder: &std::path::Path) -> Option<String> {
-		self.0.lock().unwrap().by_label.iter().find(|(_, w)| w.folder.as_deref() == Some(folder)).map(|(l, _)| l.clone())
+		// Ignores case like upstream's `extUriBiasedIgnorePathCase`: macOS volumes are case-insensitive by default.
+		let key = |p: &std::path::Path| p.to_string_lossy().to_lowercase();
+		let folder = key(folder);
+		self.0.lock().unwrap().by_label.iter().find(|(_, w)| w.folder.as_deref().map(key).as_deref() == Some(folder.as_str())).map(|(l, _)| l.clone())
 	}
 
 	/// The focused (else last focused, else oldest) window's label.
@@ -292,6 +295,7 @@ mod tests {
 		assert_eq!(w.folder(&a), Some("/a".into()));
 		assert_eq!(w.with_folder(std::path::Path::new("/b")), Some(b));
 		assert_eq!(w.with_folder(std::path::Path::new("/c")), None);
+		assert_eq!(w.with_folder(std::path::Path::new("/A")), Some(a));
 	}
 
 	#[test]

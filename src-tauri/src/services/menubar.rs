@@ -52,10 +52,12 @@ impl Menubar {
 			self.app.exit(0);
 			return;
 		}
-		// Upstream main opens recent entries itself, in the focused window; so do we.
+		// Upstream main opens recent entries itself: the window that has it open, else the focused window.
 		if let Some(path) = id.strip_prefix(OPEN_PREFIX) {
 			if let Some(label) = self.app.state::<crate::ipc::Windows>().focused() {
-				self.app.state::<Arc<crate::services::native_host::NativeHost>>().open_workspace(&label, Some(path.into()));
+				if let Err(e) = self.app.state::<Arc<crate::services::native_host::NativeHost>>().open_in(&label, path.into(), true) {
+					eprintln!("Tenacity: cannot open recent: {e}");
+				}
 			}
 			return;
 		}

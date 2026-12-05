@@ -158,7 +158,7 @@ pub fn recent(path: &Path) -> Value {
 }
 
 /// `IWorkspaceIdentifier` of a `.code-workspace` file, else the folder's identifier.
-fn workspace(path: &Path) -> Option<Value> {
+pub fn workspace(path: &Path) -> Option<Value> {
 	if path.extension().is_some_and(|e| e == "code-workspace") {
 		return Some(json!({ "id": workspace_id(path), "configPath": file_uri(path) }));
 	}

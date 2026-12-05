@@ -33,7 +33,8 @@ pub fn open_urls(app: &AppHandle, urls: &[Url]) {
 	let (folders, files): (Vec<_>, Vec<_>) = file_paths(urls).into_iter().partition(|p| classify(p) == Kind::Workspace);
 	let windows = app.state::<Windows>();
 	let mut folders = folders.into_iter();
-	if !windows.connected() {
+	// Cold start only: the startup window is the only one and its workbench has not connected yet.
+	if windows.count() == 1 && !windows.connected() {
 		if let Some(label) = windows.focused().filter(|l| windows.folder(l).is_none()) {
 			windows.set_folder(&label, folders.next());
 		}

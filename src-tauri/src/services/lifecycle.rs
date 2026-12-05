@@ -97,7 +97,8 @@ impl Lifecycle {
 }
 
 /// `onBeforeUnload`, then `onWillUnload`, then `then`. Nothing happens if the workbench vetoes.
-pub fn start(app: &AppHandle, reason: Reason, then: impl FnOnce(&AppHandle) + Send + 'static) {
+/// `target` is the window label being unloaded; `None` (quit) asks the focused window.
+pub fn start(app: &AppHandle, reason: Reason, target: Option<String>, then: impl FnOnce(&AppHandle) + Send + 'static) {
 	match app.state::<Lifecycle>().begin() {
 		Begin::Immediately => return then(app),
 		Begin::Busy => return,
@@ -107,12 +108,16 @@ pub fn start(app: &AppHandle, reason: Reason, then: impl FnOnce(&AppHandle) + Se
 	tauri::async_runtime::spawn(async move {
 		let lifecycle = app.state::<Lifecycle>();
 		let renderer = app.state::<Windows>();
+		let send = |event: serde_json::Value| match &target {
+			Some(label) => renderer.send_to(label, &event),
+			None => renderer.send_focused(&event),
+		};
 		let (token, rx) = lifecycle.expect();
-		renderer.send_focused(&json!({ "channel": "vscode:onBeforeUnload", "args": [{ "okChannel": format!("vscode:ok{token}"), "cancelChannel": format!("vscode:cancel{token}"), "reason": reason as u8 }] }));
+		send(json!({ "channel": "vscode:onBeforeUnload", "args": [{ "okChannel": format!("vscode:ok{token}"), "cancelChannel": format!("vscode:cancel{token}"), "reason": reason as u8 }] }));
 		// No timeout here, like upstream: the workbench may be showing a dialog.
 		if rx.await.unwrap_or(false) {
 			let (token, rx) = lifecycle.expect();
-			renderer.send_focused(&json!({ "channel": "vscode:onWillUnload", "args": [{ "replyChannel": format!("vscode:reply{token}"), "reason": reason as u8 }] }));
+			send(json!({ "channel": "vscode:onWillUnload", "args": [{ "replyChannel": format!("vscode:reply{token}"), "reason": reason as u8 }] }));
 			// shortcut: 5 s cap on onWillUnload so a hung renderer can't block quitting; upstream waits forever.
 			// A renderer that is gone (crashed page) must not keep the app from closing.
 			let _ = tokio::time::timeout(Duration::from_secs(5), rx).await;
@@ -137,7 +142,7 @@ pub fn on_close_requested(app: &AppHandle, label: &str, api: &tauri::CloseReques
 	}
 	api.prevent_close();
 	let label = label.to_owned();
-	start(app, Reason::Close, move |app| {
+	start(app, Reason::Close, Some(label.clone()), move |app| {
 		app.state::<Lifecycle>().allow_close.store(true, Ordering::SeqCst);
 		if let Some(window) = app.get_webview_window(&label) {
 			let _ = window.close();
@@ -152,7 +157,7 @@ pub fn on_exit_requested(app: &AppHandle, api: &tauri::ExitRequestApi) {
 		return;
 	}
 	api.prevent_exit();
-	start(app, Reason::Quit, |app| {
+	start(app, Reason::Quit, None, |app| {
 		app.state::<Lifecycle>().allow_exit();
 		app.exit(0);
 	});

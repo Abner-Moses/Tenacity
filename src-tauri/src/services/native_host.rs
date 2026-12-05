@@ -186,11 +186,8 @@ impl NativeHost {
 		// Like upstream's `doOpenPicked`: a folder or workspace replaces this window's unless `forceNewWindow`.
 		if folders || extension.is_some() {
 			let folder = paths.into_iter().next().unwrap();
-			if options["forceNewWindow"].as_bool() == Some(true) {
-				crate::open_folder(&self.app, folder).map_err(|e| CallError::message(e.to_string()))?;
-			} else {
-				self.open_workspace(window.label(), Some(folder));
-			}
+			let reuse = options["forceNewWindow"].as_bool() != Some(true);
+			self.open_in(window.label(), folder, reuse).map_err(|e| CallError::message(e.to_string()))?;
 		} else {
 			self.app.state::<crate::ipc::Windows>().send_to(window.label(), &open_files_event(&paths));
 		}
@@ -200,15 +197,28 @@ impl NativeHost {
 	/// Replace the window's folder / workspace (`None`: empty window) and reload it, unless the workbench vetoes.
 	pub(crate) fn open_workspace(&self, label: &str, folder: Option<PathBuf>) {
 		let label = label.to_owned();
-		super::lifecycle::start(&self.app, super::lifecycle::Reason::Load, move |app| {
+		super::lifecycle::start(&self.app, super::lifecycle::Reason::Load, Some(label.clone()), move |app| {
 			app.state::<crate::ipc::Windows>().set_folder(&label, folder);
 			super::lifecycle::reload_window(app, &label);
 		});
 	}
 
+	/// Upstream `windowsMainService.open`: a window that already has `folder` is focused (even the calling one);
+	/// else `reuse` loads it into window `label`, or a new window opens.
+	pub(crate) fn open_in(&self, label: &str, folder: PathBuf, reuse: bool) -> tauri::Result<Open> {
+		let open = decide(self.app.state::<crate::ipc::Windows>().with_folder(&folder), reuse);
+		match &open {
+			Open::Focus(existing) => crate::focus(&self.app, existing)?,
+			Open::Reuse => self.open_workspace(label, Some(folder)),
+			Open::New => drop(crate::open_window(&self.app, Some(folder))?),
+		}
+		Ok(open)
+	}
+
 	/// `openWindow`: upstream `windowsMainService.open` for the API context.
 	fn open_window(&self, window: &WebviewWindow, args: &[Json]) -> Result<(), CallError> {
-		let request = open_request(args);
+		// Upstream opens nothing for an empty `toOpen` list.
+		let Some(request) = open_request(args) else { return Ok(()) };
 		let err = |e: tauri::Error| CallError::message(e.to_string());
 		if request.workspaces.is_empty() && request.files.is_empty() {
 			if request.new_window {
@@ -217,11 +227,11 @@ impl NativeHost {
 				self.open_workspace(window.label(), None);
 			}
 		}
-		for (i, folder) in request.workspaces.into_iter().enumerate() {
-			if i == 0 && !request.new_window {
-				self.open_workspace(window.label(), Some(folder));
-			} else {
-				crate::open_folder(&self.app, folder).map_err(err)?;
+		// Folders already open are focused; the first other one may reuse this window, the rest open new ones.
+		let mut reuse = !request.new_window;
+		for folder in request.workspaces {
+			if !matches!(self.open_in(window.label(), folder, reuse).map_err(err)?, Open::Focus(_)) {
+				reuse = false;
 			}
 		}
 		// shortcut: files always open in the calling window (upstream may open them in a new window or the folder's window).
@@ -242,7 +252,7 @@ impl NativeHost {
 		Ok(match command {
 			// Windows
 			"getWindowCount" => json!(windows.count()),
-			"getWindows" => Json::Array(open().map(|(id, w)| json!({ "id": id, "title": w.title().unwrap_or_default(), "dirty": false })).collect()),
+			"getWindows" => Json::Array(open().map(|(id, w)| json!({ "id": id, "workspace": windows.folder(w.label()).and_then(|f| crate::window_config::workspace(&f)), "title": w.title().unwrap_or_default(), "dirty": false })).collect()),
 			"getActiveWindowId" => open().find(|(_, w)| w.is_focused().unwrap_or(false)).map_or(Json::Null, |(id, _)| json!(id)),
 			"openWindow" => none(self.open_window(&window()?, args)?),
 			"isFullScreen" => json!(window()?.is_fullscreen().map_err(err)?),
@@ -284,7 +294,7 @@ impl NativeHost {
 			"closeWindow" => none(window()?.close().map_err(err)?),
 			"reload" => {
 				let label = window()?.label().to_owned();
-				none(super::lifecycle::start(&self.app, super::lifecycle::Reason::Reload, move |app| super::lifecycle::reload_window(app, &label)))
+				none(super::lifecycle::start(&self.app, super::lifecycle::Reason::Reload, Some(label.clone()), move |app| super::lifecycle::reload_window(app, &label)))
 			}
 			"quit" => none(self.app.exit(0)),
 			// Upstream's `exit` never asks the workbench.
@@ -295,7 +305,7 @@ impl NativeHost {
 			"relaunch" => {
 				// shortcut: the new process reopens only the calling window's folder; reopening every window comes with restore-windows.
 				let folder = windows.folder(window()?.label());
-				none(super::lifecycle::start(&self.app, super::lifecycle::Reason::Quit, move |app| {
+				none(super::lifecycle::start(&self.app, super::lifecycle::Reason::Quit, None, move |app| {
 				// Not `app.restart()`: it reuses the startup argv (reopens the startup folder) and the new
 				// process can claim the socket before this one exits. Free the socket, then spawn.
 				let main = app.state::<crate::window_config::Main>();
@@ -487,9 +497,29 @@ struct OpenRequest {
 	new_window: bool,
 }
 
+/// What `open_in` did with a folder.
+#[derive(Debug, PartialEq)]
+pub(crate) enum Open {
+	/// The folder is already open in this window: focus it.
+	Focus(String),
+	/// Load it into the calling window.
+	Reuse,
+	New,
+}
+
+fn decide(existing: Option<String>, reuse: bool) -> Open {
+	match existing {
+		Some(label) => Open::Focus(label),
+		None if reuse => Open::Reuse,
+		None => Open::New,
+	}
+}
+
 /// Parses `[windowId, options]` or `[windowId, toOpen[], options]`. Non-`file:` URIs are skipped.
-fn open_request(args: &[Json]) -> OpenRequest {
+/// `None`: an empty `toOpen` list, which opens nothing.
+fn open_request(args: &[Json]) -> Option<OpenRequest> {
 	let (to_open, options) = match args.get(1) {
+		Some(Json::Array(items)) if items.is_empty() => return None,
 		Some(Json::Array(items)) => (items.as_slice(), args.get(2)),
 		options => (&[][..], options),
 	};
@@ -498,8 +528,9 @@ fn open_request(args: &[Json]) -> OpenRequest {
 	let workspaces = to_open.iter().filter_map(|i| path(i, "folderUri").or_else(|| path(i, "workspaceUri"))).collect();
 	let files = to_open.iter().filter_map(|i| path(i, "fileUri")).collect();
 	// Upstream: an empty window is new unless `forceReuseWindow`; folders reuse the window unless `forceNewWindow` / `preferNewWindow`.
+	// shortcut: window.openFoldersInNewWindow setting is ignored, read it if users ask
 	let new_window = !flag("forceReuseWindow") && (to_open.is_empty() || flag("forceNewWindow") || flag("preferNewWindow"));
-	OpenRequest { workspaces, files, new_window }
+	Some(OpenRequest { workspaces, files, new_window })
 }
 
 /// Upstream's macOS `mnemonicButtonLabel`: drops `&&` and `(&&X)`.
@@ -639,16 +670,25 @@ mod tests {
 	#[test]
 	fn open_request_parses_both_overloads() {
 		let uri = |p: &str| json!({ "scheme": "file", "path": p });
-		let empty = open_request(&[json!(1), json!({})]);
+		assert_eq!(open_request(&[json!(1), json!([]), json!({ "forceNewWindow": true })]), None, "empty list opens nothing");
+		let empty = open_request(&[json!(1), json!({})]).unwrap();
 		assert_eq!(empty, OpenRequest { workspaces: vec![], files: vec![], new_window: true });
-		assert!(open_request(&[json!(1)]).new_window, "no options: a new empty window");
-		assert!(!open_request(&[json!(1), json!({ "forceReuseWindow": true })]).new_window, "Close Folder empties this window");
+		assert!(open_request(&[json!(1)]).unwrap().new_window, "no options: a new empty window");
+		assert!(!open_request(&[json!(1), json!({ "forceReuseWindow": true })]).unwrap().new_window, "Close Folder empties this window");
 		let to_open = json!([{ "folderUri": uri("/a") }, { "workspaceUri": uri("/w.code-workspace") }, { "fileUri": uri("/f.rs") }, { "folderUri": { "scheme": "vscode-remote", "path": "/r" } }]);
-		let reuse = open_request(&[json!(1), to_open.clone(), json!({})]);
+		let reuse = open_request(&[json!(1), to_open.clone(), json!({})]).unwrap();
 		assert_eq!(reuse, OpenRequest { workspaces: vec!["/a".into(), "/w.code-workspace".into()], files: vec!["/f.rs".into()], new_window: false });
-		assert!(open_request(&[json!(1), to_open.clone(), json!({ "forceNewWindow": true })]).new_window);
-		assert!(open_request(&[json!(1), to_open.clone(), json!({ "preferNewWindow": true })]).new_window);
-		assert!(!open_request(&[json!(1), to_open, json!({ "forceNewWindow": true, "forceReuseWindow": true })]).new_window);
+		assert!(open_request(&[json!(1), to_open.clone(), json!({ "forceNewWindow": true })]).unwrap().new_window);
+		assert!(open_request(&[json!(1), to_open.clone(), json!({ "preferNewWindow": true })]).unwrap().new_window);
+		assert!(!open_request(&[json!(1), to_open, json!({ "forceNewWindow": true, "forceReuseWindow": true })]).unwrap().new_window);
+	}
+
+	#[test]
+	fn open_in_focuses_an_open_folder_first() {
+		assert_eq!(decide(Some("window-2".into()), true), Open::Focus("window-2".into()));
+		assert_eq!(decide(Some("window-2".into()), false), Open::Focus("window-2".into()));
+		assert_eq!(decide(None, true), Open::Reuse);
+		assert_eq!(decide(None, false), Open::New);
 	}
 
 	#[test]
