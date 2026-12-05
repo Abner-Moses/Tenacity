@@ -17,5 +17,6 @@
 | 2026-12-05 | Remove the built-in extensions grunt, gulp, jake and the grammars hlsl, shaderlab, razor, pug, groovy, julia, clojure, fsharp, vb, coffeescript. |
 | 2026-12-05 | Delete the Markdown rich-link cards and the `linkPresentation` proposed API completely (opening commit links in the local repo is kept). "Make it functional for what we need; add extension support as we proceed." |
 | 2026-12-05 | Native dialogs (ROADMAP 3.1) use **`tauri-plugin-dialog`**. |
+| 2026-12-05 | Keep dialogs simple: plugin only. A picker that may choose files *or* folders (File > Open…) picks files; folders open with File > Open Folder…. Message boxes: no checkbox, at most 3 buttons. |
 | 2026-12-05 | Add new built-in language extensions (Python, Rust, C/C++ and more) once the extension host runs (after Level 4). |
 | 2026-12-05 | Senior engineers (reviewers) run on Opus 5.5; agents work from self-contained task briefs (CLAUDE.md). |

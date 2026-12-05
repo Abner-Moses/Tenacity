@@ -80,6 +80,17 @@ Requests (window → main): `vscode:hello`, `vscode:message`, `vscode:windowConf
 `electron-api-inventory.md`. The `vscode:browserView:*`, chat, agents and onboarding ones
 disappear with stripping.
 
+## Step 6 checklist
+
+The manual gate for ROADMAP Level 3 (3.11), run by hand on macOS. Tick each line when it passes.
+
+- [ ] Menus work: every workbench menu shows in the native menu bar, and a shortcut runs its command.
+- [ ] Open and save dialogs work: File > Open File…, Open Folder… and Save As… show native dialogs.
+- [ ] File > Open Recent lists folders opened before, also after a restart.
+- [ ] Quitting with unsaved changes asks first.
+- [ ] Reopening the app restores the session (folder, editors, unsaved edits).
+- [ ] `tenacity .` in a terminal opens that folder in the running app.
+
 ## Findings log
 Add facts you learn while porting here, dated, one line each.
 
