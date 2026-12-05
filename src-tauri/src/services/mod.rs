@@ -14,6 +14,7 @@ pub mod message_port;
 pub mod native_host;
 pub mod open_files;
 pub mod profiles;
+pub mod pty_host;
 pub mod storage;
 pub mod url;
 pub mod workspaces;
