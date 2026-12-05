@@ -6,6 +6,7 @@ pub mod files;
 pub mod logger;
 pub mod native_host;
 pub mod storage;
+pub mod workspaces;
 
 use std::path::PathBuf;
 

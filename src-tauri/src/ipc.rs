@@ -31,7 +31,10 @@ pub fn vscode_hello(window: WebviewWindow, servers: State<'_, Servers>, main: St
 	// Channels get registered here as they are ported.
 	let shared_data_dir = dirs::home_dir().unwrap_or_default().join(main.product["sharedDataFolderName"].as_str().unwrap_or(".tenacity-oss-shared"));
 	server.register("logger", Arc::new(crate::services::logger::Channel::default()));
-	server.register("storage", Arc::new(crate::services::storage::Channel::new(&main.user_data_dir, &shared_data_dir)));
+	// `workspaces` keeps the recently-opened list in application shared storage, so it shares this channel.
+	let storage = Arc::new(crate::services::storage::Channel::new(&main.user_data_dir, &shared_data_dir));
+	server.register("storage", storage.clone());
+	server.register("workspaces", Arc::new(crate::services::workspaces::Channel::new(storage, &main.user_data_dir)));
 	server.register("nativeHost", Arc::new(crate::services::native_host::Channel(native_host.inner().clone())));
 	server.register("localFilesystem", Arc::new(crate::services::files::Channel::default()));
 	// A reload sends `vscode:hello` again; replacing the server drops the old subscriptions.
