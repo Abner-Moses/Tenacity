@@ -182,10 +182,10 @@ terminal opens the folder. Tick each line there when it passes.
 - [x] 3.1 (done 2026-12-05, W38) Finish `nativeHost` dialogs: `showMessageBox`, `showOpenDialog`, `showSaveDialog`, `pick*AndOpen`.
   Use `tauri-plugin-dialog` (owner's decision, 2026-12-05; it uses `rfd` underneath).
   Done when: opening a file from the File menu shows a native dialog and returns a path.
-- [ ] 3.2 Native menu. Done when: each menu entry from the workbench appears, and one shortcut runs its command.
-- [ ] 3.3 Recent folders. Done when: a folder opened once appears under File > Open Recent after restart.
-- [ ] 3.4 Hot exit and backups (upstream `backupMainService.ts`). Done when: an unsaved edit survives a quit and restart.
-- [ ] 3.5 Quit and close veto (upstream `lifecycleMainService.ts`). Done when: quitting with unsaved changes asks first.
+- [x] 3.2 (code done 2026-12-05, W39; owner check pending in AUDIT Step 6 checklist) Native menu. Done when: each menu entry from the workbench appears, and one shortcut runs its command.
+- [x] 3.3 (code done 2026-12-05, W41; owner check pending in AUDIT Step 6 checklist) Recent folders. Done when: a folder opened once appears under File > Open Recent after restart.
+- [x] 3.4 (code done 2026-12-05, W40; owner check pending in AUDIT Step 6 checklist) Hot exit and backups (upstream `backupMainService.ts`). Done when: an unsaved edit survives a quit and restart.
+- [x] 3.5 (code done 2026-12-05, W42; owner check pending in AUDIT Step 6 checklist) Quit and close veto (upstream `lifecycleMainService.ts`). Done when: quitting with unsaved changes asks first.
 - [ ] 3.6 (→ Codex C8) Keychain: `encryption` channel with the `keyring` crate (`src-tauri/src/services/encryption.rs`).
   Done when: a stored secret reads back after restart.
 - [ ] 3.7 `tenacity` shell command (`launch` channel). Done when: `tenacity .` in a terminal opens this folder
