@@ -22,6 +22,11 @@ use crate::window_config::Main;
 pub struct Renderer(Mutex<Option<Channel<InvokeResponseBody>>>);
 
 impl Renderer {
+	/// Has the workbench said hello yet? (Finder events can arrive before it.)
+	pub fn connected(&self) -> bool {
+		self.0.lock().unwrap().is_some()
+	}
+
 	/// shortcut: one window, so every event goes to it (upstream picks the window by id).
 	pub fn send(&self, event: &serde_json::Value) {
 		if let Some(window) = self.0.lock().unwrap().as_ref() {

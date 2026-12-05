@@ -15,6 +15,9 @@
 		"category": "DeveloperTool",
 		"copyright": "© Continuum",
 		"icon": ["icons/icon.png", "icons/icon.icns"],
+		"fileAssociations": [
+			{ "ext": [], "name": "Document", "role": "Editor", "contentTypes": ["public.item", "public.folder"] }
+		],
 		"macOS": {
 			"minimumSystemVersion": "12.0"
 		}
