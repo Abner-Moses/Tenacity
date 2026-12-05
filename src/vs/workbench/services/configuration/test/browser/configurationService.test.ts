@@ -46,7 +46,6 @@ import { hash } from '../../../../../base/common/hash.js';
 import { TestProductService } from '../../../../test/common/workbenchTestServices.js';
 import { IUserDataProfilesService, toUserDataProfile, UserDataProfilesService } from '../../../../../platform/userDataProfile/common/userDataProfile.js';
 import { NullPolicyService } from '../../../../../platform/policy/common/policy.js';
-import { FilePolicyService } from '../../../../../platform/policy/test/common/filePolicyService.js';
 import { runWithFakedTimers } from '../../../../../base/test/common/timeTravelScheduler.js';
 import { UserDataProfileService } from '../../../userDataProfile/common/userDataProfileService.js';
 import { IUserDataProfileService } from '../../../userDataProfile/common/userDataProfile.js';
@@ -1258,7 +1257,6 @@ suite('WorkspaceConfigurationService - Folder', () => {
 
 		instantiationService = workbenchInstantiationService(undefined, disposables);
 		environmentService = TestEnvironmentService;
-		environmentService.policyFile = joinPath(folder, 'policies.json');
 		const remoteAgentService = disposables.add(instantiationService.createInstance(RemoteAgentService));
 		instantiationService.stub(IRemoteAgentService, remoteAgentService);
 		const uriIdentityService = disposables.add(new UriIdentityService(fileService));
@@ -1269,7 +1267,7 @@ suite('WorkspaceConfigurationService - Folder', () => {
 			{ configurationCache: new ConfigurationCache() },
 			environmentService, userDataProfileService, userDataProfilesService,
 			fileService, remoteAgentService, uriIdentityService, new NullLogService(),
-			disposables.add(new FilePolicyService(environmentService.policyFile, fileService, logService))));
+			new NullPolicyService()));
 		instantiationService.stub(IFileService, fileService);
 		instantiationService.stub(IWorkspaceContextService, testObject);
 		instantiationService.stub(IConfigurationService, testObject);
@@ -1635,34 +1633,6 @@ suite('WorkspaceConfigurationService - Folder', () => {
 
 		await testObject.reloadConfiguration();
 		assert.strictEqual(testObject.getValue('configurationService.folder.machineSetting-3', { resource: workspaceService.getWorkspace().folders[0].uri }), 'userValue');
-	}));
-
-	test('policy value override all', () => runWithFakedTimers<void>({ useFakeTimers: true }, async () => {
-		const promise = Event.toPromise(testObject.onDidChangeConfiguration);
-		await fileService.writeFile(environmentService.policyFile!, VSBuffer.fromString('{ "configurationService.folder.policySetting": "policyValue" }'));
-		const result = await promise;
-		assert.deepStrictEqual([...result.affectedKeys], ['configurationService.folder.policySetting']);
-		assert.strictEqual(testObject.getValue('configurationService.folder.policySetting'), 'policyValue');
-		assert.strictEqual(testObject.inspect('configurationService.folder.policySetting').policyValue, 'policyValue');
-	}));
-
-	test('policy settings when policy value is not set', () => runWithFakedTimers<void>({ useFakeTimers: true }, async () => {
-		await fileService.writeFile(userDataProfileService.currentProfile.settingsResource, VSBuffer.fromString('{ "configurationService.folder.policySetting": "userValue" }'));
-		await fileService.writeFile(joinPath(workspaceService.getWorkspace().folders[0].uri, '.vscode', 'settings.json'), VSBuffer.fromString('{ "configurationService.folder.policySetting": "workspaceValue" }'));
-		await testObject.reloadConfiguration();
-		assert.strictEqual(testObject.getValue('configurationService.folder.policySetting'), 'workspaceValue');
-		assert.strictEqual(testObject.inspect('configurationService.folder.policySetting').policyValue, undefined);
-	}));
-
-	test('policy value override all for object type setting', () => runWithFakedTimers<void>({ useFakeTimers: true }, async () => {
-		const promise = Event.toPromise(testObject.onDidChangeConfiguration);
-		await fileService.writeFile(environmentService.policyFile!, VSBuffer.fromString('{ "configurationService.folder.policyObjectSetting": {"a": true} }'));
-		await promise;
-
-		await fileService.writeFile(userDataProfileService.currentProfile.settingsResource, VSBuffer.fromString('{ "configurationService.folder.policyObjectSetting": {"b": true} }'));
-		await testObject.reloadConfiguration();
-
-		assert.deepStrictEqual(testObject.getValue('configurationService.folder.policyObjectSetting'), { a: true });
 	}));
 
 	test('reload configuration emits events after global configuraiton changes', () => runWithFakedTimers<void>({ useFakeTimers: true }, async () => {
@@ -2238,7 +2208,6 @@ suite('WorkspaceConfigurationService - Profiles', () => {
 
 		instantiationService = workbenchInstantiationService(undefined, disposables);
 		environmentService = TestEnvironmentService;
-		environmentService.policyFile = joinPath(folder, 'policies.json');
 		const remoteAgentService = disposables.add(instantiationService.createInstance(RemoteAgentService));
 		instantiationService.stub(IRemoteAgentService, remoteAgentService);
 		const uriIdentityService = disposables.add(new UriIdentityService(fileService));
@@ -2249,7 +2218,7 @@ suite('WorkspaceConfigurationService - Profiles', () => {
 			{ configurationCache: new ConfigurationCache() },
 			environmentService, userDataProfileService, userDataProfilesService,
 			fileService, remoteAgentService, uriIdentityService, new NullLogService(),
-			disposables.add(new FilePolicyService(environmentService.policyFile, fileService, logService))));
+			new NullPolicyService()));
 		instantiationService.stub(IFileService, fileService);
 		instantiationService.stub(IWorkspaceContextService, testObject);
 		instantiationService.stub(IConfigurationService, testObject);
