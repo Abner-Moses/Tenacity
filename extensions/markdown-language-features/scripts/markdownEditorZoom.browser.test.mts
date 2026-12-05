@@ -15,7 +15,7 @@ const content = Array.from({ length: 60 }, (_, i) => `Paragraph ${i}. ${'Some wr
 async function openEditor(t: TestContext) {
 	const initialState = {
 		content, readonly: false, documentReadonly: false, readonlyMessage: '', lineBreak: '\n', renderWhitespace: false, highlightActiveBlock: true, zoomPercent: 100,
-		richLinksEnabled: false, linkPresentationRules: [], taskProgressLabels: { title: 'Tasks', summary: '{0}/{1}', language: 'en' },
+		taskProgressLabels: { title: 'Tasks', summary: '{0}/{1}', language: 'en' },
 	};
 	const secret = 'zoom-test';
 	const bundle = await esbuild.build({

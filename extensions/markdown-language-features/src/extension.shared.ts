@@ -16,7 +16,6 @@ import { ILogger } from './logging';
 import { IMdParser, MarkdownItEngine } from './markdownEngine';
 import { MarkdownContributionProvider } from './markdownExtensions';
 import { MarkdownEditorProvider } from './preview/markdownEditorProvider';
-import { createSharedLinkPresentationService, registerLinkPresentationProvider } from './preview/linkPresentation/linkPresentationService';
 import { MdDocumentRenderer } from './preview/documentRenderer';
 import { MarkdownPreviewManager } from './preview/previewManager';
 import { ExtensionContentSecurityPolicyArbiter } from './preview/security';
@@ -56,24 +55,12 @@ export function activateShared(
 	context.subscriptions.push(registerMarkdownLanguageFeatures(client, commandManager, engine));
 	context.subscriptions.push(registerMarkdownCommands(commandManager, previewManager, telemetryReporter, cspArbiter, engine));
 
-	const linkPresentationService = createSharedLinkPresentationService(logger);
-	context.subscriptions.push(
-		linkPresentationService,
-		registerLinkPresentationProvider(linkPresentationService),
-		vscode.window.onDidChangeWindowState(event => {
-			if (event.focused) {
-				linkPresentationService.refresh();
-			}
-		}),
-	);
-
 	const markdownEditorProvider = new MarkdownEditorProvider(
 		context.extensionUri,
 		context.globalState,
 		opener,
 		contributions,
 		logger,
-		(href, fromResource) => linkPresentationService.openLink(href, fromResource),
 		telemetryReporter,
 	);
 	context.subscriptions.push(markdownEditorProvider);

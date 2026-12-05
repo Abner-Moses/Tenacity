@@ -3,7 +3,7 @@
  *  Licensed under the MIT License. See License.txt in the project root for license information.
  *--------------------------------------------------------------------------------------------*/
 
-import { CommentModeController, CommentsModel, CommentsView, EditorController, EditorModel, EditorView, GutterMarker, OffsetRange, Selection, StringEdit, StringReplacement, StringValue, commands, findNodeOffsetById, vscodeHostKeyboardProfile, vscodeLocalKeyboardProfile, type CodeBlockAstNode, type LinkPresentationKind } from '@vscode/markdown-editor';
+import { CommentModeController, CommentsModel, CommentsView, EditorController, EditorModel, EditorView, GutterMarker, OffsetRange, Selection, StringEdit, StringReplacement, StringValue, commands, findNodeOffsetById, vscodeHostKeyboardProfile, vscodeLocalKeyboardProfile, type CodeBlockAstNode } from '@vscode/markdown-editor';
 import type { IframeEmbeddedEditorHostTransport, IframeEmbeddedEditorProvider, ResolvedIframeEmbeddedEditor } from '@vscode/markdown-editor/web-editors';
 import { Disposable, autorun, observableValue, transaction } from '@vscode/observables';
 import { HubRpcConnection } from '@vscode/hubrpc';
@@ -14,7 +14,6 @@ import '@vscode/markdown-editor/commentInput.css';
 import '@vscode/markdown-editor/commentWidget.css';
 import './markdownEditor.css';
 import { WebviewSyntaxHighlighter } from './syntaxHighlighter';
-import { WebviewLinkPresentationProvider } from './linkPresentationProvider';
 import { markdownEditorHost, markdownEditorRenderer, type CodeBlockEditorProviderDefinition, type MarkdownEditorConfiguration, type MarkdownEditorHost, type MarkdownEditorVersion } from '../src/preview/markdownEditorProtocol';
 import { createMarkdownEditorRpcConnection, MarkdownEditorRpcTransport } from '../src/preview/markdownEditorRpc';
 import { LazyCodeBlockEditorFactory } from '../src/preview/lazyCodeBlockEditorFactory';
@@ -44,10 +43,6 @@ declare function acquireVsCodeApi(): VsCodeApi;
 interface PersistedViewState {
 	scrollTop?: number;
 	selection?: { anchor: number; active: number };
-}
-
-interface InitialState extends MarkdownEditorInitialState {
-	readonly linkPresentationRules: readonly { id: string; source: string; flags: string; kind: LinkPresentationKind }[];
 }
 
 class CodeBlockEditorHostTransport implements IframeEmbeddedEditorHostTransport {
@@ -147,7 +142,6 @@ class Editor extends Disposable {
 	readonly #transport: MarkdownEditorRpcTransport;
 	readonly #host: MarkdownEditorHost;
 	readonly #syntaxHighlighter: WebviewSyntaxHighlighter;
-	readonly #linkPresentationProvider: WebviewLinkPresentationProvider | undefined;
 	#disposed = false;
 	#documentReadonly: boolean;
 	#userReadonly: boolean;
@@ -159,7 +153,7 @@ class Editor extends Disposable {
 	#readonlyAriaRegions: readonly [HTMLElement, HTMLElement] | undefined;
 	#readonlyAriaIndex = 0;
 
-	constructor(host: HTMLElement, initialState: InitialState) {
+	constructor(host: HTMLElement, initialState: MarkdownEditorInitialState) {
 		super();
 		this.#scrollHost = host;
 		this.#documentReadonly = initialState.documentReadonly;
@@ -198,12 +192,6 @@ class Editor extends Disposable {
 			fromHost: (version, offset) => version && content.mapOffset(version, [], offset),
 		};
 		this.#initialText = initialState.content;
-		this.#linkPresentationProvider = initialState.richLinksEnabled
-			? this._register(new WebviewLinkPresentationProvider(
-				initialState.linkPresentationRules,
-				this.#host,
-			))
-			: undefined;
 
 		this.model.sourceText.set(new StringValue(initialState.content), undefined);
 		this.model.readonlyMode.set(this.#documentReadonly || this.#userReadonly, undefined);
@@ -311,9 +299,6 @@ class Editor extends Disposable {
 				this.model.renderWhitespace.set(configuration.renderWhitespace, undefined);
 				this.model.lineBreak.set(configuration.lineBreak, undefined);
 				this.#setDocumentReadonly(configuration.documentReadonly);
-			},
-			richLinkPresentations: ({ presentations }) => {
-				this.#linkPresentationProvider?.updatePresentations(presentations);
 			},
 		}));
 		applyTypography(initialState);
@@ -558,7 +543,6 @@ class Editor extends Disposable {
 			showReadonlyToggle: !this.#documentReadonly,
 			presentation: model.readonlyMode.get() ? 'reading' : 'editing',
 			syntaxHighlighter: this.#syntaxHighlighter,
-			linkPresentationProvider: this.#linkPresentationProvider,
 			embeddedCodeEditorFactory,
 			onEmbeddedCodeEditorEdit: (block: CodeBlockAstNode, contentEdit: StringEdit) => {
 				if (this.#documentReadonly) {
@@ -915,7 +899,7 @@ class Editor extends Disposable {
 	}
 }
 
-function readInitialState(): InitialState {
+function readInitialState(): MarkdownEditorInitialState {
 	const element = document.getElementById('vscode-markdown-editor-initial-state');
 	if (!(element instanceof HTMLMetaElement)) {
 		throw new Error('Markdown editor initial state was not found.');
@@ -928,7 +912,7 @@ function readInitialState(): InitialState {
 	return value;
 }
 
-function isInitialState(value: unknown): value is InitialState {
+function isInitialState(value: unknown): value is MarkdownEditorInitialState {
 	if (!value || typeof value !== 'object') {
 		return false;
 	}
@@ -943,9 +927,7 @@ function isInitialState(value: unknown): value is InitialState {
 		&& (candidate.lineBreak === '\n' || candidate.lineBreak === '\r\n')
 		&& (candidate.fontFamily === undefined || typeof candidate.fontFamily === 'string')
 		&& (candidate.fontSize === undefined || (typeof candidate.fontSize === 'number' && Number.isFinite(candidate.fontSize)))
-		&& (candidate.lineHeight === undefined || (typeof candidate.lineHeight === 'number' && Number.isFinite(candidate.lineHeight)))
-		&& typeof candidate.richLinksEnabled === 'boolean'
-		&& Array.isArray(candidate.linkPresentationRules);
+		&& (candidate.lineHeight === undefined || (typeof candidate.lineHeight === 'number' && Number.isFinite(candidate.lineHeight)));
 }
 
 function applyTypography({ fontFamily, fontSize, lineHeight }: Pick<MarkdownEditorConfiguration, 'fontFamily' | 'fontSize' | 'lineHeight'>): void {

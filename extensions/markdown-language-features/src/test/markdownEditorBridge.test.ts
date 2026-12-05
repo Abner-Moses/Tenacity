@@ -399,7 +399,6 @@ function createProvider(state: vscode.Memento): MarkdownEditorProvider {
 			dispose: () => { },
 		},
 		{ trace: () => { } },
-		async () => false,
 		{ sendTelemetryEvent: () => { }, dispose: () => { } },
 	);
 }
@@ -431,7 +430,6 @@ function connectRenderer(
 		command: () => { },
 		highlightThemeChanged: () => { },
 		configurationChanged: configuration => { onConfigurationChanged?.(configuration); },
-		richLinkPresentations: () => { },
 	});
 	const host = renderer.get(markdownEditorHost);
 	// Like the editor, announce readiness only once the client applied the host's content.

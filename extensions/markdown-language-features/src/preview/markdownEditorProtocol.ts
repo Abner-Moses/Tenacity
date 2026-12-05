@@ -125,29 +125,6 @@ const highlightResult = z.object({
 	tokens: z.readonly(z.array(z.object({ length: offset, foreground: offset, fontStyle: offset }))),
 	colorMap: z.readonly(z.array(z.string())),
 });
-const linkStatus = z.object({
-	kind: z.enum(['neutral', 'pending', 'success', 'warning', 'error', 'open', 'closed', 'merged', 'draft', 'notPlanned']),
-	label: z.string(),
-});
-const richLinkPresentationUpdate = z.object({
-	subscriptionId: z.string(),
-	presentation: z.optional(z.object({
-		kind: z.enum(['resource', 'issue', 'pullRequest', 'commit', 'file', 'folder', 'session', 'repository', 'branch']),
-		title: z.optional(z.string()),
-		detail: z.optional(z.string()),
-		reference: z.optional(z.string()),
-		tooltip: z.optional(z.string()),
-		ariaLabel: z.optional(z.string()),
-		status: z.optional(linkStatus),
-		secondaryStatus: z.optional(linkStatus),
-		changes: z.optional(z.object({ insertions: offset, deletions: offset })),
-		isLoading: z.optional(z.boolean()),
-	})),
-});
-const richLinkSubscriptions = z.object({
-	subscribe: z.readonly(z.array(z.object({ subscriptionId: z.string(), href: z.string() }))),
-	unsubscribe: z.readonly(z.array(z.string())),
-});
 const runtime = z.object({ runtimeId: z.string() });
 // The nested editor owns its protocol. Only its routing and lifetime belong to this bridge.
 const runtimeMessage = z.extend(runtime, { message: z.unknown() });
@@ -167,7 +144,6 @@ export const markdownEditorHost = defineInterface({ id: 'markdown.editor.host' }
 	setReadonly: requestType(z.object({ readonly: z.boolean() }), z.void()),
 	editorFocusChanged: requestType(z.object({ focused: z.boolean() }), z.void()),
 	selectionChanged: requestType(z.object({ version, selection: z.optional(selection) }), z.void()),
-	richLinkSubscriptions: notificationType(richLinkSubscriptions),
 	resolveCodeBlockEditor: requestType(z.object({ providerId: z.string(), language: z.string() }), z.object({ descriptor: z.optional(resolvedCodeBlockEditor) })),
 	createCodeBlockEditorHostTransport: requestType(z.extend(runtime, { providerId: z.string(), runtimeKey: z.string() }), z.void()),
 	codeBlockEditorHostTransportMessage: requestType(runtimeMessage, z.void()),
@@ -216,7 +192,6 @@ export const markdownEditorRenderer = defineInterface({ id: 'markdown.editor.ren
 	restoreNavigationState: requestType(navigationState, z.void()),
 	command: requestType(z.object({ command: z.string() }), z.void()),
 	highlightThemeChanged: notificationType(z.object({})),
-	richLinkPresentations: notificationType(z.object({ presentations: z.readonly(z.array(richLinkPresentationUpdate)) })),
 });
 
 export type MarkdownEditorHost = InterfaceClient<typeof markdownEditorHost>;
@@ -226,8 +201,6 @@ export type MarkdownEditorConfiguration = z.infer<typeof editorConfiguration>;
 export type CodeBlockEditorProviderDefinition = z.infer<typeof codeBlockEditorProvider>;
 export type ResolvedCodeBlockEditor = z.infer<typeof resolvedCodeBlockEditor>;
 export type HighlightResult = z.infer<typeof highlightResult>;
-export type RichLinkPresentationUpdate = z.infer<typeof richLinkPresentationUpdate>;
-export type RichLinkSubscriptions = z.infer<typeof richLinkSubscriptions>;
 export type MarkdownDiagnostic = z.infer<typeof diagnostic>;
 export type MarkdownCompletion = z.infer<typeof completion>;
 export type UndoEditHintMessage = z.infer<typeof undoEditHint>;

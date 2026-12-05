@@ -1003,22 +1003,6 @@ export function createApiFactoryAndRegisterActors(accessor: ServicesAccessor): I
 				checkProposedApiEnabled(extension, 'textEditorDiffInformation');
 				return extHostQuickDiff.createSourceControlDiffInformation(uri, options);
 			},
-			get linkPresentationRules(): readonly vscode.LinkPresentationRule[] {
-				checkProposedApiEnabled(extension, 'linkPresentation');
-				return [];
-			},
-			get onDidChangeLinkPresentationRules(): vscode.Event<void> {
-				checkProposedApiEnabled(extension, 'linkPresentation');
-				return Event.None;
-			},
-			createLinkPresentationWatcher(_id: string, _resource: vscode.Uri): vscode.LinkPresentationWatcher {
-				checkProposedApiEnabled(extension, 'linkPresentation');
-				throw new Error('window.createLinkPresentationWatcher is not supported');
-			},
-			registerLinkPresentationProvider(_id: string, _provider: vscode.LinkPresentationProvider): vscode.Disposable {
-				checkProposedApiEnabled(extension, 'linkPresentation');
-				return new extHostTypes.Disposable(() => { });
-			},
 			createAgentEditorComments(_uri: vscode.Uri): vscode.AgentEditorCommentsProvider {
 				checkProposedApiEnabled(extension, 'agentEditorComments');
 				throw new Error('window.createAgentEditorComments is not supported');
