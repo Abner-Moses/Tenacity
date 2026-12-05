@@ -72,7 +72,7 @@ sources leaves `out/` with broken imports. The app then shows an empty window.
     `workbench/services/policies/*` (account policy gate, managed settings UI). Register
     `NullPolicyService` wherever `code/electron-main` or the workbench main files created a real one.
     Then remove `@vscode/policy-watcher` from `package.json` and run `pnpm install`.
-  - [ ] 1.4d (→ Codex C4) **1DS deps.** `grep -rn "@microsoft/1ds" src build package.json`; when only `build/` hits
+  - [x] 1.4d (→ Codex C4) **1DS deps.** `grep -rn "@microsoft/1ds" src build package.json`; when only `build/` hits
     are left (Azure/Electron packaging, group 4), remove the entries from `package.json`, `pnpm install`.
 - [ ] 1.5 Finish STRIPPED.md group 3. Already done: process explorer, Electron update implementations.
   - [ ] 1.5a (→ Codex C5) **Update UI.** In `workbench/contrib/update/browser/` keep `update.contribution.ts` and
