@@ -16,6 +16,20 @@ use vscode_ipc::{CallError, EventStream, ServerChannel, Value};
 
 /// Prefix of our menu item ids, so clicks on predefined items (About, Quit, ...) are ignored.
 const ID_PREFIX: &str = "cmd:";
+const KEYBINDING_PREFIX: &str = "kb:";
+
+/// The event for a clicked item id: `cmd:<commandId>` runs the action, `kb:<userSettingsLabel>`
+/// (an item with a native accelerator) dispatches the keybinding in the focused part.
+/// shortcut: upstream does the keybinding dispatch only when the accelerator fired the item; muda
+/// cannot tell a key press from a click, so a mouse click on such an item dispatches the same
+/// keybinding to the focused part. Fine unless a command behaves differently by origin.
+fn click_event(id: &str) -> Option<Json> {
+	if let Some(command) = id.strip_prefix(ID_PREFIX) {
+		return Some(serde_json::json!({ "channel": "vscode:runAction", "args": [{ "id": command, "from": "menu" }] }));
+	}
+	let label = id.strip_prefix(KEYBINDING_PREFIX)?;
+	Some(serde_json::json!({ "channel": "vscode:runKeybinding", "args": [{ "userSettingsLabel": label }] }))
+}
 
 /// Shared state: the app, and the window's event channel (set by each `vscode:hello`).
 pub struct Menubar {
@@ -34,10 +48,9 @@ impl Menubar {
 
 	/// Called from `App::on_menu_event`.
 	pub fn on_click(&self, id: &str) {
-		let Some(command) = id.strip_prefix(ID_PREFIX) else { return };
+		let Some(event) = click_event(id) else { return };
 		// shortcut: one window, so the click goes to it (upstream picks the focused window).
 		if let Some(window) = self.window.lock().unwrap().as_ref() {
-			let event = serde_json::json!({ "channel": "vscode:runAction", "args": [{ "id": command, "from": "menu" }] });
 			let _ = window.send(InvokeResponseBody::Json(event.to_string()));
 		}
 	}
@@ -56,29 +69,46 @@ impl Menubar {
 fn build(app: &AppHandle, data: &Json) -> tauri::Result<Menu<Wry>> {
 	let menu = Menu::new(app)?;
 	// The standard macOS app menu; upstream builds the same one.
-	let app_menu = Submenu::with_items(
-		app,
-		&app.package_info().name,
-		true,
-		&[
-			&PredefinedMenuItem::about(app, None, None)?,
-			&PredefinedMenuItem::separator(app)?,
-			&PredefinedMenuItem::services(app, None)?,
-			&PredefinedMenuItem::separator(app)?,
-			&PredefinedMenuItem::hide(app, None)?,
-			&PredefinedMenuItem::hide_others(app, None)?,
-			&PredefinedMenuItem::show_all(app, None)?,
-			&PredefinedMenuItem::separator(app)?,
-			&PredefinedMenuItem::quit(app, None)?,
-		],
-	)?;
+	let keybindings = &data["keybindings"];
+	let app_menu = Submenu::new(app, &app.package_info().name, true)?;
+	// About is a workbench action, like upstream (not the native panel).
+	let about = serde_json::json!({ "id": "workbench.action.showAboutDialog", "label": format!("About {}", app.package_info().name) });
+	fill(app, &app_menu, &[about], keybindings)?;
+	if let Some(items) = data["menus"]["Preferences"]["items"].as_array() {
+		app_menu.append(&PredefinedMenuItem::separator(app)?)?;
+		let preferences = Submenu::new(app, "Preferences", true)?;
+		fill(app, &preferences, items, keybindings)?;
+		app_menu.append(&preferences)?;
+	}
+	for item in [
+		&PredefinedMenuItem::separator(app)? as &dyn tauri::menu::IsMenuItem<Wry>,
+		&PredefinedMenuItem::services(app, None)?,
+		&PredefinedMenuItem::separator(app)?,
+		&PredefinedMenuItem::hide(app, None)?,
+		&PredefinedMenuItem::hide_others(app, None)?,
+		&PredefinedMenuItem::show_all(app, None)?,
+		&PredefinedMenuItem::separator(app)?,
+		&PredefinedMenuItem::quit(app, None)?,
+	] {
+		app_menu.append(item)?;
+	}
 	menu.append(&app_menu)?;
 	// shortcut: top-level menus use upstream's fixed order and English titles (the data's keys);
 	// upstream localizes them. Revisit with localization.
 	for key in ["File", "Edit", "Selection", "View", "Go", "Run", "Terminal", "Window", "Help"] {
-		let Some(items) = data["menus"][key]["items"].as_array() else { continue };
+		let items = data["menus"][key]["items"].as_array();
+		// The Window menu is always drawn (upstream `setMacWindowMenu`), then the workbench's items.
+		if items.is_none() && key != "Window" {
+			continue;
+		}
 		let submenu = Submenu::new(app, key, true)?;
-		fill(app, &submenu, items, &data["keybindings"])?;
+		if key == "Window" {
+			submenu.append(&PredefinedMenuItem::minimize(app, None)?)?;
+			submenu.append(&PredefinedMenuItem::maximize(app, None)?)?;
+			submenu.append(&PredefinedMenuItem::separator(app)?)?;
+			submenu.append(&PredefinedMenuItem::bring_all_to_front(app, None)?)?;
+		}
+		fill(app, &submenu, items.map_or(&[][..], Vec::as_slice), keybindings)?;
 		menu.append(&submenu)?;
 	}
 	Ok(menu)
@@ -112,10 +142,13 @@ fn fill(app: &AppHandle, submenu: &Submenu<Wry>, items: &[Json], keybindings: &J
 				let enabled = item["enabled"].as_bool().unwrap_or(true);
 				let key = &keybindings[id];
 				let accelerator = if key["isNative"].as_bool().unwrap_or(true) { key["userSettingsLabel"].as_str().and_then(accelerator) } else { None };
-				let menu_id = format!("{ID_PREFIX}{id}");
 				let checked = item["checked"].as_bool();
 				// A key tauri cannot parse fails the build: retry without the shortcut.
 				let build = |accelerator: &Option<String>| -> tauri::Result<()> {
+					let menu_id = match (accelerator, key["userSettingsLabel"].as_str()) {
+						(Some(_), Some(label)) => format!("{KEYBINDING_PREFIX}{label}"),
+						_ => format!("{ID_PREFIX}{id}"),
+					};
 					if let Some(checked) = checked {
 						let mut b = CheckMenuItemBuilder::with_id(&menu_id, &label).enabled(enabled).checked(checked);
 						if let Some(a) = accelerator {
@@ -217,6 +250,13 @@ mod tests {
 		assert_eq!(strip_mnemonic("&&File"), "File");
 		assert_eq!(strip_mnemonic("Открыть (&&O)"), "Открыть ");
 		assert_eq!(strip_mnemonic("a & b"), "a & b");
+	}
+
+	#[test]
+	fn click_ids() {
+		assert_eq!(click_event("cmd:a.b").unwrap()["args"][0]["id"], "a.b");
+		assert_eq!(click_event("kb:shift+cmd+p").unwrap()["channel"], "vscode:runKeybinding");
+		assert!(click_event("other").is_none());
 	}
 
 	#[test]
