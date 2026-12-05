@@ -72,7 +72,6 @@ import { IBannerService } from '../services/banner/browser/bannerService.js';
 import { Codicon } from '../../base/common/codicons.js';
 import { IUriIdentityService } from '../../platform/uriIdentity/common/uriIdentity.js';
 import { IPreferencesService } from '../services/preferences/common/preferences.js';
-import { IUtilityProcessWorkerWorkbenchService } from '../services/utilityProcess/electron-browser/utilityProcessWorkerWorkbenchService.js';
 import { registerWindowDriver } from '../services/driver/browser/driver.js';
 import { mainWindow } from '../../base/browser/window.js';
 import { BaseWindow } from '../browser/window.js';
@@ -134,7 +133,6 @@ export class NativeWindow extends BaseWindow {
 		@IBannerService private readonly bannerService: IBannerService,
 		@IUriIdentityService private readonly uriIdentityService: IUriIdentityService,
 		@IPreferencesService private readonly preferencesService: IPreferencesService,
-		@IUtilityProcessWorkerWorkbenchService private readonly utilityProcessWorkerWorkbenchService: IUtilityProcessWorkerWorkbenchService,
 		@IHostService hostService: IHostService,
 		@IContextMenuService contextMenuService: IContextMenuService,
 		@IUnattendedRestartService private readonly unattendedRestartService: IUnattendedRestartService,
@@ -714,7 +712,6 @@ export class NativeWindow extends BaseWindow {
 		this.lifecycleService.when(LifecyclePhase.Ready).then(() => this.nativeHostService.notifyReady());
 		this.lifecycleService.when(LifecyclePhase.Restored).then(() => {
 			this.sharedProcessService.notifyRestored();
-			this.utilityProcessWorkerWorkbenchService.notifyRestored();
 		});
 
 		// Check for situations that are worth warning the user about

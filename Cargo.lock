@@ -3503,6 +3503,7 @@ dependencies = [
  "chrono",
  "dirs",
  "futures",
+ "glob",
  "libc",
  "md5",
  "notify",
