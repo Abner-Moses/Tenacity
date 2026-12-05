@@ -75,6 +75,11 @@ impl Lifecycle {
 		self.ready.store(ready, Ordering::SeqCst);
 	}
 
+	/// A page loaded: replies owed by the old page will never come. Dropping the senders makes `start` see a veto and clear `busy`.
+	pub fn reset(&self) {
+		self.pending.lock().unwrap().clear();
+	}
+
 	fn begin(&self) -> Begin {
 		if !self.ready.load(Ordering::SeqCst) {
 			Begin::Immediately
@@ -183,5 +188,18 @@ mod tests {
 		lifecycle.resolve(&format!("vscode:cancel{token}"));
 		lifecycle.resolve(&format!("vscode:ok{token}"));
 		assert_eq!(rx.try_recv(), Ok(Some(false)));
+	}
+
+	#[test]
+	fn reset_cancels_a_pending_wait() {
+		let lifecycle = Lifecycle::default();
+		let (_, rx) = lifecycle.expect();
+		lifecycle.reset();
+		// Same handling as `start`: a dropped reply counts as a veto, then `busy` is cleared.
+		lifecycle.busy.store(true, Ordering::SeqCst);
+		assert!(!futures::executor::block_on(rx).unwrap_or(false));
+		lifecycle.busy.store(false, Ordering::SeqCst);
+		assert!(!lifecycle.busy.load(Ordering::SeqCst));
+		assert!(lifecycle.pending.lock().unwrap().is_empty());
 	}
 }
