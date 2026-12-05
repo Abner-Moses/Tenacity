@@ -336,8 +336,89 @@ impl NativeHost {
 			"loadCertificates" => json!([]),
 			"findFreePort" => json!(find_free_port(arg(1).as_u64().unwrap_or(0) as u16, arg(2).as_u64().unwrap_or(0), arg(4).as_u64().unwrap_or(1).max(1))),
 
+			// shortcut: macOS only, the `tenacity` command symlink in /usr/local/bin.
+			"installShellCommand" => none(self.install_shell_command()?),
+			"uninstallShellCommand" => none(self.uninstall_shell_command()?),
+
 			_ => return Err(CallError::not_implemented("nativeHost", command)),
 		})
+	}
+}
+
+/// Link target: the packaged `<appRoot>/bin/tenacity`, else the repo copy (dev).
+fn shell_command_target(app_root: &Path) -> Option<PathBuf> {
+	["bin/tenacity", "resources/darwin/bin/tenacity"].iter().map(|p| app_root.join(p)).find(|p| p.is_file())
+}
+
+/// Runs `shell_script` through `osascript` with the macOS administrator prompt.
+fn run_as_admin(shell_script: &str) -> bool {
+	let apple = format!("do shell script \"{shell_script}\" with administrator privileges");
+	std::process::Command::new("osascript").arg("-e").arg(apple).status().is_ok_and(|s| s.success())
+}
+
+// shortcut: paths with quotes or backslashes are refused for the admin prompt instead of escaped.
+fn safe_for_script(path: &Path) -> bool {
+	!path.to_string_lossy().contains(['\'', '"', '\\'])
+}
+
+impl NativeHost {
+	/// `(source, target)` of the link, like upstream's `getShellCommandLink`.
+	fn shell_command_link(&self) -> Result<(PathBuf, PathBuf), CallError> {
+		let main = self.app.state::<crate::window_config::Main>();
+		let name = main.product["applicationName"].as_str().unwrap_or("tenacity");
+		let target = shell_command_target(&main.app_root).ok_or_else(|| CallError::message(format!("Unable to find shell script in '{}'", main.app_root.display())))?;
+		Ok((Path::new("/usr/local/bin").join(name), target))
+	}
+
+	/// Asks before the admin prompt; Cancel throws upstream's `CancellationError`.
+	fn confirm_escalation(&self, what: &str) -> Result<(), CallError> {
+		let name = self.app.state::<crate::window_config::Main>().product["nameShort"].as_str().unwrap_or("Tenacity").to_owned();
+		let options = json!({ "type": "info", "message": format!("{name} will now prompt with 'osascript' for Administrator privileges to {what} the shell command."), "buttons": ["OK", "Cancel"] });
+		if self.show_message_box(&options)?["response"] == 1 { Err(CallError::new("Canceled", "Canceled")) } else { Ok(()) }
+	}
+
+	fn install_shell_command(&self) -> Result<(), CallError> {
+		let (source, target) = self.shell_command_link()?;
+		if std::fs::canonicalize(&source).is_ok_and(|real| Some(real) == std::fs::canonicalize(&target).ok()) {
+			return Ok(());
+		}
+		// Plain symlink first; only a permission error needs the admin prompt (owner, 2026-12-05).
+		let plain = std::fs::create_dir_all("/usr/local/bin").and_then(|()| {
+			if source.symlink_metadata().is_ok() {
+				std::fs::remove_file(&source)?;
+			}
+			std::os::unix::fs::symlink(&target, &source)
+		});
+		match plain {
+			Ok(()) => Ok(()),
+			Err(e) if e.kind() == std::io::ErrorKind::PermissionDenied => {
+				self.confirm_escalation("install")?;
+				let script = format!("mkdir -p /usr/local/bin && ln -sf '{}' '{}'", target.display(), source.display());
+				if safe_for_script(&source) && safe_for_script(&target) && run_as_admin(&script) {
+					Ok(())
+				} else {
+					Err(CallError::message(format!("Unable to install the shell command '{}'.", source.display())))
+				}
+			}
+			Err(e) => Err(CallError::message(e.to_string())),
+		}
+	}
+
+	fn uninstall_shell_command(&self) -> Result<(), CallError> {
+		let (source, _) = self.shell_command_link()?;
+		match std::fs::remove_file(&source) {
+			Err(e) if e.kind() == std::io::ErrorKind::PermissionDenied => {
+				self.confirm_escalation("uninstall")?;
+				if safe_for_script(&source) && run_as_admin(&format!("rm '{}'", source.display())) {
+					Ok(())
+				} else {
+					Err(CallError::message(format!("Unable to uninstall the shell command '{}'.", source.display())))
+				}
+			}
+			Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(()),
+			Err(e) => Err(CallError::message(e.to_string())),
+			Ok(()) => Ok(()),
+		}
 	}
 }
 
@@ -500,6 +581,20 @@ mod tests {
 		let (_, shown, picked) = message_buttons(&labels, Some(3));
 		assert_eq!(shown, ["A", "B", "Cancel"]);
 		assert_eq!(answer_index(&shown, &picked, &MessageDialogResult::Custom("Cancel".into()), Some(3)), 3);
+	}
+
+	#[test]
+	fn shell_command_target_prefers_the_bundle_script() {
+		let root = std::env::temp_dir().join(format!("tenacity-shellcmd-{}", std::process::id()));
+		let dev = root.join("resources/darwin/bin");
+		std::fs::create_dir_all(&dev).unwrap();
+		assert_eq!(shell_command_target(&root), None);
+		std::fs::write(dev.join("tenacity"), "").unwrap();
+		assert_eq!(shell_command_target(&root), Some(dev.join("tenacity")));
+		std::fs::create_dir_all(root.join("bin")).unwrap();
+		std::fs::write(root.join("bin/tenacity"), "").unwrap();
+		assert_eq!(shell_command_target(&root), Some(root.join("bin/tenacity")));
+		std::fs::remove_dir_all(&root).unwrap();
 	}
 
 	#[test]
