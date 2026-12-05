@@ -441,7 +441,7 @@ CommandsRegistry.registerCommand({
 						},
 						'donotSync': {
 							'type': 'boolean',
-							'description': localize('workbench.extensions.installExtension.option.donotSync', "When enabled, Tenacity OSS do not sync this extension when Settings Sync is on."),
+							'description': localize('workbench.extensions.installExtension.option.donotSync', "When enabled, Tenacity OSS does not sync this extension when Settings Sync is on."),
 							default: false
 						},
 						'justification': {
