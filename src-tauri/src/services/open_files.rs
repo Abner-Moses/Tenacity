@@ -6,7 +6,7 @@ use std::path::{Path, PathBuf};
 use serde_json::json;
 use tauri::{AppHandle, Manager, Url};
 
-use crate::ipc::Renderer;
+use crate::ipc::Windows;
 use crate::window_config::Main;
 
 #[derive(Debug, PartialEq)]
@@ -34,7 +34,7 @@ pub fn open_urls(app: &AppHandle, urls: &[Url]) {
 	let (mut folders, files): (Vec<_>, Vec<_>) = file_paths(urls).into_iter().partition(|p| classify(p) == Kind::Workspace);
 	if !folders.is_empty() {
 		let folder = folders.swap_remove(0);
-		if app.state::<Renderer>().connected() {
+		if app.state::<Windows>().connected() {
 			// open_workspace can show a dialog: never on the main thread.
 			let app = app.clone();
 			std::thread::spawn(move || {
@@ -48,7 +48,7 @@ pub fn open_urls(app: &AppHandle, urls: &[Url]) {
 	}
 	if !files.is_empty() {
 		let files: Vec<_> = files.iter().map(|p| json!({ "fileUri": crate::window_config::file_uri(p) })).collect();
-		app.state::<Renderer>().send(&json!({ "channel": "vscode:openFiles", "args": [{ "filesToOpenOrCreate": files }] }));
+		app.state::<Windows>().send_focused(&json!({ "channel": "vscode:openFiles", "args": [{ "filesToOpenOrCreate": files }] }));
 	}
 }
 

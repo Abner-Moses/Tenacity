@@ -186,7 +186,7 @@ impl NativeHost {
 			self.open_workspace(paths.into_iter().next().unwrap())?;
 		} else {
 			let files: Vec<Json> = paths.iter().map(|p| json!({ "fileUri": crate::window_config::file_uri(p) })).collect();
-			self.app.state::<crate::ipc::Renderer>().send(&json!({ "channel": "vscode:openFiles", "args": [{ "filesToOpenOrCreate": files }] }));
+			self.app.state::<crate::ipc::Windows>().send_focused(&json!({ "channel": "vscode:openFiles", "args": [{ "filesToOpenOrCreate": files }] }));
 		}
 		Ok(Json::Null)
 	}

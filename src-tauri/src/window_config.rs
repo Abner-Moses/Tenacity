@@ -49,7 +49,7 @@ impl Main {
 		Some(path)
 	}
 
-	pub fn window_config(&self, window_id: u32, dark: bool) -> Value {
+	pub fn window_config(&self, window_id: u32, folder: Option<&Path>, dark: bool) -> Value {
 		let user = self.user_data_dir.join("User");
 		// Default profile only (profiles UI is stripped): `toUserDataProfile` in userDataProfile.ts.
 		let profile = json!({
@@ -71,7 +71,6 @@ impl Main {
 			"cacheHome": file_uri(&self.user_data_dir.join("CachedProfilesData/__default__profile__")),
 		});
 		let (release, hostname) = uname();
-		let folder = self.folder.lock().unwrap().clone();
 		json!({
 			"_": [],
 			"logsPath": self.logs_path,
@@ -93,8 +92,8 @@ impl Main {
 			"homeDir": std::env::var("HOME").unwrap_or_default(),
 			"tmpDir": std::env::temp_dir(),
 			"userDataDir": self.user_data_dir,
-			"workspace": folder.as_deref().and_then(workspace),
-			"backupPath": folder.as_deref().and_then(|f| self.backup_path(f)),
+			"workspace": folder.and_then(workspace),
+			"backupPath": folder.and_then(|f| self.backup_path(f)),
 			"isInitialStartup": true,
 			"logLevel": 3, // LogLevel.Info
 			"loggers": [],

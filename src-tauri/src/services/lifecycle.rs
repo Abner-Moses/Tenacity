@@ -11,7 +11,7 @@ use futures::channel::oneshot;
 use serde_json::json;
 use tauri::{AppHandle, Manager};
 
-use crate::ipc::Renderer;
+use crate::ipc::Windows;
 
 /// `ShutdownReason` / `UnloadReason` in the workbench.
 #[derive(Clone, Copy)]
@@ -106,13 +106,13 @@ pub fn start(app: &AppHandle, reason: Reason, then: impl FnOnce(&AppHandle) + Se
 	let app = app.clone();
 	tauri::async_runtime::spawn(async move {
 		let lifecycle = app.state::<Lifecycle>();
-		let renderer = app.state::<Renderer>();
+		let renderer = app.state::<Windows>();
 		let (token, rx) = lifecycle.expect();
-		renderer.send(&json!({ "channel": "vscode:onBeforeUnload", "args": [{ "okChannel": format!("vscode:ok{token}"), "cancelChannel": format!("vscode:cancel{token}"), "reason": reason as u8 }] }));
+		renderer.send_focused(&json!({ "channel": "vscode:onBeforeUnload", "args": [{ "okChannel": format!("vscode:ok{token}"), "cancelChannel": format!("vscode:cancel{token}"), "reason": reason as u8 }] }));
 		// No timeout here, like upstream: the workbench may be showing a dialog.
 		if rx.await.unwrap_or(false) {
 			let (token, rx) = lifecycle.expect();
-			renderer.send(&json!({ "channel": "vscode:onWillUnload", "args": [{ "replyChannel": format!("vscode:reply{token}"), "reason": reason as u8 }] }));
+			renderer.send_focused(&json!({ "channel": "vscode:onWillUnload", "args": [{ "replyChannel": format!("vscode:reply{token}"), "reason": reason as u8 }] }));
 			// shortcut: 5 s cap on onWillUnload so a hung renderer can't block quitting; upstream waits forever.
 			// A renderer that is gone (crashed page) must not keep the app from closing.
 			let _ = tokio::time::timeout(Duration::from_secs(5), rx).await;

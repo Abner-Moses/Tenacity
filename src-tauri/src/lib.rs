@@ -82,16 +82,18 @@ pub fn run() {
 
 	tauri::Builder::default()
 		.plugin(tauri_plugin_dialog::init())
-		.manage(ipc::Servers::default())
-		.manage(ipc::Renderer::default())
+		.manage(ipc::Windows::default())
 		.manage(main)
 		.register_uri_scheme_protocol("vscode-file", move |_ctx, request| protocol::handle(request, &roots))
 		.invoke_handler(tauri::generate_handler![ipc::vscode_hello, ipc::vscode_message, ipc::vscode_invoke, ipc::vscode_send])
 		.manage(services::lifecycle::Lifecycle::default())
 		.manage(services::url::Urls::default())
 		.on_window_event(|window, event| {
-			if let tauri::WindowEvent::CloseRequested { api, .. } = event {
-				services::lifecycle::on_close_requested(window.app_handle(), api);
+			match event {
+				tauri::WindowEvent::CloseRequested { api, .. } => services::lifecycle::on_close_requested(window.app_handle(), api),
+				tauri::WindowEvent::Focused(true) => window.state::<ipc::Windows>().set_focused(window.label()),
+				tauri::WindowEvent::Destroyed => window.state::<ipc::Windows>().remove(window.label()),
+				_ => {}
 			}
 			window.state::<std::sync::Arc<services::native_host::NativeHost>>().on_window_event(window, event)
 		})
@@ -99,7 +101,8 @@ pub fn run() {
 			app.manage(services::native_host::NativeHost::new(app.handle().clone()));
 			app.manage(services::menubar::Menubar::new(app.handle().clone()));
 			app.on_menu_event(|app, event| app.state::<std::sync::Arc<services::menubar::Menubar>>().on_click(event.id().as_ref()));
-			let builder = WebviewWindowBuilder::new(app, "main", WebviewUrl::CustomProtocol(url.parse()?))
+			app.state::<ipc::Windows>().add("main");
+			let builder = WebviewWindowBuilder::new(app, "main",WebviewUrl::CustomProtocol(url.parse()?))
 				.title("Tenacity OSS")
 				.inner_size(1200.0, 800.0)
 				.min_inner_size(400.0, 270.0)

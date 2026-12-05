@@ -33,7 +33,7 @@ fn click_event(id: &str) -> Option<Json> {
 	Some(serde_json::json!({ "channel": "vscode:runKeybinding", "args": [{ "userSettingsLabel": label }] }))
 }
 
-/// Shared state: the app (the window's event channel lives in `ipc::Renderer`).
+/// Shared state: the app (the window's event channel lives in `ipc::Windows`).
 pub struct Menubar {
 	app: AppHandle,
 }
@@ -66,12 +66,11 @@ impl Menubar {
 		}
 		if let Some(path) = id.strip_prefix(FILE_PREFIX) {
 			let files = [serde_json::json!({ "fileUri": crate::window_config::file_uri(std::path::Path::new(path)) })];
-			self.app.state::<crate::ipc::Renderer>().send(&serde_json::json!({ "channel": "vscode:openFiles", "args": [{ "filesToOpenOrCreate": files }] }));
+			self.app.state::<crate::ipc::Windows>().send_focused(&serde_json::json!({ "channel": "vscode:openFiles", "args": [{ "filesToOpenOrCreate": files }] }));
 			return;
 		}
 		let Some(event) = click_event(id) else { return };
-		// shortcut: one window, so the click goes to it (upstream picks the focused window).
-		self.app.state::<crate::ipc::Renderer>().send(&event);
+		self.app.state::<crate::ipc::Windows>().send_focused(&event);
 	}
 
 	fn update(&self, data: Json) {

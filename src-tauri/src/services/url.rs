@@ -16,7 +16,7 @@ use serde_json::{Value as Json, json};
 use tauri::{AppHandle, Manager, Url};
 use vscode_ipc::{CallError, ServerChannel, Value};
 
-use crate::ipc::{Renderer, Servers};
+use crate::ipc::Windows;
 
 /// Upstream gives up after 10 retries, 500 ms apart.
 const RETRIES: u32 = 10;
@@ -120,7 +120,7 @@ pub fn handle(app: &AppHandle, urls: impl IntoIterator<Item = Url>) {
 }
 
 pub fn flush(app: &AppHandle) {
-	if !app.state::<Renderer>().connected() {
+	if !app.state::<Windows>().connected() {
 		return;
 	}
 	let app = app.clone();
@@ -133,7 +133,7 @@ pub fn flush(app: &AppHandle) {
 /// `urlHandler.handleURL(...)` on the window; false if there is no window, the workbench says no,
 /// or it does not answer within 5 s.
 fn call_handler(app: &AppHandle, args: Json) -> impl Future<Output = bool> + use<> {
-	let call = app.state::<Servers>().get("main").map(|server| server.call("urlHandler", "handleURL", Value::from_json(args)));
+	let call = app.state::<Windows>().focused_server().map(|server| server.call("urlHandler", "handleURL", Value::from_json(args)));
 	async move {
 		match call {
 			Some(call) => match tokio::time::timeout(Duration::from_secs(5), call).await {
