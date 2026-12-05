@@ -4,7 +4,6 @@
  *--------------------------------------------------------------------------------------------*/
 
 import assert from 'assert';
-import { setARIAContainer } from '../../../../../base/browser/ui/aria/aria.js';
 import { $, addDisposableListener, append, registerWindow, scheduleAtNextAnimationFrame } from '../../../../../base/browser/dom.js';
 import { ensureCodeWindow, mainWindow } from '../../../../../base/browser/window.js';
 import { timeout } from '../../../../../base/common/async.js';
@@ -26,7 +25,6 @@ import { Registry } from '../../../../../platform/registry/common/platform.js';
 import { getGridWithViewOnTop, IPartGridRect, IPartGridView, PartGrid } from '../../../../browser/parts/partGrid/partGrid.js';
 import { DraggedEditorGroupIdentifier, DraggedEditorIdentifier } from '../../../../browser/dnd.js';
 import { ContentPart } from '../../../../browser/parts/editor/contentPart.js';
-import { MoveEditorIntoNewPartBelowAction, MovePartRightAction } from '../../../../browser/parts/partGrid/partGridActions.js';
 import { getPartGridDrop, getPartGridNewPartZone, IPartGridDrop } from '../../../../browser/parts/partGrid/partGridDnd.js';
 import { PART_GRID_PLACEHOLDER_CLASS, PART_GRID_REFLOW_DURATION } from '../../../../browser/parts/partGrid/partGridReflow.js';
 import { registerOverlayAnchor } from '../../../../../base/browser/overlayLayoutElement.js';
@@ -1327,50 +1325,6 @@ suite('Part Grid', () => {
 		});
 	});
 
-	test('Move Part moves the active part past the part beside it, or to that edge of the window', async () => {
-		const parts = await createParts();
-		const grid = createGrid();
-		const [a, b, c] = [createPart(parts), createPart(parts), createPart(parts)];
-		await Promise.all([openEditor(a, '/a.txt'), openEditor(b, '/b.txt'), openEditor(c, '/c.txt')]);
-		grid.addPart('a', a);
-		grid.addPart('b', b, { edge: Direction.Right });
-		grid.addPart('c', c, { edge: Direction.Right });
-
-		const focusable = (a.element as HTMLElement).appendChild(mainWindow.document.createElement('div'));
-		focusable.tabIndex = 0;
-		focusable.focus();
-		instantiationService.invokeFunction(accessor => new MovePartRightAction().run(accessor));
-		const byCommand = grid.describe();
-
-		const atEdge = grid.moveCellInDirection('c', Direction.Right);
-		const toEdge = grid.moveCellInDirection('a', Direction.Down);
-
-		assert.deepStrictEqual({ byCommand, atEdge, toEdge, shape: grid.describe() }, {
-			byCommand: 'row(b, a, c)',
-			atEdge: false,
-			toEdge: true,
-			shape: 'column(row(b, c), a)'
-		});
-	});
-
-	test('Move Part and Move Editor into New Part say so where the parts of the window do not move', async () => {
-		const parts = await createParts();
-		await parts.mainPart.activeGroup.openEditor(disposables.add(new TestFileEditorInput(URI.file('/main.txt'), TEST_EDITOR_INPUT_ID)), { pinned: true });
-		const ariaParent = createContainer();
-		setARIAContainer(ariaParent);
-		const announced = () => [...ariaParent.querySelectorAll('.monaco-status')].map(element => element.textContent).join('');
-
-		const focusable = parts.testMainPart.getContainer()!.appendChild(mainWindow.document.createElement('div'));
-		focusable.tabIndex = 0;
-		focusable.focus();
-		instantiationService.invokeFunction(accessor => new MovePartRightAction().run(accessor));
-		const movePart = announced();
-		instantiationService.invokeFunction(accessor => new MoveEditorIntoNewPartBelowAction().run(accessor));
-		const newPart = announced();
-
-		assert.deepStrictEqual({ movePart, newPart }, { movePart: 'The parts of this window do not move', newPart: 'Editors do not go into new parts in this window' });
-	});
-
 	test('Move Part gives the moved part an even share of the row or column it joins, the other parts making room in proportion, as every part put somewhere', async () => {
 		const parts = await createParts();
 		const grid = createGrid();
@@ -1890,23 +1844,6 @@ suite('Part Grid', () => {
 		});
 	});
 
-	test('Move Editor into New Part moves the active editor into a new part beside its part', async () => {
-		const parts = await createParts();
-		const grid = createGrid();
-		const side = createPart(parts);
-		const file = await openEditor(side, '/file.txt');
-		await openEditor(side, '/other.txt');
-		await side.activeGroup.openEditor(file);
-		grid.addPart('side', side);
-		disposables.add(grid.setPartFactory({ createPart: () => ({ id: 'new', part: createPart(parts) }) }));
-
-		const focusable = (side.element as HTMLElement).appendChild(mainWindow.document.createElement('div'));
-		focusable.tabIndex = 0;
-		focusable.focus();
-		instantiationService.invokeFunction(accessor => new MoveEditorIntoNewPartBelowAction().run(accessor));
-
-		assert.deepStrictEqual({ shape: grid.describe(), inSide: side.activeGroup.contains(file) }, { shape: 'column(side, new)', inSide: false });
-	});
 	/** A title row at the top of a grid of two parts, side by side, as a window shows them. */
 	async function createTitledGrid(pinned: boolean) {
 		const parts = await createParts();

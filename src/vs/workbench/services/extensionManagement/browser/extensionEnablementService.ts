@@ -12,7 +12,7 @@ import { areSameExtensions, BetterMergeId, getExtensionDependencies, isMalicious
 import { IWorkspaceContextService, WorkbenchState } from '../../../../platform/workspace/common/workspace.js';
 import { IStorageService, StorageScope, StorageTarget } from '../../../../platform/storage/common/storage.js';
 import { IWorkbenchEnvironmentService } from '../../environment/common/environmentService.js';
-import { ExtensionType, EXTENSIONS_AGENTS_WINDOW_AUTO_ENABLE, EXTENSIONS_AGENTS_WINDOW_AUTO_ENABLE_EXTENSIONS, EXTENSIONS_AGENTS_WINDOW_MANAGEMENT, IExtension, isLanguagePackExtension, isResolverExtension } from '../../../../platform/extensions/common/extensions.js';
+import { ExtensionType, IExtension, isLanguagePackExtension, isResolverExtension } from '../../../../platform/extensions/common/extensions.js';
 import { IConfigurationService } from '../../../../platform/configuration/common/configuration.js';
 import { InstantiationType, registerSingleton } from '../../../../platform/instantiation/common/extensions.js';
 import { StorageManager } from '../../../../platform/extensionManagement/common/extensionEnablementService.js';
@@ -23,7 +23,7 @@ import { NotificationTelemetryId, NotificationActionTelemetryId } from '../../..
 import { IHostService } from '../../host/browser/host.js';
 import { IExtensionBisectService } from './extensionBisect.js';
 import { IWorkspaceTrustManagementService, IWorkspaceTrustRequestService } from '../../../../platform/workspace/common/workspaceTrust.js';
-import { IExtensionManifestPropertiesService, isSupportedOnSessionsWindowOnlyWhenManaged } from '../../extensions/common/extensionManifestPropertiesService.js';
+import { IExtensionManifestPropertiesService } from '../../extensions/common/extensionManifestPropertiesService.js';
 import { isVirtualWorkspace } from '../../../../platform/workspace/common/virtualWorkspace.js';
 import { ILogService } from '../../../../platform/log/common/log.js';
 import { IInstantiationService } from '../../../../platform/instantiation/common/instantiation.js';
@@ -94,17 +94,6 @@ export class ExtensionEnablementService extends Disposable implements IWorkbench
 
 		// Invalidate the cached malicious extensions list when the stored value changes.
 		this._register(this.storageService.onDidChangeValue(StorageScope.APPLICATION, MALICIOUS_EXTENSIONS_STORAGE_KEY, this._store)(() => this._maliciousExtensionsCache = undefined));
-
-		this._register(this.configurationService.onDidChangeConfiguration(e => {
-			if (this.environmentService.isSessionsWindow && (e.affectsConfiguration(EXTENSIONS_AGENTS_WINDOW_MANAGEMENT) || e.affectsConfiguration(EXTENSIONS_AGENTS_WINDOW_AUTO_ENABLE) || e.affectsConfiguration(EXTENSIONS_AGENTS_WINDOW_AUTO_ENABLE_EXTENSIONS))) {
-				// Start or stop the extensions whose state depends on Agents window management, and the extensions that depend on them.
-				// Management also decides whether extensions without code support the Agents window.
-				const affected = this._withDependents(this.extensionsManager.extensions.filter(ext => !ext.isBuiltin && (isSupportedOnSessionsWindowOnlyWhenManaged(ext.manifest) || !this.extensionManifestPropertiesService.canExecuteOnSessionsWindow(ext.manifest, ext.isBuiltin))));
-				if (affected.length) {
-					this._onEnablementChanged.fire(affected);
-				}
-			}
-		}));
 
 		// delay notification for extensions disabled until workbench restored
 		if (this.allUserExtensionsDisabled) {
@@ -394,10 +383,6 @@ export class ExtensionEnablementService extends Disposable implements IWorkbench
 			enablementState = EnablementState.DisabledByExtensionKind;
 		}
 
-		else if (this._isDisabledBySessionsWindow(extension, enablementState)) {
-			enablementState = this._getSessionsWindowDisabledState(extension, enablementState);
-		}
-
 		else if (isEnabled && this._isDisabledByExtensionDependency(extension, extensions, workspaceType, computedEnablementStates)) {
 			enablementState = EnablementState.DisabledByExtensionDependency;
 		}
@@ -556,58 +541,6 @@ export class ExtensionEnablementService extends Disposable implements IWorkbench
 
 	private _isDisabledGlobally(identifier: IExtensionIdentifier): boolean {
 		return this.globalExtensionEnablementService.getDisabledExtensions().some(e => areSameExtensions(e, identifier));
-	}
-
-	private _isDisabledBySessionsWindow(extension: IExtension, userEnablementState: EnablementState): boolean {
-		if (!this.environmentService.isSessionsWindow) {
-			return false;
-		}
-
-		if (!extension.isBuiltin && this._isSessionsWindowManagementEnabled()) {
-			// The sessions window has a dedicated workspace, so enabling an extension for it opts that extension into the sessions window only.
-			if (userEnablementState === EnablementState.EnabledWorkspace) {
-				return false;
-			}
-			// Extensions that users haven't enabled or disabled for the sessions window are enabled there automatically when they could be useful or are listed.
-			if (userEnablementState === EnablementState.EnabledGlobally && this.extensionManifestPropertiesService.shouldAutoEnableOnSessionsWindow(extension.manifest)) {
-				return false;
-			}
-		}
-
-		return !this.extensionManifestPropertiesService.canExecuteOnSessionsWindow(extension.manifest, extension.isBuiltin);
-	}
-
-	/**
-	 * Built-in extensions that do not support the sessions window are curated by the product and cannot be enabled there.
-	 * Other extensions are disabled for the sessions window workspace by default, which lets users enable them for it,
-	 * unless sessions window extension management is turned off.
-	 */
-	private _getSessionsWindowDisabledState(extension: IExtension, userEnablementState: EnablementState): EnablementState {
-		if (extension.isBuiltin || !this._isSessionsWindowManagementEnabled()) {
-			return EnablementState.DisabledByEnvironment;
-		}
-		return this.isEnabledEnablementState(userEnablementState) ? EnablementState.DisabledWorkspace : userEnablementState;
-	}
-
-	private _isSessionsWindowManagementEnabled(): boolean {
-		return this.configurationService.getValue<boolean>(EXTENSIONS_AGENTS_WINDOW_MANAGEMENT) === true;
-	}
-
-	/**
-	 * Returns the given extensions and the installed extensions that depend on them, directly or transitively, as
-	 * their {@link EnablementState.DisabledByExtensionDependency} state follows the state of their dependencies.
-	 */
-	private _withDependents(extensions: IExtension[]): IExtension[] {
-		const result = [...extensions];
-		for (let i = 0; i < result.length; i++) {
-			const extension = result[i];
-			for (const dependent of this.extensionsManager.extensions) {
-				if (!result.includes(dependent) && dependent.manifest.extensionDependencies?.some(id => areSameExtensions({ id }, extension.identifier))) {
-					result.push(dependent);
-				}
-			}
-		}
-		return result;
 	}
 
 	private _enableExtension(identifier: IExtensionIdentifier): Promise<boolean> {

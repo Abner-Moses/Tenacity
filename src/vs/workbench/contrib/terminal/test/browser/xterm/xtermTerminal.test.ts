@@ -26,7 +26,6 @@ import { IThemeService } from '../../../../../../platform/theme/common/themeServ
 import { TestColorTheme, TestThemeService } from '../../../../../../platform/theme/test/common/testThemeService.js';
 import { MODERN_SIDE_BAR_BACKGROUND, PANEL_BACKGROUND, SIDE_BAR_BACKGROUND } from '../../../../../common/theme.js';
 import { IViewDescriptorService, ViewContainerLocation } from '../../../../../common/views.js';
-import { IWorkbenchEnvironmentService } from '../../../../../services/environment/common/environmentService.js';
 import { LayoutSettings } from '../../../../../services/layout/browser/layoutService.js';
 import { ILifecycleService } from '../../../../../services/lifecycle/common/lifecycle.js';
 import { TerminalInstanceColorProvider } from '../../../browser/terminalInstance.js';
@@ -720,9 +719,6 @@ suite('XtermTerminal', () => {
 			themeService.setTheme(new TestColorTheme({ [SIDE_BAR_BACKGROUND]: '#101010' }));
 			const unset = read();
 			themeService.setTheme(theme);
-			instantiationService.stub(IWorkbenchEnvironmentService, { isSessionsWindow: true });
-			const sessionsProvider = instantiationService.createInstance(TerminalInstanceColorProvider, target);
-			const sessions = sessionsProvider.getBackgroundColor(theme)?.toString();
 			viewDescriptorService.moveTerminalToLocation(ViewContainerLocation.AuxiliaryBar);
 			xterm.updateTheme();
 			const auxiliary = read();
@@ -739,12 +735,11 @@ suite('XtermTerminal', () => {
 					return section === LayoutSettings.MODERN_UI;
 				}
 			});
-			deepStrictEqual({ panel, legacy, modern, unset, sessions, auxiliary, editor, explicitTerminal, restored: read() }, {
+			deepStrictEqual({ panel, legacy, modern, unset, auxiliary, editor, explicitTerminal, restored: read() }, {
 				panel: '#112233',
 				legacy: '#101010',
 				modern: '#870707',
 				unset: '#101010',
-				sessions: '#101010',
 				auxiliary: '#870707',
 				editor: '#abcdef',
 				explicitTerminal: '#123456',

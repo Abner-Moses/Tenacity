@@ -30,7 +30,7 @@ import { KeyChord, KeyMod, KeyCode } from '../../../../base/common/keyCodes.js';
 import { Registry } from '../../../../platform/registry/common/platform.js';
 import { IProgressService, ProgressLocation } from '../../../../platform/progress/common/progress.js';
 import { SyncDescriptor } from '../../../../platform/instantiation/common/descriptors.js';
-import { WorkbenchStateContext, RemoteNameContext, OpenFolderWorkspaceSupportContext, WorkbenchModeContext } from '../../../common/contextkeys.js';
+import { WorkbenchStateContext, RemoteNameContext, OpenFolderWorkspaceSupportContext } from '../../../common/contextkeys.js';
 import { IsWebContext } from '../../../../platform/contextkey/common/contextkeys.js';
 import { AddRootFolderAction, OpenFolderAction, OpenFolderViaWorkspaceAction } from '../../../browser/actions/workspaceActions.js';
 import { OpenRecentAction } from '../../../browser/actions/windowActions.js';
@@ -293,7 +293,6 @@ viewsRegistry.registerViewWelcomeContent(EmptyView.ID, {
 		// unless we cannot enter or open workspaces (e.g. web serverless)
 		OpenFolderWorkspaceSupportContext,
 		// Agents mode never adds folders to its workspace
-		WorkbenchModeContext.notEqualsTo('agents')
 	),
 	group: ViewContentGroups.Open,
 	order: 1

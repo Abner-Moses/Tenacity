@@ -34,7 +34,6 @@ import { IConfigurationService } from '../../../../../platform/configuration/com
 import { TestConfigurationService } from '../../../../../platform/configuration/test/common/testConfigurationService.js';
 import { IEditorGroup, IEditorGroupsService, IModalEditorPart } from '../../../../services/editor/common/editorGroupsService.js';
 import { IEditorService, MODAL_GROUP, PreferredGroup, USE_MODAL_EDITOR_SETTING } from '../../../../services/editor/common/editorService.js';
-import { IWorkbenchEnvironmentService } from '../../../../services/environment/common/environmentService.js';
 import { IOverlayWebview, IWebviewService, WebviewMessageReceivedEvent } from '../../../webview/browser/webview.js';
 import { isCustomEditorCompatibleInput } from '../../../customEditor/common/customEditor.js';
 import { AUDIO_PREVIEW_EDITOR_ID, IMAGE_PREVIEW_EDITOR_ID, VIDEO_PREVIEW_EDITOR_ID } from '../../common/mediaPreview.js';
@@ -290,46 +289,41 @@ suite('Media Preview - MediaPlayerEditorInput', () => {
 		});
 	});
 
-	test('offers dialog fullscreen for desktop video in both window types when modal editors are enabled', async () => {
+	test('offers dialog fullscreen for desktop video when modal editors are enabled', async () => {
 		const results = [];
-		for (const [kind, sessionsWindow, useModal] of [
-			['video', true, 'some'],
-			['video', false, 'some'],
-			['audio', true, 'some'],
-			['video', true, 'off'],
+		for (const [kind, useModal] of [
+			['video', 'some'],
+			['audio', 'some'],
+			['video', 'off'],
 		] as const) {
 			const webview = await createMediaPlayer(store.add(new DisposableStore()), kind, URI.file('/media/clip.webm'), [], 0, instantiationService => {
-				instantiationService.stub(IWorkbenchEnvironmentService, { isSessionsWindow: sessionsWindow });
 				instantiationService.stub(IConfigurationService, new TestConfigurationService({ [USE_MODAL_EDITOR_SETTING]: useModal }));
 			});
 			const document = new mainWindow.DOMParser().parseFromString(webview.html, 'text/html');
 			const video = document.querySelector('video');
 			results.push({
-				kind, sessionsWindow, useModal,
+				kind, useModal,
 				addedButtons: document.querySelectorAll('button').length,
 				dialog: video?.hasAttribute('data-fullscreen-dialog') ?? false,
 				nativeFullscreenHidden: !!video?.getAttribute('controlslist') || webview.html.includes('::-webkit-media-controls-fullscreen-button'),
 			});
 		}
 		assert.deepStrictEqual(results, [
-			{ kind: 'video', sessionsWindow: true, useModal: 'some', addedButtons: 0, dialog: isNative, nativeFullscreenHidden: false },
-			{ kind: 'video', sessionsWindow: false, useModal: 'some', addedButtons: 0, dialog: isNative, nativeFullscreenHidden: false },
-			{ kind: 'audio', sessionsWindow: true, useModal: 'some', addedButtons: 0, dialog: false, nativeFullscreenHidden: false },
-			{ kind: 'video', sessionsWindow: true, useModal: 'off', addedButtons: 0, dialog: false, nativeFullscreenHidden: false },
+			{ kind: 'video', useModal: 'some', addedButtons: 0, dialog: isNative, nativeFullscreenHidden: false },
+			{ kind: 'audio', useModal: 'some', addedButtons: 0, dialog: false, nativeFullscreenHidden: false },
+			{ kind: 'video', useModal: 'off', addedButtons: 0, dialog: false, nativeFullscreenHidden: false },
 		]);
 	});
 
 	test('enables the native player fullscreen control only for supported desktop video previews', () => {
 		const results: { fullscreen: boolean; suppressesNativeFullscreenPaint: boolean }[] = [];
-		for (const [kind, sessionsWindow, useModal] of [
-			['video', true, 'some'],
-			['video', false, 'some'],
-			['audio', true, 'some'],
-			['video', true, 'off'],
+		for (const [kind, useModal] of [
+			['video', 'some'],
+			['audio', 'some'],
+			['video', 'off'],
 		] as const) {
 			const disposables = store.add(new DisposableStore());
 			const instantiationService = workbenchInstantiationService(undefined, disposables);
-			instantiationService.stub(IWorkbenchEnvironmentService, { isSessionsWindow: sessionsWindow });
 			instantiationService.stub(IConfigurationService, new TestConfigurationService({ [USE_MODAL_EDITOR_SETTING]: useModal }));
 			instantiationService.stub(IWebviewService, {
 				createWebviewOverlay: info => {
@@ -346,7 +340,6 @@ suite('Media Preview - MediaPlayerEditorInput', () => {
 			disposables.add(MediaPlayerEditorInput.create(instantiationService, kind, URI.file('/media/clip.webm'), undefined));
 		}
 		assert.deepStrictEqual(results, [
-			{ fullscreen: isNative, suppressesNativeFullscreenPaint: isNative },
 			{ fullscreen: isNative, suppressesNativeFullscreenPaint: isNative },
 			{ fullscreen: false, suppressesNativeFullscreenPaint: false },
 			{ fullscreen: false, suppressesNativeFullscreenPaint: false },
@@ -432,7 +425,6 @@ suite('Media Preview - MediaPlayerEditorInput', () => {
 	(isNative ? test : test.skip)('shares a diff video without overriding remembered dialog state and restores its inner pane on close', async () => {
 		const disposables = store.add(new DisposableStore());
 		const instantiationService = workbenchInstantiationService(undefined, disposables);
-		instantiationService.stub(IWorkbenchEnvironmentService, { isSessionsWindow: false });
 		const container = append(mainWindow.document.body, $('.part'));
 		disposables.add(toDisposable(() => container.remove()));
 		const anchor = append(container, $('.video-anchor'));

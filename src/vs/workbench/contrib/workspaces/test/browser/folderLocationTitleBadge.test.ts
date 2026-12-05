@@ -14,7 +14,7 @@ import { ILabelService } from '../../../../../platform/label/common/label.js';
 import { IFolderLocationChangeEvent, IResolvedFolderLocation, IWorkspaceFolderLocationService } from '../../../../../platform/workspace/common/folderLocations.js';
 import { IWorkspaceContextService, IWorkspaceFolder, IWorkspaceFoldersChangeEvent, WorkbenchState } from '../../../../../platform/workspace/common/workspace.js';
 import { IActivityService, IViewTitleBadge } from '../../../../services/activity/common/activity.js';
-import { SESSIONS_FILES_VIEW_ID, VIEW_ID } from '../../../files/common/files.js';
+import { VIEW_ID } from '../../../files/common/files.js';
 import { FolderLocationTitleBadgeContribution } from '../../browser/folderLocationTitleBadge.js';
 
 suite('FolderLocationTitleBadgeContribution', () => {
@@ -86,6 +86,6 @@ suite('FolderLocationTitleBadgeContribution', () => {
 		fixture.setFolders([folder('project'), folder('other')]);
 		states.push(fixture.badges());
 
-		assert.deepStrictEqual(states, [{}, { [VIEW_ID]: badge, [SESSIONS_FILES_VIEW_ID]: badge }, {}, {}, {}]);
+		assert.deepStrictEqual(states, [{}, { [VIEW_ID]: badge }, {}, {}, {}]);
 	});
 });

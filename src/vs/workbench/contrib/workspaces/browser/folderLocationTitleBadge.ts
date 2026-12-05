@@ -11,10 +11,10 @@ import { IWorkspaceFolderLocationService } from '../../../../platform/workspace/
 import { IWorkspaceContextService, WorkbenchState } from '../../../../platform/workspace/common/workspace.js';
 import { IWorkbenchContribution } from '../../../common/contributions.js';
 import { IActivityService, IViewTitleBadge } from '../../../services/activity/common/activity.js';
-import { SESSIONS_FILES_VIEW_ID, VIEW_ID } from '../../files/common/files.js';
+import { VIEW_ID } from '../../files/common/files.js';
 
-/** The views that show the files of the workspace folder, in the editor window and in the Agents window. */
-const FOLDER_VIEW_IDS = [VIEW_ID, SESSIONS_FILES_VIEW_ID];
+/** The views that show the files of the workspace folder. */
+const FOLDER_VIEW_IDS = [VIEW_ID];
 
 /**
  * Shows the location of the workspace folder after the title of the views of its files, while the folder of a

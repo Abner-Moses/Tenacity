@@ -13,7 +13,6 @@ import { ILabelService } from '../../../../../platform/label/common/label.js';
 import { IMarkdownRendererService, MarkdownRendererService } from '../../../../../platform/markdown/browser/markdownRenderer.js';
 import { IProductService } from '../../../../../platform/product/common/productService.js';
 import { IWorkspaceTrustRequestService, ResourceTrustRequestOptions } from '../../../../../platform/workspace/common/workspaceTrust.js';
-import { IWorkbenchEnvironmentService } from '../../../../services/environment/common/environmentService.js';
 import { defaultButtonStyles, defaultCheckboxStyles, defaultDialogStyles, defaultInputBoxStyles } from '../../../../../platform/theme/browser/defaultStyles.js';
 import { TestContextService, TestWorkspaceTrustManagementService } from '../../../../test/common/workbenchTestServices.js';
 import { ComponentFixtureContext, createEditorServices, defineComponentFixture, defineThemedFixtureGroup, waitForFixtureDomCondition } from '../../../../test/browser/componentFixtures/fixtureUtils.js';
@@ -74,7 +73,6 @@ async function renderResourcesTrustDialog(ctx: ComponentFixtureContext, options:
 		new TestContextService(),
 		ctx.disposableStore.add(new TestWorkspaceTrustManagementService()),
 		trustRequestService,
-		new class extends mock<IWorkbenchEnvironmentService>() { override readonly isSessionsWindow = true; },
 		new class extends mock<IProductService>() { override readonly nameLong = 'Code - OSS'; },
 	));
 

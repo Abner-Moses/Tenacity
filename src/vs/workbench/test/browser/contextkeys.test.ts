@@ -82,11 +82,7 @@ suite('Workbench Context Keys', () => {
 			scope = value;
 			onDidChangeWorkbenchScope.fire(value);
 		};
-		const setMode = (value: WorkbenchMode) => {
-			mode = value;
-			onDidChangeWorkbenchMode.fire(value);
-		};
-		return { contextKeyService, setFolders, setScope, setMode };
+		return { contextKeyService, setFolders, setScope };
 	}
 
 	const maximizeActionShown = (contextKeyService: ContextKeyService) => MenuRegistry.getMenuItems(MenuId.AuxiliaryBarTitle)
@@ -105,19 +101,14 @@ suite('Workbench Context Keys', () => {
 		layoutService.whenRestored = new Promise<void>(resolve => restored = resolve);
 		layoutService.chatVisible = false;
 		layoutService.editorHidden = true;
-		const { contextKeyService, setFolders, setScope, setMode } = create(layoutService);
+		const { contextKeyService, setFolders, setScope } = create(layoutService);
 		const scopes = [WorkbenchScopeContext.getValue(contextKeyService)];
 		setScope(undefined);
 		scopes.push(WorkbenchScopeContext.getValue(contextKeyService));
 		setScope(URI.file('/workspace'));
 		scopes.push(WorkbenchScopeContext.getValue(contextKeyService));
 		assert.deepStrictEqual(scopes, ['workspace', 'all', 'workspace']);
-		const modes = [WorkbenchModeContext.getValue(contextKeyService)];
-		setMode(WorkbenchMode.Agents);
-		modes.push(WorkbenchModeContext.getValue(contextKeyService));
-		setMode(WorkbenchMode.Editor);
-		modes.push(WorkbenchModeContext.getValue(contextKeyService));
-		assert.deepStrictEqual(modes, ['editor', 'agents', 'editor']);
+		assert.strictEqual(WorkbenchModeContext.getValue(contextKeyService), 'editor');
 		const workspaceKeys = () => ({
 			scheme: VirtualWorkspaceContext.getValue(contextKeyService),
 			hasVirtualContent: WorkspaceHasVirtualContentContext.getValue(contextKeyService),
@@ -188,8 +179,8 @@ suite('Workbench Context Keys', () => {
 		]);
 	});
 
-	test('the watermark of the empty editor group offers to hide the editor area only while the chat part shows, with that group alone, in the main window of an editor window, and not while the secondary side bar is maximized over it', () => {
-		const shown = (keys: { chatPartVisible?: boolean; isSessionsWindow?: boolean; isAuxiliaryWindow?: boolean; editorPartMultipleEditorGroups?: boolean; auxiliaryBarMaximized?: boolean }) => {
+	test('the watermark of the empty editor group offers to hide the editor area only while the chat part shows, with that group alone, in the main window, and not while the secondary side bar is maximized over it', () => {
+		const shown = (keys: { chatPartVisible?: boolean; isAuxiliaryWindow?: boolean; editorPartMultipleEditorGroups?: boolean; auxiliaryBarMaximized?: boolean }) => {
 			const contextKeyService = disposables.add(new ContextKeyService(new TestConfigurationService()));
 			for (const [key, value] of Object.entries(keys)) {
 				contextKeyService.createKey(key, value);
@@ -210,11 +201,10 @@ suite('Workbench Context Keys', () => {
 		assert.deepStrictEqual({
 			chatShows: shown({ chatPartVisible: true }),
 			chatHidden: shown({ chatPartVisible: false }),
-			agentsWindow: shown({ chatPartVisible: true, isSessionsWindow: true }),
 			auxiliaryWindow: shown({ chatPartVisible: true, isAuxiliaryWindow: true }),
 			otherGroups: shown({ chatPartVisible: true, editorPartMultipleEditorGroups: true }),
 			secondarySideBarMaximized: shown({ chatPartVisible: true, auxiliaryBarMaximized: true }),
 			steps,
-		}, { chatShows: offered, chatHidden: [], agentsWindow: [], auxiliaryWindow: [], otherGroups: [], secondarySideBarMaximized: [], steps: ['setEditorHiddenByChat(true)'] });
+		}, { chatShows: offered, chatHidden: [], auxiliaryWindow: [], otherGroups: [], secondarySideBarMaximized: [], steps: ['setEditorHiddenByChat(true)'] });
 	});
 });

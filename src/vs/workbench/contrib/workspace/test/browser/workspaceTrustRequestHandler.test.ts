@@ -53,34 +53,16 @@ suite('WorkspaceTrustRequestHandler', () => {
 		const labelService = new class extends mock<ILabelService>() {
 			override getUriLabel(uri: URI) { return uri.path; }
 		};
-		const environmentService = new class extends mock<IWorkbenchEnvironmentService>() {
-			override readonly isSessionsWindow = true;
-		};
 		const productService = new class extends mock<IProductService>() {
 			override readonly nameLong = 'Code - OSS';
 		};
 
-		disposables.add(new WorkspaceTrustRequestHandler(dialogService, new class extends mock<ICommandService>() { }, labelService, new TestContextService(), disposables.add(new TestWorkspaceTrustManagementService()), trustRequestService, environmentService, productService));
+		disposables.add(new WorkspaceTrustRequestHandler(dialogService, new class extends mock<ICommandService>() { }, labelService, new TestContextService(), disposables.add(new TestWorkspaceTrustManagementService()), trustRequestService, productService));
 		resourcesTrustRequest.fire(options);
 
 		return shown.p;
 	}
 
-	async function getResourcesTrustDetails(options: ResourceTrustRequestOptions): Promise<string[]> {
-		return (await getResourcesTrustPrompt(options)).details;
-	}
-
-	test('keeps the local trust note for a local folder', async () => {
-		const details = await getResourcesTrustDetails({
-			uri: URI.file('/work/project'),
-			message: 'Message.',
-		});
-
-		assert.deepStrictEqual(details.slice(2), [
-			'`/work/project`',
-			'Trusting this folder will also mark it as trusted in Code - OSS.',
-		]);
-	});
 	test('asks for several folders in one prompt that lists them all', async () => {
 		const prompt = await getResourcesTrustPrompt({
 			uri: URI.file('/work/alpha'),
@@ -95,7 +77,6 @@ suite('WorkspaceTrustRequestHandler', () => {
 				'Message.',
 				'`/work/alpha`',
 				'`/work/beta`',
-				'Trusting these folders will also mark them as trusted in Code - OSS.',
 			],
 		});
 	});
@@ -118,7 +99,6 @@ suite('WorkspaceTrustRequestHandler', () => {
 				withFolders.details[1],
 				'`/work/alpha`',
 				'`/work/archive.code-workspace`',
-				'Trusting these folders will also mark them as trusted in Code - OSS.',
 			],
 		}, {
 			message: 'Do you trust the authors of the files in this workspace?',
@@ -127,7 +107,6 @@ suite('WorkspaceTrustRequestHandler', () => {
 				'You are trying to open an untrusted workspace. Do you trust the authors of this content?',
 				fileOnly.details[1],
 				'`/work/ab.code-workspace`',
-				'Trusting this workspace will also mark it as trusted in Code - OSS.',
 			],
 		}]);
 	});

@@ -107,20 +107,6 @@ suite('ExtHostWorkspace', function () {
 		assert.deepStrictEqual({ updated, events }, { updated: true, events: [{ kind: 'folders', names: ['Renamed'] }, { kind: 'mode' }] });
 	});
 
-	test('refuses extension folder updates in Agents mode', () => {
-		const data: IWorkspaceData = { id: 'foo', name: 'Test', folders: [aWorkspaceFolderData(URI.parse('foo:bar'), 0, 'One')] };
-		const rpc = new TestRPCProtocol();
-		let requests = 0;
-		rpc.set(MainContext.MainThreadWorkspace, new class extends mock<MainThreadWorkspaceShape>() {
-			override async $updateWorkspaceFolders(): Promise<void> { requests++; }
-		});
-		const ws = createExtHostWorkspace(rpc, data, new NullLogService(), WorkbenchMode.Agents);
-		const updated = ws.updateWorkspaceFolders(extensionDescriptor, 0, 1, asUpdateWorkspaceFolderData(URI.parse('foo:bar'), 'Renamed'));
-		ws.$acceptWorkspaceData(null, WorkbenchMode.Agents);
-		const updatedWithoutFolders = ws.updateWorkspaceFolders(extensionDescriptor, 0, 0, asUpdateWorkspaceFolderData(URI.parse('foo:other')));
-		assert.deepStrictEqual({ updated, updatedWithoutFolders, requests, names: ws.getWorkspaceFolders()?.map(folder => folder.name) }, { updated: false, updatedWithoutFolders: false, requests: 0, names: undefined });
-	});
-
 	test('fires the workspace event when an untitled workspace is saved together with a mode change', () => {
 		const data: IWorkspaceData = { id: 'foo', name: 'Test', folders: [aWorkspaceFolderData(URI.file('/Coding/One'), 0)], isUntitled: true };
 		const ws = createExtHostWorkspace(new TestRPCProtocol(), data, new NullLogService());

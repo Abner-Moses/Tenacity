@@ -1088,13 +1088,13 @@ export function createApiFactoryAndRegisterActors(accessor: ServicesAccessor): I
 			},
 			get isAgentManaged() {
 				checkProposedApiEnabled(extension, 'agentSessionsWorkspace');
-				return !!initData.environment.isSessionsWindow;
+				return false;
 			},
 			// back compat: the previous name of `isAgentManaged` is no longer declared but still works at runtime
 			get isAgentSessionsWorkspace() {
 				checkProposedApiEnabled(extension, 'agentSessionsWorkspace');
 				extHostApiDeprecation.report('workspace.isAgentSessionsWorkspace', extension, `Use 'workspace.isAgentManaged' instead.`);
-				return !!initData.environment.isSessionsWindow;
+				return false;
 			},
 			get mode() {
 				checkProposedApiEnabled(extension, 'workbenchMode');
