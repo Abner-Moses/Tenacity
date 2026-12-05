@@ -44,7 +44,6 @@ import './services/extensions/browser/extensionsScannerService.js';
 import './services/extensionManagement/browser/webExtensionsScannerService.js';
 import './services/extensionManagement/common/extensionManagementServerService.js';
 import './services/extensionManagement/browser/extensionGalleryManifestService.js';
-import './services/telemetry/browser/telemetryService.js';
 import './services/url/browser/urlService.js';
 import './services/update/browser/updateService.js';
 import './services/workspaces/browser/workspacesService.js';
@@ -135,18 +134,15 @@ import './contrib/terminal/browser/terminalInstanceService.js';
 import './contrib/tasks/browser/taskService.js';
 
 // Tags
-import './contrib/tags/browser/workspaceTagsService.js';
 
 // Issues
 
 // Surveys
-import './contrib/surveys/browser/survey.contribution.js';
 
 // Splash
 import './contrib/splash/browser/splash.contribution.js';
 
 // Remote Start Entry for the Web
-import './contrib/remote/browser/remoteStartEntry.contribution.js';
 
 // Process Explorer
 

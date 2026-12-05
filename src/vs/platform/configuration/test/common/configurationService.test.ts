@@ -16,7 +16,7 @@ import { ConfigurationService } from '../../common/configurationService.js';
 import { IFileService } from '../../../files/common/files.js';
 import { createInMemoryFileService } from '../../../files/test/common/inMemoryFileService.js';
 import { NullLogService } from '../../../log/common/log.js';
-import { FilePolicyService } from '../../../policy/common/filePolicyService.js';
+import { FilePolicyService } from '../../../policy/test/common/filePolicyService.js';
 import { NullPolicyService } from '../../../policy/common/policy.js';
 import { Registry } from '../../../registry/common/platform.js';
 import { PolicyCategory } from '../../../../base/common/policy.js';

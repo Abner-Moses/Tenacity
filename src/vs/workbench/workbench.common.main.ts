@@ -149,7 +149,10 @@ import { ExtensionStorageService, IExtensionStorageService } from '../platform/e
 import { AllowedExtensionsService } from '../platform/extensionManagement/common/allowedExtensionsService.js';
 import { IWebWorkerService } from '../platform/webWorker/browser/webWorkerService.js';
 import { WebWorkerService } from '../platform/webWorker/browser/webWorkerServiceImpl.js';
+import { ITelemetryService } from '../platform/telemetry/common/telemetry.js';
+import { NullTelemetryServiceShape } from '../platform/telemetry/common/telemetryUtils.js';
 
+registerSingleton(ITelemetryService, NullTelemetryServiceShape, InstantiationType.Delayed);
 registerSingleton(IAllowedExtensionsService, AllowedExtensionsService, InstantiationType.Delayed);
 registerSingleton(IGlobalExtensionEnablementService, GlobalExtensionEnablementService, InstantiationType.Delayed);
 registerSingleton(IExtensionStorageService, ExtensionStorageService, InstantiationType.Delayed);
@@ -168,18 +171,7 @@ registerSingleton(IWebWorkerService, WebWorkerService, InstantiationType.Delayed
 
 //#region --- workbench contributions
 
-// Default Account
-import './services/accounts/browser/defaultAccount.js';
-
-// Account Policy Gate
-import './services/policies/browser/accountPolicyGate.contribution.js';
-import './services/policies/browser/managedSettingsUpdate.contribution.js';
-
-// Policy Telemetry
-import './services/policies/browser/policyTelemetry.contribution.js';
-
 // Telemetry
-import './contrib/telemetry/browser/telemetry.contribution.js';
 
 // Preferences
 import './contrib/preferences/browser/preferences.contribution.js';
@@ -313,8 +305,6 @@ import './contrib/modernUI/browser/modernUI.contribution.js';
 import './contrib/tasks/browser/task.contribution.js';
 
 // Remote
-import './contrib/remote/common/remote.contribution.js';
-import './contrib/remote/browser/remote.contribution.js';
 
 // Emmet
 import './contrib/emmet/browser/emmet.contribution.js';
@@ -350,8 +340,6 @@ import './contrib/themes/browser/themes.contribution.js';
 import './contrib/update/browser/update.contribution.js';
 
 // Surveys
-import './contrib/surveys/browser/nps.contribution.js';
-import './contrib/surveys/browser/languageSurveys.contribution.js';
 
 // Welcome
 import './contrib/welcomeGettingStarted/browser/gettingStarted.contribution.js';

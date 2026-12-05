@@ -57,10 +57,6 @@ fetchTimeout: 180000
 engineStrict: false
 minimumReleaseAge: 10080
 minimumReleaseAgeExclude:
-  - '@anthropic-ai/*'
-  - '@github/copilot*'
-  - '@microsoft/copilot-sdk*'
-  - '@openai/codex*'
   - '@playwright/*'
   - '@typescript/*'
   - '@vscode/*'
@@ -93,7 +89,6 @@ allowBuilds:
   '@vscode/deviceid@0.1.5': true
   '@vscode/fs-copyfile@2.0.0': true
   '@vscode/native-watchdog@1.4.6': true
-  '@vscode/policy-watcher@1.7.0': true
   '@vscode/ripgrep@1.17.1': true
   '@vscode/spdlog@0.15.8': true
   '@vscode/sqlite3@5.1.12-vscode': true

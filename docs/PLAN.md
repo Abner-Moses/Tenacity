@@ -36,22 +36,21 @@ starts and serves `vscode-file://`.
 **Gate:** `out/` builds; the workbench HTML and JS load in the Tauri window on macOS.
 *Passed 2026-12-01 on macOS (details in AUDIT.md findings).*
 
-## ◐ Step 3: Strip
-**In progress, tree green (2026-12-02).** Group 1 and most of groups 2 and 3 are deleted; telemetry, accounts,
-policy and the update UI are open (`docs/ROADMAP.md` 1.3–1.6). How: CLAUDE.md → "Finishing the strip".
+## ✅ Step 3: Strip
+**Done (2026-12-05).** All of ROADMAP Level 1 is deleted and committed one item per commit (telemetry, accounts,
+policy, 1DS deps, update UI reduced, remote UI). Gates green. How it was done: CLAUDE.md → "Finishing the strip".
 
 Follow `STRIPPED.md` group by group (AI → Microsoft cloud → other removals). Don't port
 anything you're about to delete.
 
 **Gate per group:** `pnpm run compile`, `pnpm run valid-layers-check`, the touched unit tests.
 
-## ◐ Step 4: Branding
+## ✅ Step 4: Branding
 Done: `product.json`, `tauri.conf.json` (name, bundle id, copyright), **app icon** (2026-12-01: the owner's
 pixel-art lighthouse, cleaned up: smooth rounded corners, Apple's 824/1024 icon grid, C2PA metadata removed;
 sources `resources/tenacity/logo-{day,night}.svg`; 2026-12-02: both logos cleaned up (tower kept as drawn, banded sky, rounded day clouds, re-shaded day rock, straight night beam behind the tower, stars, a hidden `>_` prompt in the lantern glass); the day logo has no beam and an unlit lamp; app icon = day version in `src-tauri/icons/icon.{png,icns}`).
-Left: the About dialog text and copyright, the welcome page wording,
-and any remaining "Code - OSS" / "Visual Studio Code" strings the user can see
-(`grep -rn "Code - OSS\|Visual Studio Code" src/vs --include=*.ts`).
+2026-12-05: user-visible `localize()` strings, the editor playground and the trusted-domains file now say "Tenacity OSS" instead of "VS Code" / "Visual Studio Code" (the About dialog already shows `nameLong`; it has no copyright line). Left on purpose: extension-author schema descriptions (`extensionsRegistry.ts`), theme IDs, telemetry/debug/test strings, `Code - OSS Dev` dev-product fallback.
+Dev user-data folder renamed to `tenacity-oss-dev` (TS + Rust, 2026-12-05); the dev extensions control file `.vscode-oss-dev` is now `.tenacity-oss-dev`. Copilot versions and product fields removed. Step 4 is done; `scripts/code-oss-launcher` still mentions code-oss-dev.
 
 ## ◐ Step 5: Rust main, tracer bullet (one window you can edit files in)
 Done: IPC protocol (`crates/vscode-ipc`), `vscode_hello`/`vscode_message` bridge, `vscode-file://`, preload,

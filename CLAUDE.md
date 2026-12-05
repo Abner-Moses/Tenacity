@@ -47,7 +47,48 @@ fixing ~15–25 typecheck errors used 66–94k tokens; the whole remaining proje
   behaviour by mistake: check every deletion that isn't plainly AI/cloud), runs the final gates,
   commits. Don't do bulk edits in the main session.
 
+**Team model (owner's rule, 2026-12-05): run the project like a company, quality and speed**
+- The **lead** (the Opus main session) acts as the business owner: splits the work into small tasks,
+  hires one agent per task, reviews, merges and commits. The lead does no bulk edits itself.
+- **Roles** (one task per agent):
+  - **Senior engineer** (Sonnet): reviews every finished developer/junior branch against its ROADMAP
+    text and the strip conventions, reads every risky deletion, reports findings to the lead before
+    the merge; also takes cross-file work.
+  - **Developer / engineer** (Sonnet): implements one item: a strip item, a Rust channel port, tests.
+  - **Junior** (Haiku): one exactly specified task with step-by-step instructions (remove a
+    dependency, delete a field, rename, scout callers, tick docs).
+  - **Writer** (Haiku): docs changes with the exact text given by the lead.
+  - **Tester** (Sonnet): runs the four gates (plus `cargo test --workspace`) on the merged tree and
+    reports the first failure of each gate.
+- **Run 5–10 agents at once.** Each gets its own git worktree (`isolation: "worktree"`) so no two
+  agents edit the same tree; each commits on its worktree branch, never pushes. The lead merges the
+  branches one at a time into the item branch, then hires a tester for the merged tree.
+- **Worktree base (lesson, 2026-12-05).** Agent worktrees start from the default branch
+  `claude/great-johnson-yfcc6q`, NOT from the lead's current branch. Before hiring worktree agents,
+  merge the item branch into the main line and push, or tell each agent to first reset its worktree
+  to `<item-branch>` (an auto-mode classifier may block that; then the lead applies the agent's diff
+  as a patch). Agents never use the shared git stash; they use WIP commits.
+- Tasks that change `package.json` only edit `package.json` in their worktree; the lead runs
+  `pnpm install` once after merging, so `pnpm-lock.yaml` never conflicts.
+- Every agent sends progress reports (rule below); seniors review before anything is merged.
+
 **Discipline**
+- **Progress reports (owner's rule, 2026-12-05).** Every subagent reports to the main session while
+  it works, not only at the end: a `SendMessage` to `main` (Codex: a line in its status output) at
+  each milestone: start, error count after each fix batch, **before** deleting any file outside the
+  item's own folders (name it and why), each gate result, the final sha. The main session reads each
+  report, checks the claim against `git diff`/`grep`, and stops or corrects an agent that drifts. This
+  catches hallucinated fixes and bad deletions early.
+- **Which model for which subtask (owner's rule, 2026-12-05).** One subagent per subtask. **Sonnet**
+  for anything that needs implementation or porting (strip deletions and their fallout, Rust
+  channels, tests of real behaviour). **Haiku** for generic, well-specified work given detailed
+  step-by-step instructions (a small self-contained algorithm or helper, grep-and-report scouts,
+  renames, doc ticks). Never give Haiku a task that needs judgement about what to keep.
+- **Many small subagents, not one big one (owner's rule, 2026-12-05).** Split every task into
+  several subagents, one sub-task each (e.g. a read-only scout that lists callers, a deleter, a
+  gate runner, a docs updater), so each agent's context stays small. The main session only plans,
+  reviews and commits. Run them in parallel when the files are disjoint or each agent has its own
+  git worktree (`isolation: "worktree"`); strip deletions in the shared tree still run one at a time.
 - One task per agent, a narrow prompt with exact file paths, and an explicit "done when".
   Parallel agents only on **disjoint files**; strip deletions run one at a time (their typecheck
   errors overlap).
@@ -188,37 +229,31 @@ deleted feature leaves a win32/linux-only branch behind, delete that branch too.
 **The prioritized work list is `docs/ROADMAP.md`. Do its lowest unfinished level first.**
 How to add a Rust channel in detail: `src-tauri/src/services/README.md`.
 
-Status as of 2026-12-02, end of the owner's session (details per step in `docs/PLAN.md`):
-- **Done:** steps 1 and 2; step 5.1 (`vscode:windowConfig`, `vscode:fetchShellEnv`); step 5.2
-  (`logger`, `storage`, `localFilesystem`); `nativeHost` partly (window, OS, shell, clipboard,
-  network; **dialogs not yet**); logo and app icon (step 4).
-- **Step 3 (strip): tree green** on `claude/great-johnson-yfcc6q` (all four gates pass at
-  `ba5a7edc`). Deleted so far: all AI (group 1); Settings Sync, Cloud Changes, remote tunnels,
-  dataChannel/share/meteredConnection/emergencyAlert, issue reporter, profiles UI (group 2);
-  integrated browser, screenshot tool, process explorer, remote server, extra themes, the Electron
-  update implementations (group 3). Old branch `wip/strip` is obsolete; ignore it.
-- **Next task (ROADMAP 1.4a, exact per-file directions there): finish telemetry/experiments.** Half-done work is on branch
-  `wip/telemetry-strip` (a stash commit, ~10 typecheck errors left: `cliProcessMain`,
-  `mainThreadTelemetry`, update experiments, `terminal.typeAhead`, debug test imports,
-  `workbench.desktop.main` custom-endpoint telemetry import, `extHostTelemetry.test`). Restore it
-  with `git fetch origin wip/telemetry-strip && git stash apply FETCH_HEAD`, or redo the item from
-  scratch if that is simpler. Then: accounts (`platform/defaultAccount`,
-  `workbench/services/accounts`), policy (`platform/policy`, `@vscode/policy-watcher`), 1DS deps.
-- **Then (ROADMAP 1.5):** reduce `workbench/contrib/update` to "Check for Updates…" (the update
-  service has no implementation now, until the Rust updater, step 10).
+Status as of 2026-12-05 (details per step in `docs/PLAN.md`):
+- **Done:** steps 1 and 2; **step 3 (strip)** and **step 4 (branding)**; all of ROADMAP Level 1
+  (on `claude/great-johnson-yfcc6q`, merged from `claude/L1-strip-finish`); step 5.1
+  (`vscode:windowConfig`, `vscode:fetchShellEnv`); step 5.2 (`logger`, `storage`, `localFilesystem`);
+  `nativeHost` partly (window, OS, shell, clipboard, network; **dialogs not yet**); logo and app icon.
+  Gates at the last run: typecheck 0, layers OK, compile OK, test-node only the 14 known "Extension
+  Gallery Service" failures, cargo test 19 passed.
+- **Next task: ROADMAP Level 2, item 2.1: run the tracer on the stripped workbench** (see "Continuing
+  step 5"). None of the Rust channels has been tried against the stripped workbench yet.
 - Kept on purpose: `IEditSessionIdentityService` (the git extension uses it); the proposed API
-  `window.*LinkPresentation*` as an inert no-op (markdown-language-features calls it).
+  `window.*LinkPresentation*` as an inert no-op (markdown-language-features calls it);
+  `IRemoteAgentService`, `platform/remote`, `services/remote`.
+- Branding left on purpose: theme IDs, extension-author schema text, the `Code - OSS Dev` fallback in
+  `product.ts`, comments, license files; `scripts/code-oss-launcher` still mentions code-oss-dev.
+  Docs links to code.visualstudio.com keep the name "VS Code".
 - **Open questions for the owner** (don't decide them yourself): (1) is the inert linkPresentation
   no-op fine, or should the markdown rich-link code go too? (2) remove the leftover
   `isMachineScoped` / `ExtensionInstallSource.SETTINGS_SYNC` now or later?
-- `out/` compiles, so the tracer (step 5) can run as soon as Level 1 is done; none of the Rust
-  channels has been tried against the stripped workbench yet.
-- **Compared with upstream Code-OSS 1.150.0** (the initial commit `9e39aa22`): files 21,691 → ~9,400,
-  `src/` TypeScript files 12,434 → ~5,300, built-in extensions 97 → 78. `base/` and `editor/` are
+- **Compared with upstream Code-OSS 1.150.0** (the initial commit `9e39aa22`): files 21,691 -> 9,263,
+  `src/` TypeScript files 12,434 -> 5,161, built-in extensions 97 -> ~80. `base/` and `editor/` are
   untouched. Electron code is still present (deleted per channel as Rust replaces it, STRIPPED
   group 4) but never runs.
-- **Token calibration:** a strip item costs ~80k Sonnet tokens (4 items = 322k); a batch of ~20
-  typecheck fixes 66–94k. Whole remaining project: ~11–28M tokens.
+- **Token calibration** (2026-12-05 actuals, subagent tokens): a strip item costs ~70-170k Sonnet tokens
+  (1.4a 93k, 1.4b 170k, 1.4c 104k, 1.5a 85k, 1.5b 68k); Haiku juniors ~55-70k each. All of Level 1's
+  remainder plus step 4 cost about 1.3M. Whole remaining project: ~11-28M tokens.
 
 ### Setup on a new Mac (once)
 ```bash
@@ -232,7 +267,7 @@ cargo test --workspace                                 # Rust tests
 ```
 If `cargo` or `pnpm` fails with "Could not resolve host", it's a transient DNS problem: retry.
 
-### Finishing the strip (step 3)
+### Finishing the strip (step 3): DONE 2026-12-05, kept as reference
 1. Work on `claude/great-johnson-yfcc6q`. Read the progress log at the end of `docs/STRIPPED.md`.
    Delete one unchecked STRIPPED.md item at a time.
 2. Loop: `pnpm run typecheck-client` (≈15 s), then fix the errors **by deleting** the code that
@@ -303,8 +338,8 @@ Then, in order: `userDataProfiles` (events, plus create/remove), `workspaces`
   (W20, W21). Expect more Chromium-only APIs: gate them on a capability check (rule 5).
 - Debug builds run the workbench "out of sources" (W22): `workbench-dev.html`, `VSCODE_DEV=1`,
   and CSS loaded through an import map built from `cssModules`. If CSS is missing, check that.
-- In dev, user data lives in `~/Library/Application Support/code-oss-dev` (upstream's fixed dev
+- In dev, user data lives in `~/Library/Application Support/tenacity-oss-dev` (was upstream's fixed dev
   name, `userDataPath.ts`; Rust copies it in `window_config.rs`). Delete that folder for a clean
-  start. Renaming it is a step 4 (branding) task and must change TS and Rust together.
+  start. TS and Rust must keep the same name (renamed from `code-oss-dev`).
 - A Tauri command that is a plain `fn` runs on the main thread. Make it `async fn` if it can block
   (see `vscode_invoke`).

@@ -5,7 +5,6 @@
 
 import assert from 'assert';
 import { bufferToStream, encodeBase64, VSBuffer } from '../../../../../base/common/buffer.js';
-import { IDefaultAccount, IEntitlementsData } from '../../../../../base/common/defaultAccount.js';
 import { Emitter, Event } from '../../../../../base/common/event.js';
 import { IChannel } from '../../../../../base/parts/ipc/common/ipc.js';
 import { IRequestContext, IRequestOptions } from '../../../../../base/parts/request/common/request.js';
@@ -14,7 +13,6 @@ import { ensureNoDisposablesAreLeakedInTestSuite } from '../../../../../base/tes
 import { TestConfigurationService } from '../../../../../platform/configuration/test/common/testConfigurationService.js';
 import { IConfigurationChangeEvent, IConfigurationService } from '../../../../../platform/configuration/common/configuration.js';
 import { IContextKeyService } from '../../../../../platform/contextkey/common/contextkey.js';
-import { IDefaultAccountService } from '../../../../../platform/defaultAccount/common/defaultAccount.js';
 import { IEnvironmentService } from '../../../../../platform/environment/common/environment.js';
 import { ExtensionGalleryManifestStatus, ExtensionGalleryAuthProviderConfigKey, ExtensionGalleryServiceUrlConfigKey, IExtensionGalleryManifest, IExtensionGalleryManifestService } from '../../../../../platform/extensionManagement/common/extensionGalleryManifest.js';
 import { IFileService } from '../../../../../platform/files/common/files.js';
@@ -32,24 +30,13 @@ import { AuthenticationSession, AuthenticationSessionsChangeEvent, IAuthenticati
 import { IHostService } from '../../../host/browser/host.js';
 import { IRemoteAgentConnection, IRemoteAgentService } from '../../../remote/common/remoteAgentService.js';
 import { WorkbenchExtensionGalleryManifestService } from '../../electron-browser/extensionGalleryManifestService.js';
-import { ExtensionGalleryAccountService, GitHubGalleryAccountProvider, MicrosoftGalleryAccountProvider } from '../../electron-browser/extensionGalleryAccountService.js';
+import { ExtensionGalleryAccountService, MicrosoftGalleryAccountProvider } from '../../electron-browser/extensionGalleryAccountService.js';
 import { ExtensionGalleryAccountStatus, IExtensionGalleryAccountService } from '../../common/extensionGalleryAccount.js';
 
 function mockResponse(statusCode: number, body: object, headers: Record<string, string> = {}): IRequestContext {
 	return {
 		res: { headers, statusCode },
 		stream: bufferToStream(VSBuffer.fromString(JSON.stringify(body))),
-	};
-}
-
-function createDefaultAccount(overrides: Partial<IDefaultAccount> = {}): IDefaultAccount {
-	return {
-		authenticationProvider: { id: 'github', name: 'GitHub', enterprise: false },
-		accountName: 'testuser',
-		sessionId: 'session-1',
-		enterprise: false,
-		entitlementsData: undefined,
-		...overrides,
 	};
 }
 
@@ -104,11 +91,9 @@ suite('WorkbenchExtensionGalleryManifestService', () => {
 	const disposableStore = ensureNoDisposablesAreLeakedInTestSuite();
 
 	let instantiationService: TestInstantiationService;
-	let onDidChangeDefaultAccount: Emitter<IDefaultAccount | null>;
 	let onDidChangeSessions: Emitter<{ providerId: string; label: string; event: AuthenticationSessionsChangeEvent }>;
 	let requestHandler: (options: IRequestOptions) => IRequestContext | Promise<IRequestContext>;
 	let marketplaceRequests: IRequestOptions[];
-	let defaultAccount: IDefaultAccount | null;
 	let microsoftSessions: AuthenticationSession[];
 	let configurationService: TestConfigurationService;
 	let storageData: Map<string, string>;
@@ -120,7 +105,6 @@ suite('WorkbenchExtensionGalleryManifestService', () => {
 	let marketplaceWarnings: string[];
 
 	setup(() => {
-		defaultAccount = null;
 		microsoftSessions = [];
 		requestHandler = () => mockResponse(200, createGalleryManifest());
 		marketplaceRequests = [];
@@ -129,7 +113,6 @@ suite('WorkbenchExtensionGalleryManifestService', () => {
 		sharedAuthorizationError = undefined;
 		marketplaceWarnings = [];
 
-		onDidChangeDefaultAccount = disposableStore.add(new Emitter<IDefaultAccount | null>());
 		onDidChangeSessions = disposableStore.add(new Emitter<{ providerId: string; label: string; event: AuthenticationSessionsChangeEvent }>());
 
 		configurationService = new TestConfigurationService({
@@ -203,11 +186,6 @@ suite('WorkbenchExtensionGalleryManifestService', () => {
 			}
 		}());
 
-		instantiationService.stub(IDefaultAccountService, new class extends mock<IDefaultAccountService>() {
-			override readonly onDidChangeDefaultAccount = onDidChangeDefaultAccount.event;
-			override async getDefaultAccount() { return defaultAccount; }
-		}());
-
 		instantiationService.stub(ILogService, new class extends NullLogService {
 			override warn(message: string): void {
 				marketplaceWarnings.push(message);
@@ -244,11 +222,9 @@ suite('WorkbenchExtensionGalleryManifestService', () => {
 		accountService = disposableStore.add(instantiationService.createInstance(ExtensionGalleryAccountService));
 		// Play the role of the production contribution, which builds the auth-dependent provider
 		// outside the service graph and hands it over.
-		const useMicrosoft = configurationService.getValue<string>(ExtensionGalleryAuthProviderConfigKey) === 'microsoft';
-		const provider = disposableStore.add(useMicrosoft
-			? instantiationService.createInstance(MicrosoftGalleryAccountProvider)
-			: instantiationService.createInstance(GitHubGalleryAccountProvider));
-		accountService.setAccountProvider(provider);
+		if (configurationService.getValue<string>(ExtensionGalleryAuthProviderConfigKey) === 'microsoft') {
+			accountService.setAccountProvider(disposableStore.add(instantiationService.createInstance(MicrosoftGalleryAccountProvider)));
+		}
 		instantiationService.stub(IExtensionGalleryAccountService, accountService);
 		const service = disposableStore.add(instantiationService.createInstance(WorkbenchExtensionGalleryManifestService));
 		authorizationService = service;
@@ -266,94 +242,6 @@ suite('WorkbenchExtensionGalleryManifestService', () => {
 		await service.getExtensionGalleryManifest();
 
 		assert.strictEqual(await service.getAccessToken(MARKETPLACE_URL), 'resource-token');
-	});
-
-	test('GitHub provider — enterprise account → Available', async () => {
-		configurationService.setUserConfiguration(ExtensionGalleryAuthProviderConfigKey, 'github');
-		defaultAccount = createDefaultAccount({ enterprise: true });
-
-		const service = createService();
-		await service.getExtensionGalleryManifest();
-
-		assert.strictEqual(service.extensionGalleryManifestStatus, ExtensionGalleryManifestStatus.Available);
-	});
-
-	test('GitHub provider — no account → RequiresSignIn', async () => {
-		configurationService.setUserConfiguration(ExtensionGalleryAuthProviderConfigKey, 'github');
-		defaultAccount = null;
-
-		const service = createService();
-		await service.getExtensionGalleryManifest();
-
-		assert.strictEqual(service.extensionGalleryManifestStatus, ExtensionGalleryManifestStatus.RequiresSignIn);
-	});
-
-	test('GitHub provider — non-enterprise account without SKU → AccessDenied', async () => {
-		configurationService.setUserConfiguration(ExtensionGalleryAuthProviderConfigKey, 'github');
-		defaultAccount = createDefaultAccount({ enterprise: false });
-
-		const service = createService();
-		await service.getExtensionGalleryManifest();
-
-		assert.deepStrictEqual({
-			status: service.extensionGalleryManifestStatus,
-			authorization: await authorizationService.getAccessToken('https://marketplace.example.com'),
-		}, {
-			status: ExtensionGalleryManifestStatus.AccessDenied,
-			authorization: undefined,
-		});
-	});
-
-	test('GitHub provider — a Microsoft default account is not an enterprise GitHub account → AccessDenied', async () => {
-		configurationService.setUserConfiguration(ExtensionGalleryAuthProviderConfigKey, 'github');
-		defaultAccount = createDefaultAccount({ authenticationProvider: { id: 'microsoft', name: 'Microsoft', enterprise: false }, accountName: 'alice', sessionId: 's1', enterprise: true });
-
-		const service = createService();
-		await service.getExtensionGalleryManifest();
-
-		assert.strictEqual(service.extensionGalleryManifestStatus, ExtensionGalleryManifestStatus.AccessDenied);
-	});
-
-	test('GitHub provider — a denied account that is later granted entitlement becomes Available', async () => {
-		// A denial is a verdict about the account as it is now, not a durable one: nothing may
-		// outlive the condition that produced it and keep the user locked out after it changes.
-		configurationService.setUserConfiguration(ExtensionGalleryAuthProviderConfigKey, 'github');
-		defaultAccount = createDefaultAccount({ enterprise: false });
-		requestHandler = () => mockResponse(200, createGalleryManifest());
-
-		const service = createService();
-		await service.getExtensionGalleryManifest();
-		assert.strictEqual(service.extensionGalleryManifestStatus, ExtensionGalleryManifestStatus.AccessDenied);
-
-		// The same account gains entitlement, with no sign-out in between.
-		defaultAccount = createDefaultAccount({ enterprise: true });
-		onDidChangeDefaultAccount.fire(defaultAccount);
-		await new Promise(resolve => setTimeout(resolve, 0));
-
-		assert.strictEqual(service.extensionGalleryManifestStatus, ExtensionGalleryManifestStatus.Available);
-	});
-
-	test('GitHub provider — account with matching SKU → Available', async () => {
-		configurationService.setUserConfiguration(ExtensionGalleryAuthProviderConfigKey, 'github');
-		defaultAccount = createDefaultAccount({
-			enterprise: false,
-			entitlementsData: { access_type_sku: 'copilot_business' } as IEntitlementsData,
-		});
-
-		const service = createService();
-		await service.getExtensionGalleryManifest();
-
-		assert.strictEqual(service.extensionGalleryManifestStatus, ExtensionGalleryManifestStatus.Available);
-	});
-
-	test('default (no authProvider) — uses GitHub path', async () => {
-		// No authProvider config set
-		defaultAccount = createDefaultAccount({ enterprise: true });
-
-		const service = createService();
-		await service.getExtensionGalleryManifest();
-
-		assert.strictEqual(service.extensionGalleryManifestStatus, ExtensionGalleryManifestStatus.Available);
 	});
 
 	test('Microsoft provider — no session → RequiresSignIn', async () => {
@@ -466,37 +354,6 @@ suite('WorkbenchExtensionGalleryManifestService', () => {
 			status: ExtensionGalleryManifestStatus.AccessDenied,
 			authorization: undefined,
 		});
-	});
-
-	for (const [scenario, body] of [
-		['with a non-manifest body', { foo: 'bar' }],
-		['with malformed resources', { ...createGalleryManifest(), resources: [{}] }],
-		['without capabilities', { version: '1.0', resources: [] }],
-		['without the extensionQuery capability', { ...createGalleryManifest(), capabilities: {} }],
-		['with malformed extensionQuery capabilities', { ...createGalleryManifest(), capabilities: { extensionQuery: { filtering: [{}] } } }],
-	] as const) {
-		test(`GitHub provider — eligible account, 200 ${scenario} → AccessDenied`, async () => {
-			defaultAccount = createDefaultAccount({ enterprise: true });
-			requestHandler = () => mockResponse(200, body);
-
-			const service = createService();
-			await service.getExtensionGalleryManifest();
-
-			assert.strictEqual(service.extensionGalleryManifestStatus, ExtensionGalleryManifestStatus.AccessDenied);
-		});
-	}
-
-	test('GitHub provider — eligible account, 200 without a version → Available', async () => {
-		defaultAccount = createDefaultAccount({ enterprise: true });
-		requestHandler = () => mockResponse(200, { resources: [], capabilities: { extensionQuery: {} } });
-
-		const service = createService();
-		const manifest = await service.getExtensionGalleryManifest();
-
-		assert.deepStrictEqual(
-			{ status: service.extensionGalleryManifestStatus, version: manifest?.version },
-			{ status: ExtensionGalleryManifestStatus.Available, version: '' }
-		);
 	});
 
 	test('Microsoft provider — manifest fetch fails → AccessDenied', async () => {
@@ -655,17 +512,6 @@ suite('WorkbenchExtensionGalleryManifestService', () => {
 		assert.strictEqual(indexRequests, 0);
 	});
 
-	test('GitHub provider — eligible account, manifest fetch fails → AccessDenied', async () => {
-		configurationService.setUserConfiguration(ExtensionGalleryAuthProviderConfigKey, 'github');
-		defaultAccount = createDefaultAccount({ enterprise: true });
-		requestHandler = () => { throw new Error('network down'); };
-
-		const service = createService();
-		await service.getExtensionGalleryManifest();
-
-		assert.strictEqual(service.extensionGalleryManifestStatus, ExtensionGalleryManifestStatus.AccessDenied);
-	});
-
 	for (const authProvider of [undefined, 'github', 'microsoft']) {
 		for (const accessToken of [undefined, 'marketplace-token']) {
 			for (const statusCode of [401, 403]) {
@@ -702,19 +548,6 @@ suite('WorkbenchExtensionGalleryManifestService', () => {
 			}
 		}
 	}
-
-	test('authProvider is matched case-sensitively — a differently-cased value uses the GitHub path', async () => {
-		configurationService.setUserConfiguration(ExtensionGalleryAuthProviderConfigKey, 'Microsoft');
-		microsoftSessions = [createMicrosoftSession()];
-		defaultAccount = createDefaultAccount({ enterprise: true });
-		requestHandler = () => mockResponse(200, createGalleryManifest());
-
-		const service = createService();
-		await service.getExtensionGalleryManifest();
-
-		// Not the 'microsoft' literal → GitHub path with enterprise account → Available
-		assert.strictEqual(service.extensionGalleryManifestStatus, ExtensionGalleryManifestStatus.Available);
-	});
 
 
 	test('Microsoft — product.json accessScopes are the scopes requested', async () => {
@@ -793,21 +626,6 @@ suite('WorkbenchExtensionGalleryManifestService', () => {
 
 		// The account couldn't be resolved — the configured marketplace must report a definite
 		// state rather than a blank (Unavailable) view.
-		assert.strictEqual(service.extensionGalleryManifestStatus, ExtensionGalleryManifestStatus.RequiresSignIn);
-	});
-
-	test('GitHub — getDefaultAccount throws → RequiresSignIn (not silent Unavailable)', async () => {
-		configurationService.setUserConfiguration(ExtensionGalleryAuthProviderConfigKey, 'github');
-		instantiationService.stub(IDefaultAccountService, new class extends mock<IDefaultAccountService>() {
-			override readonly onDidChangeDefaultAccount = onDidChangeDefaultAccount.event;
-			override async getDefaultAccount(): Promise<IDefaultAccount> {
-				throw new Error('Account service unavailable');
-			}
-		}());
-
-		const service = createService();
-		await service.getExtensionGalleryManifest();
-
 		assert.strictEqual(service.extensionGalleryManifestStatus, ExtensionGalleryManifestStatus.RequiresSignIn);
 	});
 
@@ -892,30 +710,6 @@ suite('WorkbenchExtensionGalleryManifestService', () => {
 			status: ExtensionGalleryManifestStatus.Available,
 			hasAuthorization: true,
 		});
-	});
-
-	test('GitHub provider — sign-out during an in-flight manifest fetch does not restore access', async () => {
-		configurationService.setUserConfiguration(ExtensionGalleryAuthProviderConfigKey, 'github');
-		defaultAccount = createDefaultAccount({ enterprise: true });
-
-		let releaseIndex!: (v: IRequestContext) => void;
-		const indexGate = new Promise<IRequestContext>(resolve => { releaseIndex = resolve; });
-		requestHandler = () => indexGate;
-
-		const service = createService();
-		const inflight = service.getExtensionGalleryManifest();
-
-		await new Promise(resolve => setTimeout(resolve, 0));
-
-		defaultAccount = null;
-		onDidChangeDefaultAccount.fire(null);
-		await new Promise(resolve => setTimeout(resolve, 0));
-
-		releaseIndex(mockResponse(200, createGalleryManifest()));
-		await inflight;
-		await new Promise(resolve => setTimeout(resolve, 0));
-
-		assert.strictEqual(service.extensionGalleryManifestStatus, ExtensionGalleryManifestStatus.RequiresSignIn);
 	});
 
 	// --- No configuredServiceUrl ---
@@ -1037,29 +831,6 @@ suite('WorkbenchExtensionGalleryManifestService', () => {
 		return telemetryService.events.filter(e => e.eventName === 'galleryservice:custom:marketplace').length;
 	}
 
-	test('telemetry — GitHub eligible access reports custom marketplace and auth check', async () => {
-		configurationService.setUserConfiguration(ExtensionGalleryAuthProviderConfigKey, 'github');
-		defaultAccount = createDefaultAccount({ enterprise: true });
-
-		const service = createService();
-		await service.getExtensionGalleryManifest();
-
-		assert.strictEqual(customMarketplaceCount(), 1);
-		assert.deepStrictEqual(authCheckedEvents(), [{ authProvider: 'github', eligible: true }]);
-	});
-
-	test('telemetry — GitHub ineligible access reports auth check but not custom marketplace', async () => {
-		configurationService.setUserConfiguration(ExtensionGalleryAuthProviderConfigKey, 'github');
-		defaultAccount = createDefaultAccount({ enterprise: false });
-
-		const service = createService();
-		await service.getExtensionGalleryManifest();
-
-		// Denied access never publishes the manifest, so the custom-marketplace event does not fire.
-		assert.strictEqual(customMarketplaceCount(), 0);
-		assert.deepStrictEqual(authCheckedEvents(), [{ authProvider: 'github', eligible: false }]);
-	});
-
 	test('telemetry — Microsoft eligible access reports custom marketplace and auth check', async () => {
 		configurationService.setUserConfiguration(ExtensionGalleryAuthProviderConfigKey, 'microsoft');
 		microsoftSessions = [createMicrosoftSession()];
@@ -1085,18 +856,6 @@ suite('WorkbenchExtensionGalleryManifestService', () => {
 
 		assert.strictEqual(customMarketplaceCount(), 0);
 		assert.deepStrictEqual(authCheckedEvents(), [{ authProvider: 'microsoft', eligible: false }]);
-	});
-
-	test('telemetry — RequiresSignIn does not report any access verdict', async () => {
-		configurationService.setUserConfiguration(ExtensionGalleryAuthProviderConfigKey, 'github');
-		defaultAccount = null;
-
-		const service = createService();
-		await service.getExtensionGalleryManifest();
-
-		// No definitive verdict was reached, so nothing is cached and no verdict is reported.
-		assert.strictEqual(customMarketplaceCount(), 0);
-		assert.deepStrictEqual(authCheckedEvents(), []);
 	});
 
 	// --- Gated service index (RFC 9728 / RFC 8707) ---

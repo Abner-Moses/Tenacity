@@ -5,6 +5,10 @@ in order. Never start a level before the level above it passes its gate. Do one 
 In that same commit, tick the checkbox here and update `docs/PLAN.md`. Run each verify command
 and read its output before you tick a box.
 
+**How the work is staffed:** see CLAUDE.md "Team model": the lead hires 5–10 agents at once
+(developers, juniors, writers, testers, senior reviewers), each on its own task in its own git
+worktree, and merges each branch after a senior review.
+
 ## Level 0: Setup (once per machine)
 
 Do this on each new Mac. Commands are from CLAUDE.md "Setup on a new Mac".
@@ -24,8 +28,8 @@ Do this on each new Mac. Commands are from CLAUDE.md "Setup on a new Mac".
 
 ## Level 1: Finish the strip (PLAN step 3) — HIGHEST PRIORITY
 
-Current state (2026-12-02): the strip is on `claude/great-johnson-yfcc6q` and all four gates pass
-(1.1, 1.2, 1.7–1.10 and 1.13 are done; `wip/strip` is obsolete). Open: 1.3–1.6, one item per commit.
+Current state (2026-12-05): **Level 1 is done.** The strip is merged into `claude/great-johnson-yfcc6q` (from
+`claude/L1-strip-finish`) and all four gates pass (`wip/strip` is obsolete). Next: Level 2, item 2.1.
 
 **Warning: do not run `pnpm run compile` until typecheck shows 0 errors.** A compile of half-deleted
 sources leaves `out/` with broken imports. The app then shows an empty window.
@@ -43,10 +47,10 @@ sources leaves `out/` with broken imports. The app then shows an empty window.
 - [x] 1.3 Keep the extension API namespaces inert. In `src/vs/workbench/api/common/extHost.api.impl.ts`,
   `chat`, `lm`, `ai`, `speech` and `interactive` stay as objects. Models, participants and registrations
   return no-op disposables. Done when: the file has no imports of deleted files, and 1.2 still passes.
-- [ ] 1.4 Finish STRIPPED.md group 2. Do these sub-items **in this order, one commit each**
+- [x] 1.4 (done 2026-12-05, by Claude: 9b1cab4b, 0c55ab98, fce79080, 90254167, c8ee972c) Finish STRIPPED.md group 2. Do these sub-items **in this order, one commit each**
   (`strip: remove <sub-item>`), all four gates green before each commit. Each costs ~80k Sonnet tokens.
   Already done: Settings Sync, Cloud Changes, dataChannel/share/meteredConnection/emergencyAlert.
-  - [ ] 1.4a (→ Codex C1) **Telemetry and experiments.** Half-done on branch `wip/telemetry-strip`:
+  - [x] 1.4a (→ Codex C1) **Telemetry and experiments.** Half-done on branch `wip/telemetry-strip`:
     `git fetch origin wip/telemetry-strip && git stash apply FETCH_HEAD`, then `pnpm run typecheck-client`.
     ~10 errors remain; fix each one like this:
     - `cliProcessMain.ts`, `sharedProcessMain.ts`, `code/electron-main/app.ts`: delete the telemetry
@@ -61,21 +65,21 @@ sources leaves `out/` with broken imports. The app then shows an empty window.
       (the service file is gone).
     - Keep `ITelemetryService` (interface) and the null implementation: hundreds of files inject it.
       Do NOT strip every `telemetryService.publicLog2(...)` call; they are no-ops on the null service.
-  - [ ] 1.4b (→ Codex C2) **Accounts.** `platform/defaultAccount` + `workbench/services/accounts` (the Copilot/GitHub
+  - [x] 1.4b (→ Codex C2) **Accounts.** `platform/defaultAccount` + `workbench/services/accounts` (the Copilot/GitHub
     "default account"; ~30 files use `IDefaultAccountService`). Delete both folders. In each caller,
     delete the code path that reads the default account (it only served Copilot, entitlements and
     sync). Keep `workbench/services/authentication` (extensions use `vscode.authentication`).
     Find callers: `grep -rl "IDefaultAccountService\|platform/defaultAccount/" src/vs`.
-  - [ ] 1.4c (→ Codex C3) **Policy.** Keep `platform/policy/common/policy.ts` (`IPolicyService`, `NullPolicyService`):
+  - [x] 1.4c (→ Codex C3) **Policy.** Keep `platform/policy/common/policy.ts` (`IPolicyService`, `NullPolicyService`):
     the configuration service needs the interface. Delete the implementations:
     `platform/policy/node/*`, `platform/policy/common/{filePolicyService,fileManagedSettings*,nativeManagedSettingsIpc,managedSettingsFreshness,copilotManagedSettings,multiplexPolicyService,policyIpc}.ts`,
     `workbench/services/policies/*` (account policy gate, managed settings UI). Register
     `NullPolicyService` wherever `code/electron-main` or the workbench main files created a real one.
     Then remove `@vscode/policy-watcher` from `package.json` and run `pnpm install`.
-  - [ ] 1.4d (→ Codex C4) **1DS deps.** `grep -rn "@microsoft/1ds" src build package.json`; when only `build/` hits
+  - [x] 1.4d (→ Codex C4) **1DS deps.** `grep -rn "@microsoft/1ds" src build package.json`; when only `build/` hits
     are left (Azure/Electron packaging, group 4), remove the entries from `package.json`, `pnpm install`.
-- [ ] 1.5 Finish STRIPPED.md group 3. Already done: process explorer, Electron update implementations.
-  - [ ] 1.5a (→ Codex C5) **Update UI.** In `workbench/contrib/update/browser/` keep `update.contribution.ts` and
+- [x] 1.5 (done 2026-12-05, by Claude: 0f69af51, e906c0f2, 3e63c6aa) Finish STRIPPED.md group 3. Already done: process explorer, Electron update implementations.
+  - [x] 1.5a (→ Codex C5) **Update UI.** In `workbench/contrib/update/browser/` keep `update.contribution.ts` and
     `update.ts` reduced to the "Check for Updates…" command and the "restart to update" notification.
     Delete `postUpdateWidget.ts`, `outdatedBuildReminder.ts`, `updateTitleBarEntry.ts`,
     `updateTooltip.ts`, `updateExperiments.ts`, `unattendedRestartParticipants.ts` and their registrations.
@@ -85,7 +89,7 @@ sources leaves `out/` with broken imports. The app then shows an empty window.
     `./services/update/browser/updateService.js` (`BrowserUpdateService`, idle without an update URL)
     and delete `services/update/electron-browser/`. Add a W-row in
     `docs/WORKAROUNDS.md` for this shortcut.
-  - [ ] 1.5b (→ Codex C6) **Remote UI.** `workbench/contrib/remote`: delete what typecheck allows; keep
+  - [x] 1.5b (→ Codex C6) **Remote UI.** `workbench/contrib/remote`: delete what typecheck allows; keep
     `IRemoteAgentService` returning "no remote" (core code asks it).
 - [x] 1.6 Remove leftover AI devDependencies from `package.json` (repo root):
   `@anthropic-ai/claude-agent-sdk`, `@openai/codex`, `@modelcontextprotocol/sdk`.
@@ -99,17 +103,22 @@ sources leaves `out/` with broken imports. The app then shows an empty window.
   title "Extension Gallery Service" (there were 14 before the strip; there may be fewer now). Any
   failure under any other title fails the gate: fix it by deleting the test only if it tests a
   removed feature, otherwise fix the code.
-- [ ] 1.11 Commit in three pieces. Use these messages:
+- [x] 1.11 (superseded: the strip was committed one item per commit, not in three pieces) Commit in three pieces. Use these messages:
   - `strip: remove AI` (group 1 and the AI devDependencies)
   - `strip: remove Microsoft cloud services` (group 2)
   - `strip: remove extras` (group 3 and the other removals)
   Each commit must still follow the rules in CLAUDE.md.
-- [ ] 1.12 Tick every finished item in `docs/STRIPPED.md` and add the final log line. Update
+- [x] 1.12 (done 2026-12-05) Tick every finished item in `docs/STRIPPED.md` and add the final log line. Update
   `docs/PLAN.md` step 3 to done, and the "Finishing the strip" section of `CLAUDE.md`.
   Commit with `strip: tick checklist`.
 - [x] 1.13 Merge `wip/strip` into `claude/great-johnson-yfcc6q`. Run `git checkout claude/great-johnson-yfcc6q`,
   then `git merge wip/strip`. Run the gates 1.7 to 1.10 again on the merged tree. Then `git push`.
   Done when: all four gates pass on `claude/great-johnson-yfcc6q` and the push succeeds.
+
+**Token actuals, Level 1 remainder + step 4 (2026-12-05, subagent tokens):** 1.4a 93k, 1.4b 170k (incl. test
+restore), 1.4c 104k, 1.5a 85k, 1.5b 68k (estimate was ~80k each); dev-folder rename 69k; branding 88k;
+Haiku juniors ~55-70k each; scout 59k; testers ~59k each; senior review 33k; writers ~70k.
+Total about 1.3M subagent tokens.
 
 ## Level 2: Make the workbench appear (PLAN step 5, tracer bullet)
 
@@ -213,11 +222,11 @@ terminal opens the folder. Tick each line there when it passes.
 
 ## Level 9: Branding leftovers (PLAN step 4)
 
-- [ ] 9.1 Update the About dialog text and copyright. Keep Microsoft's notice in `LICENSE.txt` and `ThirdPartyNotices.txt`.
-- [ ] 9.2 Update the welcome page wording.
-- [ ] 9.3 Find the remaining strings: `grep -rn "Code - OSS\|Visual Studio Code" src/vs --include=*.ts`.
+- [x] 9.1 (done 2026-12-05: About shows `nameLong`; no copyright line; Copilot fields removed, 53ea66cb) Update the About dialog text and copyright. Keep Microsoft's notice in `LICENSE.txt` and `ThirdPartyNotices.txt`.
+- [x] 9.2 (done 2026-12-05, 6ec114d9) Update the welcome page wording.
+- [x] 9.3 (done 2026-12-05, 6ec114d9) Find the remaining strings: `grep -rn "Code - OSS\|Visual Studio Code" src/vs --include=*.ts`.
   Change each user-visible one to Tenacity OSS. Done when: the grep shows only code comments or license text.
-- [ ] 9.4 Rename the dev user-data folder `code-oss-dev` to a Tenacity name. Change BOTH
+- [x] 9.4 Rename the dev user-data folder `code-oss-dev` to a Tenacity name. Change BOTH
   `src/vs/platform/environment/node/userDataPath.ts` (line 48) and `src-tauri/src/window_config.rs` (line 117) in one commit.
   Done when: `grep -rn "code-oss-dev" src/vs/platform src-tauri/src` prints nothing.
 

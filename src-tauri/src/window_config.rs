@@ -114,7 +114,7 @@ fn product(app_root: &Path) -> std::io::Result<Value> {
 /// `userDataPath.ts`: `VSCODE_APPDATA`, else the platform's app data folder, named after the product.
 fn user_data_dir(product: &Value) -> PathBuf {
 	// shortcut: upstream's fixed dev name; `--user-data-dir` and portable mode aren't ported yet.
-	let name = if DEV { "code-oss-dev" } else { product["nameShort"].as_str().unwrap_or("Tenacity OSS") };
+	let name = if DEV { "tenacity-oss-dev" } else { product["nameShort"].as_str().unwrap_or("Tenacity OSS") };
 	match std::env::var_os("VSCODE_APPDATA") {
 		Some(dir) => PathBuf::from(dir).join(name),
 		None => dirs::config_dir().expect("app data folder").join(name),

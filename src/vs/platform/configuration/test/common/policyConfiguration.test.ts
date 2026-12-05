@@ -17,7 +17,7 @@ import { Registry } from '../../../registry/common/platform.js';
 import { VSBuffer } from '../../../../base/common/buffer.js';
 import { deepClone } from '../../../../base/common/objects.js';
 import { AbstractPolicyService, IPolicyService, PolicyDefinition } from '../../../policy/common/policy.js';
-import { FilePolicyService } from '../../../policy/common/filePolicyService.js';
+import { FilePolicyService } from '../../../policy/test/common/filePolicyService.js';
 import { runWithFakedTimers } from '../../../../base/test/common/timeTravelScheduler.js';
 import { ensureNoDisposablesAreLeakedInTestSuite } from '../../../../base/test/common/utils.js';
 import { PolicyCategory, PolicyName } from '../../../../base/common/policy.js';

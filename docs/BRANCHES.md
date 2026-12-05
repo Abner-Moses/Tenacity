@@ -73,6 +73,12 @@ git tag -a safe/<date>-opus -m "reviewed Codex merge" && git push origin --tags
 - Findings: don't merge the bad part. Write them in HANDOFF "Review findings for Codex"; a Codex user
   fixes them on `codex/main` (Claude never pushes there).
 
+## Agent worktrees
+
+Worktrees made with `isolation: "worktree"` start from the default branch `claude/great-johnson-yfcc6q`,
+not from the lead's current branch. Merge the item branch into the main line and push before hiring
+worktree agents. Agents use WIP commits, never the shared git stash.
+
 ## Recovery
 
 `docs/RECOVERY.md` applies per branch. A bad Codex session is undone on `codex/main` by a Codex user

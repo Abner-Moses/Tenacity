@@ -52,19 +52,19 @@ then run `pnpm run typecheck-client` and work through the errors. Most of the co
 - [x] Settings Sync: `platform/userDataSync`, `workbench/services/userDataSync`, `workbench/contrib/userDataSync`.
 - [x] Cloud Changes: `workbench/contrib/editSessions`.
 - [x] Remote Tunnels: `platform/remoteTunnel`, `workbench/contrib/remoteTunnel`, `extensions/tunnel-forwarding`, and `/cli` (Microsoft's Rust tunnels CLI).
-- [ ] (non-src part done) Accounts: `extensions/microsoft-authentication`, `extensions/github`, `extensions/github-authentication`,
+- [x] (src part done 1.4b; extensions part earlier) Accounts: `extensions/microsoft-authentication`, `extensions/github`, `extensions/github-authentication`,
       `platform/defaultAccount`, `workbench/services/accounts`. **Keep** the core
       `workbench/services/authentication` (the extension API needs it).
-- [ ] Telemetry and experiments: 1DS appenders (`platform/telemetry/common/1dsAppender.ts`,
+- [x] Telemetry and experiments: 1DS appenders (`platform/telemetry/common/1dsAppender.ts`,
       `platform/telemetry/node/1dsAppender.ts` and friends), `platform/assignment`, `workbench/services/assignment`
       (tas-client), `workbench/contrib/{surveys,tags,editTelemetry,telemetry}`,
       `@microsoft/1ds-*` and `tas-client` dependencies. **Keep** the `ITelemetryService`
       interface with only the null implementation. Thousands of call sites use it and it costs nothing.
 - [x] `platform/dataChannel`, `workbench/services/dataChannel`, `workbench/contrib/{emergencyAlert,share,meteredConnection}`, `platform/meteredConnection`.
 - [x] Issue reporter: `workbench/contrib/issue` (Help → Report Issue becomes a link to our repo).
-- [ ] Enterprise policy: `platform/policy` (native/file managed settings), `workbench/contrib/policyExport`,
+- [x] Enterprise policy: `platform/policy` (native/file managed settings), `workbench/contrib/policyExport`,
       `@vscode/policy-watcher`.
-- [ ] (non-src part done: dev-tunnels, copilot-api, foundry-local-sdk, tas-client dropped; copilot-sdk, 1ds, policy-watcher kept while src imports them) Dependencies tied to these: `@microsoft/dev-tunnels-*`, `@microsoft/copilot-sdk`, `@vscode/copilot-api`, `foundry-local-sdk`.
+- [x] (done: dev-tunnels, copilot-api, foundry-local-sdk, tas-client, 1ds, policy-watcher dropped; only `@microsoft/copilot-sdk` is still in `package.json`, check whether src still imports it) Dependencies tied to these: `@microsoft/dev-tunnels-*`, `@microsoft/copilot-sdk`, `@vscode/copilot-api`, `foundry-local-sdk`.
 - [ ] **Keep:** `extensions/git`, `extensions/git-base`, `extensions/merge-conflict`, and the Extensions view + gallery (Open VSX).
 - [x] Review `product.json#builtInExtensions` (`ms-vscode.js-debug`, `js-debug-companion`,
       `vscode-js-profile-table`). These are MIT-licensed JavaScript debugger extensions
@@ -76,7 +76,7 @@ then run `pnpm run typecheck-client` and work through the errors. Most of the co
       `platform/webContentExtractor`, `extensions/simple-browser`.
 - [x] Screenshot tool: `workbench/contrib/screenshotTool`.
 - [x] Process explorer: `workbench/contrib/processExplorer`, `platform/process`, `workbench/services/process`.
-- [ ] (non-src part done) Remote development: `server/`, `/remote` (server package), `workbench/contrib/remote`,
+- [x] (contrib/remote deleted) Remote development: `server/`, `/remote` (server package), `workbench/contrib/remote`,
       `extensions/vscode-test-resolver`, `/src/server-main.ts`, `/src/server-cli.ts`,
       `/src/bootstrap-server.ts`. **Keep** the local abstractions the core still calls
       (`IRemoteAgentService` returning "no remote", `platform/remote/common` types) until typecheck
@@ -87,7 +87,7 @@ then run `pnpm run typecheck-client` and work through the errors. Most of the co
 - [x] Profiles: `workbench/contrib/userDataProfile` (UI, profile switcher, import/export). **Keep**
       `platform/userDataProfile` / `workbench/services/userDataProfile` reduced to the single default
       profile. Nearly every service is wired through it.
-- [ ] Update: reduce `platform/update` + `workbench/contrib/update` to "Check for Updates…" and the
+- [x] Update: reduce `platform/update` + `workbench/contrib/update` to "Check for Updates…" and the
       restart notification, backed by the Rust updater (PLAN step 10). Delete the Electron/Squirrel
       implementations (`updateService.darwin.ts`, `updateService.win32.ts`, …).
 
@@ -133,3 +133,8 @@ then fix `pnpm run typecheck-client` errors by deleting the dependent code.
 - 2026-12-02: deleted Settings Sync + Cloud Changes (9411f9e6), dataChannel/share/meteredConnection/emergencyAlert and the
   Electron update services (6d30077b), process explorer (ba5a7edc); each commit passed all four gates. Telemetry/experiments
   is half done on branch `wip/telemetry-strip` (~10 typecheck errors). Cost: ~80k Sonnet tokens per item.
+- 2026-12-05: Level 1 finished on `claude/L1-strip-finish`, merged into `claude/great-johnson-yfcc6q`: telemetry/experiments/surveys/workspace tags
+  (9b1cab4b), default account + managed-settings UI (0c55ab98), policy implementations + `@vscode/policy-watcher` (fce79080), 1DS deps
+  (90254167, c8ee972c), remote UI (3e63c6aa), update UI reduced (0f69af51, e906c0f2). Groups 1-3 are done except the open boxes above
+  (extension API inert namespaces, `chat.*` settings, `@microsoft/copilot-sdk`, which need a check); group 4 is per-channel work.
+  Gates: typecheck 0, layers OK, compile OK, test-node only the 14 Gallery failures, cargo test 19 passed.

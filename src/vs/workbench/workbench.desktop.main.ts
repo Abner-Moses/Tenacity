@@ -38,7 +38,7 @@ import './services/textfile/electron-browser/nativeTextFileService.js';
 import './services/dialogs/electron-browser/fileDialogService.js';
 import './services/workspaces/electron-browser/workspacesService.js';
 import './services/menubar/electron-browser/menubarService.js';
-import './services/update/electron-browser/updateService.js';
+import './services/update/browser/updateService.js';
 import './services/url/electron-browser/urlService.js';
 import './services/lifecycle/electron-browser/lifecycleService.js';
 import './services/title/electron-browser/titleService.js';
@@ -58,7 +58,6 @@ import './services/encryption/electron-browser/encryptionService.js';
 import './services/imageResize/electron-browser/imageResizeService.js';
 import './services/secrets/electron-browser/secretStorageService.js';
 import './services/localization/electron-browser/languagePackService.js';
-import './services/telemetry/electron-browser/telemetryService.js';
 import './services/extensions/electron-browser/extensionHostStarter.js';
 import '../platform/extensionResourceLoader/common/extensionResourceLoaderService.js';
 import './services/localization/electron-browser/localeService.js';
@@ -76,7 +75,6 @@ import '../platform/remote/electron-browser/sharedProcessTunnelService.js';
 import './services/tunnel/electron-browser/tunnelService.js';
 import '../platform/diagnostics/electron-browser/diagnosticsService.js';
 import '../platform/profiling/electron-browser/profilingService.js';
-import '../platform/telemetry/electron-browser/customEndpointTelemetryService.js';
 import './services/files/electron-browser/elevatedFileService.js';
 import './services/search/electron-browser/searchService.js';
 import './services/workingCopy/electron-browser/workingCopyHistoryService.js';
@@ -124,12 +122,10 @@ import './contrib/extensions/electron-browser/devtoolsExtensionHost.contribution
 // Screenshot Tool
 
 // Surveys
-import './contrib/surveys/browser/survey.contribution.js';
 
 // Process Explorer
 
 // Remote
-import './contrib/remote/electron-browser/remote.contribution.js';
 
 // Workspaces
 import './contrib/workspaces/electron-browser/workspaces.contribution.js';
@@ -143,8 +139,6 @@ import './services/themes/electron-browser/themes.contribution.js';
 // User Data Sync
 
 // Tags
-import './contrib/tags/electron-browser/workspaceTagsService.js';
-import './contrib/tags/electron-browser/tags.contribution.js';
 // Performance
 import './contrib/performance/electron-browser/performance.contribution.js';
 

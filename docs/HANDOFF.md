@@ -6,17 +6,31 @@ each). The plan itself lives in `docs/ROADMAP.md`; don't duplicate it here.
 
 ## Now
 
-- **Updated:** 2026-12-02 by Claude (Opus 5.5), end of the owner's weekly budget.
-- **Branch / last green commit:** `claude/great-johnson-yfcc6q`. All four gates green.
-- **Next task:** Codex → `docs/CODEX-ROADMAP.md` C1 (= ROADMAP 1.4a); Claude → ROADMAP Level 2 (step 5 tracer) once Part A is done.
-  C1 is telemetry and experiments. Half-done work is on
-  branch `wip/telemetry-strip`: `git fetch origin wip/telemetry-strip && git stash apply FETCH_HEAD`.
-  About 10 typecheck errors are left; the fix for each is written in ROADMAP 1.4a.
-- **After that:** 1.4b accounts → 1.4c policy → 1.4d 1DS deps → 1.5a update UI → 1.5b remote UI →
-  Level 2 (step 5 tracer: run the app, port what it reports missing).
-- **Gate results at last commit:** typecheck 0; layers OK; compile OK; test-node 11282 passing,
-  14 failing (all "Extension Gallery Service", known).
-- **Unreviewed `[codex]` commits:** none yet.
+- **Updated:** 2026-12-05 by Claude (Opus 5.5 lead, with Sonnet/Haiku subagents).
+- **Branch / last green commit:** `claude/great-johnson-yfcc6q` after the `--no-ff` merge of
+  `claude/L1-strip-finish`.
+- **Current item:** ROADMAP Level 1 and PLAN step 4 (branding): done.
+- **What I did:**
+  - `9b1cab4b` 1.4a telemetry, experiments, surveys, workspace tags removed.
+  - `0c55ab98` 1.4b default account, account policy gate, managed-settings UI removed.
+  - `fce79080` 1.4c policy implementations and `@vscode/policy-watcher` removed.
+  - `90254167` 1.4d 1DS deps removed; `c8ee972c` lockfile.
+  - `3e63c6aa` 1.5b remote UI (`contrib/remote`) deleted; `IRemoteAgentService`, `platform/remote`, `services/remote` kept.
+  - `0f69af51` 1.5a update UI reduced to "Check for Updates..." (W30); `e906c0f2` orphaned update media.
+  - `31d2f9bf` `@microsoft/copilot-sdk` removed; `534eb304` leftover AI devDependencies removed
+    (1.6 had been ticked too early).
+  - Step 4: `6ec114d9` user-visible strings say Tenacity OSS; `53ea66cb` Copilot versions out of About;
+    `5ed94db9` Copilot product fields; `0fd597d8` dev user-data folder `code-oss-dev` -> `tenacity-oss-dev`
+    (TS + Rust; also `.vscode-oss-dev` -> `.tenacity-oss-dev`); `f2aca31b`, `19714db2` review fixes
+    (nls keys restored; links to code.visualstudio.com docs keep "VS Code").
+  - Left on purpose: theme IDs, extension-author schema text, the `Code - OSS Dev` fallback in
+    `product.ts`, comments, license files. `scripts/code-oss-launcher` still mentions code-oss-dev.
+- **Gate results:** typecheck 0; layers OK; compile OK; test-node ~10.6k passing, 14 failing (all
+  "Extension Gallery Service", known); cargo test 19 passed.
+- **Next task:** ROADMAP 2.1: run the tracer on the stripped workbench (`pnpm run compile`,
+  `cargo build -p tenacity`, open a folder, read the log, port the first missing method).
+  Codex: next unticked item in `docs/CODEX-ROADMAP.md` (C1-C6 were done by Claude).
+- **Unreviewed `[codex]` commits:** none.
 - **Open questions for the owner:** (1) is the inert `window.*LinkPresentation*` no-op fine, or should the
   markdown rich-link code go too? (2) remove the leftover `isMachineScoped` /
   `ExtensionInstallSource.SETTINGS_SYNC` now or later?
@@ -24,9 +38,14 @@ each). The plan itself lives in `docs/ROADMAP.md`; don't duplicate it here.
 - **Review findings for Codex:** none.
 - **Blocked:** none.
 - **Last safe tag:** `safe/2026-12-02-opus` (`f1317079`). Recovery: `docs/RECOVERY.md`.
-- **Noticed (not done, out of scope for now):** `openAgentsWindow` / `showAgentsLauncher` stubs in
-  `src/vs/workbench/test/electron-browser/workbenchTestServices.ts`; ESLint was not run on the strip
-  changes (`npx eslint` fetched a mismatched version; use the repo's own `pnpm exec eslint`).
+- **Noticed (not done):** `policiesData` plumbing in window/shared-process config still exists;
+  extensions that contribute views to the `remote` view container no longer show them; some
+  GitHub-service tests of default-account behaviour were removed (kept-behaviour ones restored);
+  `getWorkbenchMissionControlOptions` is still in `githubCredentialProvider.ts`; `FilePolicyService`
+  survives only as a test helper (`platform/policy/test/common/filePolicyService.ts`);
+  `openAgentsWindow` / `showAgentsLauncher` stubs in `workbenchTestServices.ts`.
+- **Process lesson:** agent worktrees (`isolation: "worktree"`) start from `claude/great-johnson-yfcc6q`,
+  not from the lead's branch. See `docs/BRANCHES.md`.
 
 ## Template for "Now" (copy, fill every line)
 
@@ -44,6 +63,10 @@ each). The plan itself lives in `docs/ROADMAP.md`; don't duplicate it here.
 
 ## Log
 
+- 2026-12-02, Claude (end of the owner's weekly budget, previous "Now"): next task was Codex C1 (= ROADMAP
+  1.4a) with half-done work on `wip/telemetry-strip`; then 1.4b-1.5b and Level 2. Gates then: typecheck 0,
+  layers OK, compile OK, test-node 11282 passing / 14 known failures. Last safe tag
+  `safe/2026-12-02-opus`. Superseded by the 2026-12-05 entry above.
 - 2026-12-02, Claude: strip made green (typecheck 59 → 0, `408a86ca`); Settings Sync, Cloud Changes,
   dataChannel/share/meteredConnection/emergencyAlert, Electron update services, process explorer
   removed (`9411f9e6`, `6d30077b`, `ba5a7edc`); docs for "continue", token rules, strip conventions,
