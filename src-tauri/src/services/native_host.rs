@@ -160,6 +160,14 @@ impl NativeHost {
 			// macOS proxy icon / edited dot, splash cache, background throttling).
 			"notifyReady" | "updateWindowControls" | "setRepresentedFilename" | "setDocumentEdited" | "saveWindowSplash" | "setBackgroundThrottling" => Json::Null,
 
+			// shortcut: macOS only, WKWebView always composites on the GPU.
+			"isGPUCompositingEnabled" => json!(true),
+			// shortcut: no OS-global shortcuts registered, so none can fail; wire to a Tauri global-shortcut plugin if the feature is needed.
+			"syncSystemWideKeybindings" => json!({ "failed": [] }),
+			// shortcut: no Touch Bar support, add NSTouchBar bindings if wanted.
+			// clearToasts: no native toasts are ever shown, so nothing to clear.
+			"updateTouchBar" | "clearToasts" => Json::Null,
+
 			// OS
 			"getOSProperties" => {
 				let (release, _) = crate::window_config::uname();
