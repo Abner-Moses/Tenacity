@@ -11,7 +11,7 @@ mod window_config;
 
 use std::path::PathBuf;
 
-use tauri::{Manager, WebviewUrl, WebviewWindowBuilder};
+use tauri::{AppHandle, Manager, WebviewUrl, WebviewWindowBuilder};
 
 const PRELOAD: &str = include_str!("../../preload/preload.js");
 
@@ -49,6 +49,47 @@ fn node_arch() -> &'static str {
 	}
 }
 
+/// Opens a new workbench window on `folder` (a folder or `.code-workspace` file, or none for an
+/// empty window) and returns its label. Safe from any thread: the window is built on the main thread.
+pub fn open_window(app: &AppHandle, folder: Option<PathBuf>) -> tauri::Result<String> {
+	let (label, _) = app.state::<ipc::Windows>().add(folder);
+	let main = app.state::<window_config::Main>();
+	let url = format!("vscode-file://vscode-app{}", main.workbench_html().display()).parse().map_err(tauri::Error::InvalidUrl)?;
+	let preload = PRELOAD.replace("__TENACITY_BOOT__", &boot_info(&main.app_root).to_string());
+	let (handle, l) = (app.clone(), label.clone());
+	// Runs inline when already on the main thread (setup), else queued on the event loop.
+	app.run_on_main_thread(move || {
+		let builder = WebviewWindowBuilder::new(&handle, &l, WebviewUrl::CustomProtocol(url))
+			.title("Tenacity OSS")
+			.inner_size(1200.0, 800.0)
+			.min_inner_size(400.0, 270.0)
+			.initialization_script(&preload);
+		#[cfg(target_os = "macos")]
+		let builder = builder.title_bar_style(tauri::TitleBarStyle::Overlay).hidden_title(true);
+		if let Err(e) = builder.build() {
+			eprintln!("Tenacity: cannot open window: {e}");
+			handle.state::<ipc::Windows>().remove(&l);
+		}
+	})?;
+	Ok(label)
+}
+
+/// Like upstream: a folder already open in a window focuses that window, else it opens in a new one.
+pub fn open_folder(app: &AppHandle, folder: PathBuf) -> tauri::Result<()> {
+	match app.state::<ipc::Windows>().with_folder(&folder) {
+		Some(label) => focus(app, &label),
+		None => open_window(app, Some(folder)).map(drop),
+	}
+}
+
+pub fn focus(app: &AppHandle, label: &str) -> tauri::Result<()> {
+	if let Some(window) = app.get_webview_window(label) {
+		window.unminimize()?;
+		window.set_focus()?;
+	}
+	Ok(())
+}
+
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
 	if window_config::DEV {
@@ -58,13 +99,13 @@ pub fn run() {
 	}
 	let root = app_root();
 	let main = window_config::Main::new(root.clone()).expect("user data folder is writable");
+	let folder = window_config::startup_folder().expect("current folder is readable");
 	// shortcut: macOS only (Unix socket). A second launch hands its folder to the running app.
 	let socket = main.user_data_dir.join("tenacity.sock");
 	// If the socket can't be bound (e.g. path over the 104-byte sun_path limit), run without single-instance.
 	let listener = match launch::claim(&socket) {
 		Ok(launch::Claim::First(listener)) => Some(listener),
 		Ok(launch::Claim::Running(stream)) => {
-			let folder = main.folder.lock().unwrap().clone();
 			if let Err(e) = launch::send(stream, folder.as_deref()) {
 				eprintln!("tenacity: cannot hand the folder to the running app: {e}");
 				std::process::exit(1);
@@ -76,9 +117,7 @@ pub fn run() {
 			None
 		}
 	};
-	let url = format!("vscode-file://vscode-app{}", main.workbench_html().display());
 	let roots = vec![root.clone()];
-	let preload = PRELOAD.replace("__TENACITY_BOOT__", &boot_info(&root).to_string());
 
 	tauri::Builder::default()
 		.plugin(tauri_plugin_dialog::init())
@@ -90,7 +129,7 @@ pub fn run() {
 		.manage(services::url::Urls::default())
 		.on_window_event(|window, event| {
 			match event {
-				tauri::WindowEvent::CloseRequested { api, .. } => services::lifecycle::on_close_requested(window.app_handle(), api),
+				tauri::WindowEvent::CloseRequested { api, .. } => services::lifecycle::on_close_requested(window.app_handle(), window.label(), api),
 				tauri::WindowEvent::Focused(true) => window.state::<ipc::Windows>().set_focused(window.label()),
 				tauri::WindowEvent::Destroyed => window.state::<ipc::Windows>().remove(window.label()),
 				_ => {}
@@ -101,32 +140,19 @@ pub fn run() {
 			app.manage(services::native_host::NativeHost::new(app.handle().clone()));
 			app.manage(services::menubar::Menubar::new(app.handle().clone()));
 			app.on_menu_event(|app, event| app.state::<std::sync::Arc<services::menubar::Menubar>>().on_click(event.id().as_ref()));
-			app.state::<ipc::Windows>().add("main");
-			let builder = WebviewWindowBuilder::new(app, "main",WebviewUrl::CustomProtocol(url.parse()?))
-				.title("Tenacity OSS")
-				.inner_size(1200.0, 800.0)
-				.min_inner_size(400.0, 270.0)
-				.initialization_script(&preload);
-			#[cfg(target_os = "macos")]
-			let builder = builder.title_bar_style(tauri::TitleBarStyle::Overlay).hidden_title(true);
-			builder.build()?;
+			open_window(app.handle(), folder)?;
 			let handle = app.handle().clone();
 			if let Some(listener) = listener {
-			launch::serve(listener, move |folder| {
-				let handle = handle.clone();
-				// open_workspace may show a dialog: keep it off the socket thread and the main thread.
-				std::thread::spawn(move || {
-					// The same folder again only focuses the window; reopening it would reload it.
-					let current = handle.state::<window_config::Main>().folder.lock().unwrap().clone();
-					if let Some(folder) = folder.filter(|f| current.as_ref() != Some(f)) {
-						let _ = handle.state::<std::sync::Arc<services::native_host::NativeHost>>().open_workspace(folder);
-					}
-					if let Some(window) = handle.get_webview_window("main") {
-						let _ = window.unminimize();
-						let _ = window.set_focus();
+				launch::serve(listener, move |folder| {
+					// Upstream: a folder opens in a new window (or focuses the window that has it open); none focuses the last window.
+					let result = match folder {
+						Some(folder) => open_folder(&handle, folder),
+						None => handle.state::<ipc::Windows>().focused().map_or(Ok(()), |label| focus(&handle, &label)),
+					};
+					if let Err(e) = result {
+						eprintln!("Tenacity: cannot open the launched folder: {e}");
 					}
 				});
-			});
 			}
 			Ok(())
 		})

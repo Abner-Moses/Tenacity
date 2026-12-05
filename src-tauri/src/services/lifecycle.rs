@@ -122,23 +122,24 @@ pub fn start(app: &AppHandle, reason: Reason, then: impl FnOnce(&AppHandle) + Se
 	});
 }
 
-/// Reloads the page; the new page is not ready until it calls `notifyReady`.
-pub fn reload_window(app: &AppHandle) {
+/// Reloads the window's page; the new page is not ready until it calls `notifyReady`.
+pub fn reload_window(app: &AppHandle, label: &str) {
 	app.state::<Lifecycle>().set_ready(false);
-	if let Some(window) = app.get_webview_window("main") {
+	if let Some(window) = app.get_webview_window(label) {
 		let _ = window.reload();
 	}
 }
 
 /// From `on_window_event`: veto the close and ask the workbench, unless it already agreed.
-pub fn on_close_requested(app: &AppHandle, api: &tauri::CloseRequestApi) {
+pub fn on_close_requested(app: &AppHandle, label: &str, api: &tauri::CloseRequestApi) {
 	if app.state::<Lifecycle>().allow_close.swap(false, Ordering::SeqCst) {
 		return;
 	}
 	api.prevent_close();
-	start(app, Reason::Close, |app| {
+	let label = label.to_owned();
+	start(app, Reason::Close, move |app| {
 		app.state::<Lifecycle>().allow_close.store(true, Ordering::SeqCst);
-		if let Some(window) = app.get_webview_window("main") {
+		if let Some(window) = app.get_webview_window(&label) {
 			let _ = window.close();
 		}
 	});
@@ -147,7 +148,7 @@ pub fn on_close_requested(app: &AppHandle, api: &tauri::CloseRequestApi) {
 /// From `RunEvent::ExitRequested`: Cmd+Q, `app.exit` and the last window closing land here.
 pub fn on_exit_requested(app: &AppHandle, api: &tauri::ExitRequestApi) {
 	// The window is already gone after a vetted close: nothing left to ask.
-	if app.state::<Lifecycle>().exiting.load(Ordering::SeqCst) || app.get_webview_window("main").is_none() {
+	if app.state::<Lifecycle>().exiting.load(Ordering::SeqCst) || app.webview_windows().is_empty() {
 		return;
 	}
 	api.prevent_exit();

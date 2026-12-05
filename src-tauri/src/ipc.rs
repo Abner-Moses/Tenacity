@@ -7,6 +7,7 @@
 //!   (inventory in docs/AUDIT.md). Unported ones fail loudly.
 
 use std::collections::HashMap;
+use std::path::PathBuf;
 use std::sync::{Arc, Mutex};
 
 use tauri::ipc::{Channel, InvokeBody, InvokeResponseBody, Request};
@@ -20,6 +21,8 @@ use crate::window_config::Main;
 /// One workbench window: its numeric id (upstream `windowId`), event channel and RPC server.
 struct Window {
 	id: u32,
+	/// The folder or `.code-workspace` file open in this window, if any.
+	folder: Option<PathBuf>,
 	/// How main sends named events to the window (set by each `vscode:hello`).
 	channel: Option<Channel<InvokeResponseBody>>,
 	server: Option<Arc<ChannelServer>>,
@@ -34,8 +37,8 @@ struct Registry {
 
 impl Registry {
 	/// The focused window, else the last focused one, else the oldest.
-	fn target(&self) -> Option<&Window> {
-		self.focused.as_ref().and_then(|l| self.by_label.get(l)).or_else(|| self.by_label.values().min_by_key(|w| w.id))
+	fn target(&self) -> Option<(&String, &Window)> {
+		self.focused.as_ref().and_then(|l| self.by_label.get_key_value(l)).or_else(|| self.by_label.iter().min_by_key(|(_, w)| w.id))
 	}
 }
 
@@ -45,13 +48,14 @@ impl Registry {
 pub struct Windows(Mutex<Registry>);
 
 impl Windows {
-	/// Registers a new window and returns its id.
-	pub fn add(&self, label: &str) -> u32 {
+	/// Registers a new window showing `folder`; returns its Tauri label (`window-<id>`) and id.
+	pub fn add(&self, folder: Option<PathBuf>) -> (String, u32) {
 		let mut r = self.0.lock().unwrap();
 		r.last_id += 1;
 		let id = r.last_id;
-		r.by_label.insert(label.to_owned(), Window { id, channel: None, server: None });
-		id
+		let label = format!("window-{id}");
+		r.by_label.insert(label.clone(), Window { id, folder, channel: None, server: None });
+		(label, id)
 	}
 
 	pub fn remove(&self, label: &str) {
@@ -66,6 +70,42 @@ impl Windows {
 		self.0.lock().unwrap().by_label.get(label).map(|w| w.id)
 	}
 
+	pub fn label(&self, id: u32) -> Option<String> {
+		self.0.lock().unwrap().by_label.iter().find(|(_, w)| w.id == id).map(|(l, _)| l.clone())
+	}
+
+	/// Every window's label, oldest first.
+	pub fn labels(&self) -> Vec<String> {
+		let r = self.0.lock().unwrap();
+		let mut windows: Vec<_> = r.by_label.iter().map(|(l, w)| (w.id, l.clone())).collect();
+		windows.sort();
+		windows.into_iter().map(|(_, l)| l).collect()
+	}
+
+	pub fn count(&self) -> usize {
+		self.0.lock().unwrap().by_label.len()
+	}
+
+	pub fn folder(&self, label: &str) -> Option<PathBuf> {
+		self.0.lock().unwrap().by_label.get(label).and_then(|w| w.folder.clone())
+	}
+
+	pub fn set_folder(&self, label: &str, folder: Option<PathBuf>) {
+		if let Some(w) = self.0.lock().unwrap().by_label.get_mut(label) {
+			w.folder = folder;
+		}
+	}
+
+	/// The window that has `folder` open, if any.
+	pub fn with_folder(&self, folder: &std::path::Path) -> Option<String> {
+		self.0.lock().unwrap().by_label.iter().find(|(_, w)| w.folder.as_deref() == Some(folder)).map(|(l, _)| l.clone())
+	}
+
+	/// The focused (else last focused, else oldest) window's label.
+	pub fn focused(&self) -> Option<String> {
+		self.0.lock().unwrap().target().map(|(l, _)| l.clone())
+	}
+
 	pub fn set_focused(&self, label: &str) {
 		self.0.lock().unwrap().focused = Some(label.to_owned());
 	}
@@ -77,20 +117,24 @@ impl Windows {
 
 	/// The server of the focused (else last focused, else oldest) window.
 	pub fn focused_server(&self) -> Option<Arc<ChannelServer>> {
-		self.0.lock().unwrap().target().and_then(|w| w.server.clone())
+		self.0.lock().unwrap().target().and_then(|(_, w)| w.server.clone())
 	}
 
 	/// Has the focused (else last focused, else oldest) workbench said hello yet? (Finder events can arrive before it.)
 	pub fn connected(&self) -> bool {
-		self.0.lock().unwrap().target().is_some_and(|w| w.channel.is_some())
+		self.0.lock().unwrap().target().is_some_and(|(_, w)| w.channel.is_some())
 	}
 
 	/// Sends a named event to the focused (else last focused, else oldest) window.
 	pub fn send_focused(&self, event: &serde_json::Value) {
-		let channel = self.0.lock().unwrap().target().and_then(|w| w.channel.clone());
-		if let Some(channel) = channel {
-			let _ = channel.send(InvokeResponseBody::Json(event.to_string()));
-		}
+		let channel = self.0.lock().unwrap().target().and_then(|(_, w)| w.channel.clone());
+		send(channel, event);
+	}
+
+	/// Sends a named event to one window.
+	pub fn send_to(&self, label: &str, event: &serde_json::Value) {
+		let channel = self.0.lock().unwrap().by_label.get(label).and_then(|w| w.channel.clone());
+		send(channel, event);
 	}
 
 	fn connect(&self, label: &str, channel: Channel<InvokeResponseBody>, server: Option<Arc<ChannelServer>>) {
@@ -98,6 +142,12 @@ impl Windows {
 			w.channel = Some(channel);
 			w.server = server;
 		}
+	}
+}
+
+fn send(channel: Option<Channel<InvokeResponseBody>>, event: &serde_json::Value) {
+	if let Some(channel) = channel {
+		let _ = channel.send(InvokeResponseBody::Json(event.to_string()));
 	}
 }
 
@@ -123,7 +173,7 @@ pub fn vscode_hello(window: WebviewWindow, windows: State<'_, Windows>, main: St
 	server.register("storage", storage.clone());
 	let workspaces = Arc::new(crate::services::workspaces::Channel::new(storage, &main.user_data_dir));
 	// Like upstream main, add the opened folder to the recent list (a reload runs this again).
-	let folder = main.folder.lock().unwrap().clone();
+	let folder = windows.folder(window.label());
 	if let Some(path) = folder.clone().filter(|p| p.exists()) {
 		let workspaces = workspaces.clone();
 		// SQLite I/O: keep it off the main thread this command runs on.
@@ -162,7 +212,7 @@ pub async fn vscode_invoke(window: WebviewWindow, main: State<'_, Main>, windows
 	match channel.as_str() {
 		"vscode:windowConfig" => {
 			let id = windows.id(window.label()).ok_or_else(|| format!("unknown window '{}'", window.label()))?;
-			let folder = main.folder.lock().unwrap().clone();
+			let folder = windows.folder(window.label());
 			Ok(main.window_config(id, folder.as_deref(), window.theme().map_err(|e| e.to_string())? == tauri::Theme::Dark))
 		}
 		"vscode:fetchShellEnv" => Ok(serde_json::to_value(crate::shell_env::get()).unwrap()),
@@ -201,47 +251,77 @@ mod tests {
 	#[test]
 	fn windows_add_numbers_from_one() {
 		let w = Windows::default();
-		assert_eq!(w.add("main"), 1);
-		assert_eq!(w.add("window-2"), 2);
-		assert_eq!(w.id("main"), Some(1));
-		assert_eq!(w.id("window-2"), Some(2));
+		assert_eq!(w.add(None), ("window-1".to_owned(), 1));
+		assert_eq!(w.add(None), ("window-2".to_owned(), 2));
+		assert_eq!(w.id("window-1"), Some(1));
+		assert_eq!(w.label(2).as_deref(), Some("window-2"));
 		assert_eq!(w.id("nope"), None);
+		assert_eq!(w.label(9), None);
 	}
 
 	#[test]
 	fn ids_are_never_reused() {
 		let w = Windows::default();
-		w.add("a");
-		w.add("b");
-		w.remove("b");
-		assert_eq!(w.add("c"), 3);
+		w.add(None);
+		let (b, _) = w.add(None);
+		w.remove(&b);
+		assert_eq!(w.add(None).1, 3);
+	}
+
+	#[test]
+	fn labels_are_unique() {
+		let w = Windows::default();
+		let (a, _) = w.add(None);
+		let (b, _) = w.add(None);
+		w.remove(&b);
+		let (c, _) = w.add(None);
+		assert_ne!(a, c);
+		assert_ne!(b, c);
+		assert_eq!(w.labels(), [a, c]);
+		assert_eq!(w.count(), 2);
+	}
+
+	#[test]
+	fn windows_own_their_folders() {
+		let w = Windows::default();
+		let (a, _) = w.add(Some("/a".into()));
+		let (b, _) = w.add(None);
+		assert_eq!(w.folder(&a), Some("/a".into()));
+		assert_eq!(w.folder(&b), None);
+		w.set_folder(&b, Some("/b".into()));
+		assert_eq!(w.folder(&a), Some("/a".into()));
+		assert_eq!(w.with_folder(std::path::Path::new("/b")), Some(b));
+		assert_eq!(w.with_folder(std::path::Path::new("/c")), None);
 	}
 
 	#[test]
 	fn remove_drops_entry() {
 		let w = Windows::default();
-		w.add("a");
-		w.set_focused("a");
-		w.remove("a");
-		assert_eq!(w.id("a"), None);
+		let (a, _) = w.add(None);
+		w.set_focused(&a);
+		w.remove(&a);
+		assert_eq!(w.id(&a), None);
+		assert_eq!(w.focused(), None);
 		assert!(!w.connected());
 	}
 
 	#[test]
 	fn send_focused_picks_focused_window() {
 		let w = Windows::default();
-		w.add("a");
-		w.add("b");
+		let (a, _) = w.add(None);
+		let (b, _) = w.add(None);
 		let (ca, seen_a) = recorder();
 		let (cb, seen_b) = recorder();
-		w.connect("a", ca, None);
-		w.connect("b", cb, None);
+		w.connect(&a, ca, None);
+		w.connect(&b, cb, None);
 		assert!(w.connected());
 		// Nothing focused yet: the oldest window.
+		assert_eq!(w.focused(), Some(a.clone()));
 		w.send_focused(&serde_json::json!(1));
-		w.set_focused("b");
+		w.set_focused(&b);
 		w.send_focused(&serde_json::json!(2));
-		assert_eq!(*seen_a.lock().unwrap(), ["1"]);
+		w.send_to(&a, &serde_json::json!(3));
+		assert_eq!(*seen_a.lock().unwrap(), ["1", "3"]);
 		assert_eq!(*seen_b.lock().unwrap(), ["2"]);
 	}
 }

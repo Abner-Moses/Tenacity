@@ -52,16 +52,11 @@ impl Menubar {
 			self.app.exit(0);
 			return;
 		}
-		// Upstream main opens recent entries itself; so do we.
+		// Upstream main opens recent entries itself, in the focused window; so do we.
 		if let Some(path) = id.strip_prefix(OPEN_PREFIX) {
-			let host = self.app.state::<Arc<crate::services::native_host::NativeHost>>().inner().clone();
-			let path = std::path::PathBuf::from(path);
-			// open_workspace can show a blocking message box: keep it off the main thread.
-			std::thread::spawn(move || {
-				if let Err(e) = host.open_workspace(path) {
-					eprintln!("Tenacity: cannot open the recent entry: {e:?}");
-				}
-			});
+			if let Some(label) = self.app.state::<crate::ipc::Windows>().focused() {
+				self.app.state::<Arc<crate::services::native_host::NativeHost>>().open_workspace(&label, Some(path.into()));
+			}
 			return;
 		}
 		if let Some(path) = id.strip_prefix(FILE_PREFIX) {

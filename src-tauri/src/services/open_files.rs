@@ -3,7 +3,6 @@
 
 use std::path::{Path, PathBuf};
 
-use serde_json::json;
 use tauri::{AppHandle, Manager, Url};
 
 use crate::ipc::Windows;
@@ -11,7 +10,7 @@ use crate::window_config::Main;
 
 #[derive(Debug, PartialEq)]
 enum Kind {
-	/// A folder or `.code-workspace` file: replaces the window's workspace.
+	/// A folder or `.code-workspace` file: opens in its own window.
 	Workspace,
 	File,
 }
@@ -25,30 +24,27 @@ fn file_paths(urls: &[Url]) -> Vec<PathBuf> {
 	urls.iter().filter(|u| u.scheme() == "file").filter_map(|u| u.to_file_path().ok()).collect()
 }
 
-/// shortcut: one window, so a dropped folder replaces the current one (upstream opens a new window, `preferNewWindow`)
-/// and files open in this window; only the first folder opens. Files dropped on a cold start, before the
-/// workbench connected, are lost (folders are not: they become the startup folder).
+/// Like upstream, each folder opens in a new window (or focuses the window that has it open) and files open
+/// in the focused window. On a cold start the first folder goes to the startup window if it is still empty.
+/// shortcut: files dropped on a cold start, before the workbench connected, are lost.
 pub fn open_urls(app: &AppHandle, urls: &[Url]) {
 	let product_scheme = app.state::<Main>().product["urlProtocol"].as_str().unwrap_or("tenacity").to_owned();
 	crate::services::url::handle(app, urls.iter().filter(|u| u.scheme() == product_scheme).cloned());
-	let (mut folders, files): (Vec<_>, Vec<_>) = file_paths(urls).into_iter().partition(|p| classify(p) == Kind::Workspace);
-	if !folders.is_empty() {
-		let folder = folders.swap_remove(0);
-		if app.state::<Windows>().connected() {
-			// open_workspace can show a dialog: never on the main thread.
-			let app = app.clone();
-			std::thread::spawn(move || {
-				if let Err(e) = app.state::<std::sync::Arc<crate::services::native_host::NativeHost>>().open_workspace(folder) {
-					eprintln!("Tenacity: cannot open dropped folder: {e:?}");
-				}
-			});
-		} else {
-			*app.state::<Main>().folder.lock().unwrap() = Some(folder);
+	let (folders, files): (Vec<_>, Vec<_>) = file_paths(urls).into_iter().partition(|p| classify(p) == Kind::Workspace);
+	let windows = app.state::<Windows>();
+	let mut folders = folders.into_iter();
+	if !windows.connected() {
+		if let Some(label) = windows.focused().filter(|l| windows.folder(l).is_none()) {
+			windows.set_folder(&label, folders.next());
+		}
+	}
+	for folder in folders {
+		if let Err(e) = crate::open_folder(app, folder) {
+			eprintln!("Tenacity: cannot open dropped folder: {e}");
 		}
 	}
 	if !files.is_empty() {
-		let files: Vec<_> = files.iter().map(|p| json!({ "fileUri": crate::window_config::file_uri(p) })).collect();
-		app.state::<Windows>().send_focused(&json!({ "channel": "vscode:openFiles", "args": [{ "filesToOpenOrCreate": files }] }));
+		windows.send_focused(&crate::services::native_host::open_files_event(&files));
 	}
 }
 

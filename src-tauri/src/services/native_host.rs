@@ -96,11 +96,13 @@ impl NativeHost {
 		}
 	}
 
-	fn window(&self) -> Result<WebviewWindow, CallError> {
-		self.app.get_webview_window("main").ok_or_else(|| CallError::message("The window is gone"))
+	/// The window with this id (the ProxyChannel context, `args[0]`).
+	fn window(&self, id: &Json) -> Result<WebviewWindow, CallError> {
+		let label = id.as_u64().and_then(|id| self.app.state::<crate::ipc::Windows>().label(id as u32));
+		label.and_then(|l| self.app.get_webview_window(&l)).ok_or_else(|| CallError::message("The window is gone"))
 	}
 
-	fn show_message_box(&self, options: &Json) -> Result<Json, CallError> {
+	fn show_message_box(&self, parent: &WebviewWindow, options: &Json) -> Result<Json, CallError> {
 		let labels: Vec<String> = options["buttons"].as_array().into_iter().flatten().filter_map(|b| b.as_str().map(str::to_owned)).collect();
 		let cancel_id = options["cancelId"].as_u64().map(|i| i as usize);
 		let (buttons, shown, picked) = message_buttons(&labels, cancel_id);
@@ -117,14 +119,14 @@ impl NativeHost {
 		if let Some(title) = options["title"].as_str() {
 			dialog = dialog.title(title);
 		}
-		let result = dialog.parent(&self.window()?).blocking_show_with_result();
+		let result = dialog.parent(parent).blocking_show_with_result();
 		// shortcut: no checkbox in tauri-plugin-dialog; checkboxChecked is always false.
 		Ok(json!({ "response": answer_index(&shown, &picked, &result, cancel_id), "checkboxChecked": false }))
 	}
 
 	/// A configured file dialog from `defaultPath`, `title` and `filters` of the Electron options.
-	fn file_dialog(&self, options: &Json) -> Result<FileDialogBuilder<tauri::Wry>, CallError> {
-		let mut dialog = self.app.dialog().file().set_parent(&self.window()?);
+	fn file_dialog(&self, parent: &WebviewWindow, options: &Json) -> FileDialogBuilder<tauri::Wry> {
+		let mut dialog = self.app.dialog().file().set_parent(parent);
 		if let Some(title) = options["title"].as_str() {
 			dialog = dialog.set_title(title);
 		}
@@ -149,22 +151,22 @@ impl NativeHost {
 				dialog = dialog.add_filter(*name, extensions);
 			}
 		}
-		Ok(dialog)
+		dialog
 	}
 
-	fn pick(&self, options: &Json, folders: bool, multiple: bool) -> Result<Vec<PathBuf>, CallError> {
-		let dialog = self.file_dialog(options)?;
+	fn pick(&self, parent: &WebviewWindow, options: &Json, folders: bool, multiple: bool) -> Vec<PathBuf> {
+		let dialog = self.file_dialog(parent, options);
 		let picked = match (folders, multiple) {
 			(true, true) => dialog.blocking_pick_folders(),
 			(true, false) => dialog.blocking_pick_folder().map(|p| vec![p]),
 			(false, true) => dialog.blocking_pick_files(),
 			(false, false) => dialog.blocking_pick_file().map(|p| vec![p]),
 		};
-		Ok(picked.into_iter().flatten().filter_map(|p| p.into_path().ok()).collect())
+		picked.into_iter().flatten().filter_map(|p| p.into_path().ok()).collect()
 	}
 
 	/// `pick*AndOpen`: pick, then open what was picked in this window like `doOpenPicked`.
-	fn pick_and_open(&self, options: &Json, folders: bool, multiple: bool, extension: Option<&str>) -> Result<Json, CallError> {
+	fn pick_and_open(&self, window: &WebviewWindow, options: &Json, folders: bool, multiple: bool, extension: Option<&str>) -> Result<Json, CallError> {
 		let mut options = options.clone();
 		if options["title"].as_str().is_none() {
 			options["title"] = json!(match (folders, extension, multiple) {
@@ -177,26 +179,55 @@ impl NativeHost {
 		if let Some(ext) = extension {
 			options["filters"] = json!([{ "name": "Workspace", "extensions": [ext] }]);
 		}
-		let paths = self.pick(&options, folders, multiple)?;
+		let paths = self.pick(window, &options, folders, multiple);
 		if paths.is_empty() {
 			return Ok(Json::Null);
 		}
-		// shortcut: one window, so forceNewWindow is ignored and only the first picked folder opens.
+		// Like upstream's `doOpenPicked`: a folder or workspace replaces this window's unless `forceNewWindow`.
 		if folders || extension.is_some() {
-			self.open_workspace(paths.into_iter().next().unwrap())?;
+			let folder = paths.into_iter().next().unwrap();
+			if options["forceNewWindow"].as_bool() == Some(true) {
+				crate::open_folder(&self.app, folder).map_err(|e| CallError::message(e.to_string()))?;
+			} else {
+				self.open_workspace(window.label(), Some(folder));
+			}
 		} else {
-			let files: Vec<Json> = paths.iter().map(|p| json!({ "fileUri": crate::window_config::file_uri(p) })).collect();
-			self.app.state::<crate::ipc::Windows>().send_focused(&json!({ "channel": "vscode:openFiles", "args": [{ "filesToOpenOrCreate": files }] }));
+			self.app.state::<crate::ipc::Windows>().send_to(window.label(), &open_files_event(&paths));
 		}
 		Ok(Json::Null)
 	}
 
-	/// Replace the window's folder / workspace and reload it.
-	pub(crate) fn open_workspace(&self, path: PathBuf) -> Result<(), CallError> {
-		super::lifecycle::start(&self.app, super::lifecycle::Reason::Load, |app| {
-			*app.state::<crate::window_config::Main>().folder.lock().unwrap() = Some(path);
-			super::lifecycle::reload_window(app);
+	/// Replace the window's folder / workspace (`None`: empty window) and reload it, unless the workbench vetoes.
+	pub(crate) fn open_workspace(&self, label: &str, folder: Option<PathBuf>) {
+		let label = label.to_owned();
+		super::lifecycle::start(&self.app, super::lifecycle::Reason::Load, move |app| {
+			app.state::<crate::ipc::Windows>().set_folder(&label, folder);
+			super::lifecycle::reload_window(app, &label);
 		});
+	}
+
+	/// `openWindow`: upstream `windowsMainService.open` for the API context.
+	fn open_window(&self, window: &WebviewWindow, args: &[Json]) -> Result<(), CallError> {
+		let request = open_request(args);
+		let err = |e: tauri::Error| CallError::message(e.to_string());
+		if request.workspaces.is_empty() && request.files.is_empty() {
+			if request.new_window {
+				crate::open_window(&self.app, None).map_err(err)?;
+			} else {
+				self.open_workspace(window.label(), None);
+			}
+		}
+		for (i, folder) in request.workspaces.into_iter().enumerate() {
+			if i == 0 && !request.new_window {
+				self.open_workspace(window.label(), Some(folder));
+			} else {
+				crate::open_folder(&self.app, folder).map_err(err)?;
+			}
+		}
+		// shortcut: files always open in the calling window (upstream may open them in a new window or the folder's window).
+		if !request.files.is_empty() {
+			self.app.state::<crate::ipc::Windows>().send_to(window.label(), &open_files_event(&request.files));
+		}
 		Ok(())
 	}
 
@@ -205,30 +236,32 @@ impl NativeHost {
 		// `args[0]` is the window id (ProxyChannel context); method arguments start at 1.
 		let arg = |i: usize| args.get(i).cloned().unwrap_or(Json::Null);
 		let str_arg = |i: usize| arg(i).as_str().unwrap_or_default().to_owned();
+		let window = || self.window(&arg(0));
+		let windows = self.app.state::<crate::ipc::Windows>();
+		let open = || windows.labels().into_iter().filter_map(|l| Some((windows.id(&l)?, self.app.get_webview_window(&l)?)));
 		Ok(match command {
 			// Windows
-			"getWindowCount" => json!(1),
-			"getWindows" => json!([{ "id": WINDOW_ID, "title": self.window()?.title().map_err(err)?, "dirty": false }]),
-			"getActiveWindowId" => {
-				if self.window()?.is_focused().map_err(err)? { json!(WINDOW_ID) } else { Json::Null }
-			}
-			"isFullScreen" => json!(self.window()?.is_fullscreen().map_err(err)?),
+			"getWindowCount" => json!(windows.count()),
+			"getWindows" => Json::Array(open().map(|(id, w)| json!({ "id": id, "title": w.title().unwrap_or_default(), "dirty": false })).collect()),
+			"getActiveWindowId" => open().find(|(_, w)| w.is_focused().unwrap_or(false)).map_or(Json::Null, |(id, _)| json!(id)),
+			"openWindow" => none(self.open_window(&window()?, args)?),
+			"isFullScreen" => json!(window()?.is_fullscreen().map_err(err)?),
 			"toggleFullScreen" => {
-				let w = self.window()?;
+				let w = window()?;
 				w.set_fullscreen(!w.is_fullscreen().map_err(err)?).map_err(err)?;
 				Json::Null
 			}
-			"isMaximized" => json!(self.window()?.is_maximized().map_err(err)?),
-			"maximizeWindow" => none(self.window()?.maximize().map_err(err)?),
-			"unmaximizeWindow" => none(self.window()?.unmaximize().map_err(err)?),
-			"minimizeWindow" => none(self.window()?.minimize().map_err(err)?),
-			"focusWindow" | "moveWindowTop" => none(self.window()?.set_focus().map_err(err)?),
-			"isWindowAlwaysOnTop" => json!(self.window()?.is_always_on_top().map_err(err)?),
+			"isMaximized" => json!(window()?.is_maximized().map_err(err)?),
+			"maximizeWindow" => none(window()?.maximize().map_err(err)?),
+			"unmaximizeWindow" => none(window()?.unmaximize().map_err(err)?),
+			"minimizeWindow" => none(window()?.minimize().map_err(err)?),
+			"focusWindow" | "moveWindowTop" => none(window()?.set_focus().map_err(err)?),
+			"isWindowAlwaysOnTop" => json!(window()?.is_always_on_top().map_err(err)?),
 			"toggleWindowAlwaysOnTop" | "setWindowAlwaysOnTop" => {
-				let w = self.window()?;
+				let w = window()?;
 				let on = if command == "toggleWindowAlwaysOnTop" { !w.is_always_on_top().map_err(err)? } else { arg(1).as_bool().unwrap_or(false) };
 				w.set_always_on_top(on).map_err(err)?;
-				self.fire("onDidChangeWindowAlwaysOnTop", json!({ "windowId": WINDOW_ID, "alwaysOnTop": on }));
+				self.fire("onDidChangeWindowAlwaysOnTop", json!({ "windowId": arg(0), "alwaysOnTop": on }));
 				Json::Null
 			}
 			"setMinimumSize" => {
@@ -236,10 +269,10 @@ impl NativeHost {
 					(Some(w), Some(h)) => Some(tauri::LogicalSize::new(w, h)),
 					_ => None,
 				};
-				none(self.window()?.set_min_size(size).map_err(err)?)
+				none(window()?.set_min_size(size).map_err(err)?)
 			}
 			"getCursorScreenPoint" => {
-				let w = self.window()?;
+				let w = window()?;
 				let scale = w.scale_factor().map_err(err)?;
 				let p = w.cursor_position().map_err(err)?.to_logical::<f64>(scale);
 				let display = w.current_monitor().map_err(err)?.map(|m| {
@@ -248,20 +281,25 @@ impl NativeHost {
 				});
 				json!({ "point": { "x": p.x, "y": p.y }, "display": display, "workArea": display })
 			}
-			"closeWindow" => none(self.window()?.close().map_err(err)?),
-			"reload" => none(super::lifecycle::start(&self.app, super::lifecycle::Reason::Reload, super::lifecycle::reload_window)),
+			"closeWindow" => none(window()?.close().map_err(err)?),
+			"reload" => {
+				let label = window()?.label().to_owned();
+				none(super::lifecycle::start(&self.app, super::lifecycle::Reason::Reload, move |app| super::lifecycle::reload_window(app, &label)))
+			}
 			"quit" => none(self.app.exit(0)),
 			// Upstream's `exit` never asks the workbench.
 			"exit" => {
 				self.app.state::<super::lifecycle::Lifecycle>().allow_exit();
 				none(self.app.exit(arg(1).as_i64().unwrap_or(0) as i32))
 			}
-			"relaunch" => none(super::lifecycle::start(&self.app, super::lifecycle::Reason::Quit, |app| {
+			"relaunch" => {
+				// shortcut: the new process reopens only the calling window's folder; reopening every window comes with restore-windows.
+				let folder = windows.folder(window()?.label());
+				none(super::lifecycle::start(&self.app, super::lifecycle::Reason::Quit, move |app| {
 				// Not `app.restart()`: it reuses the startup argv (reopens the startup folder) and the new
 				// process can claim the socket before this one exits. Free the socket, then spawn.
 				let main = app.state::<crate::window_config::Main>();
 				let _ = std::fs::remove_file(main.user_data_dir.join("tenacity.sock"));
-				let folder = main.folder.lock().unwrap().clone();
 				if let Ok(exe) = std::env::current_exe() {
 					if let Err(e) = std::process::Command::new(exe).args(folder).spawn() {
 						eprintln!("tenacity: relaunch failed: {e}");
@@ -269,9 +307,10 @@ impl NativeHost {
 				}
 				app.state::<super::lifecycle::Lifecycle>().allow_exit();
 				app.exit(0)
-			})),
+			}))
+			}
 			"openDevTools" | "toggleDevTools" => {
-				let w = self.window()?;
+				let w = window()?;
 				if command == "toggleDevTools" && w.is_devtools_open() { w.close_devtools() } else { w.open_devtools() }
 				Json::Null
 			}
@@ -296,7 +335,7 @@ impl NativeHost {
 			// shortcut: only diagnostics / issue reporting read these, and both are stripped.
 			"getOSStatistics" => json!({ "totalmem": 0, "freemem": 0, "loadavg": [0, 0, 0] }),
 			"getOSVirtualMachineHint" => json!(0),
-			"getOSColorScheme" => color_scheme(self.window()?.theme().map_err(err)?),
+			"getOSColorScheme" => color_scheme(window()?.theme().map_err(err)?),
 			"hasWSLFeatureInstalled" | "isAdmin" | "isRunningUnderARM64Translation" | "isOnBatteryPower" | "isPowerSaveBlockerStarted" => json!(false),
 			"getSystemIdleState" => json!("unknown"),
 			"getSystemIdleTime" => json!(0),
@@ -310,22 +349,22 @@ impl NativeHost {
 			}
 
 			// Dialogs (tauri-plugin-dialog)
-			"showMessageBox" => self.show_message_box(&arg(1))?,
+			"showMessageBox" => self.show_message_box(&window()?, &arg(1))?,
 			"showOpenDialog" => {
 				let options = arg(1);
 				let properties: Vec<&str> = options["properties"].as_array().into_iter().flatten().filter_map(Json::as_str).collect();
 				// shortcut: tauri-plugin-dialog can't pick files and folders in one panel; files win.
 				let folders = properties.contains(&"openDirectory") && !properties.contains(&"openFile");
-				let paths = self.pick(&options, folders, properties.contains(&"multiSelections"))?;
+				let paths = self.pick(&window()?, &options, folders, properties.contains(&"multiSelections"));
 				json!({ "canceled": paths.is_empty(), "filePaths": paths })
 			}
 			"showSaveDialog" => {
-				let path = self.file_dialog(&arg(1))?.blocking_save_file().and_then(|p| p.into_path().ok());
+				let path = self.file_dialog(&window()?, &arg(1)).blocking_save_file().and_then(|p| p.into_path().ok());
 				json!({ "canceled": path.is_none(), "filePath": path.unwrap_or_default() })
 			}
-			"pickFileFolderAndOpen" | "pickFileAndOpen" => self.pick_and_open(&arg(1), false, true, None)?,
-			"pickFolderAndOpen" => self.pick_and_open(&arg(1), true, false, None)?,
-			"pickWorkspaceAndOpen" => self.pick_and_open(&arg(1), false, false, Some("code-workspace"))?,
+			"pickFileFolderAndOpen" | "pickFileAndOpen" => self.pick_and_open(&window()?, &arg(1), false, true, None)?,
+			"pickFolderAndOpen" => self.pick_and_open(&window()?, &arg(1), true, false, None)?,
+			"pickWorkspaceAndOpen" => self.pick_and_open(&window()?, &arg(1), false, false, Some("code-workspace"))?,
 
 			// Shell (macOS `open`)
 			"openExternal" => json!(std::process::Command::new("open").arg(str_arg(1)).status().is_ok_and(|s| s.success())),
@@ -347,8 +386,8 @@ impl NativeHost {
 			"findFreePort" => json!(find_free_port(arg(1).as_u64().unwrap_or(0) as u16, arg(2).as_u64().unwrap_or(0), arg(4).as_u64().unwrap_or(1).max(1))),
 
 			// shortcut: macOS only, the `tenacity` command symlink in /usr/local/bin.
-			"installShellCommand" => none(self.install_shell_command()?),
-			"uninstallShellCommand" => none(self.uninstall_shell_command()?),
+			"installShellCommand" => none(self.install_shell_command(&window()?)?),
+			"uninstallShellCommand" => none(self.uninstall_shell_command(&window()?)?),
 
 			_ => return Err(CallError::not_implemented("nativeHost", command)),
 		})
@@ -381,13 +420,13 @@ impl NativeHost {
 	}
 
 	/// Asks before the admin prompt; Cancel throws upstream's `CancellationError`.
-	fn confirm_escalation(&self, what: &str) -> Result<(), CallError> {
+	fn confirm_escalation(&self, parent: &WebviewWindow, what: &str) -> Result<(), CallError> {
 		let name = self.app.state::<crate::window_config::Main>().product["nameShort"].as_str().unwrap_or("Tenacity").to_owned();
 		let options = json!({ "type": "info", "message": format!("{name} will now prompt with 'osascript' for Administrator privileges to {what} the shell command."), "buttons": ["OK", "Cancel"] });
-		if self.show_message_box(&options)?["response"] == 1 { Err(CallError::new("Canceled", "Canceled")) } else { Ok(()) }
+		if self.show_message_box(parent, &options)?["response"] == 1 { Err(CallError::new("Canceled", "Canceled")) } else { Ok(()) }
 	}
 
-	fn install_shell_command(&self) -> Result<(), CallError> {
+	fn install_shell_command(&self, parent: &WebviewWindow) -> Result<(), CallError> {
 		let (source, target) = self.shell_command_link()?;
 		if std::fs::canonicalize(&source).is_ok_and(|real| Some(real) == std::fs::canonicalize(&target).ok()) {
 			return Ok(());
@@ -406,7 +445,7 @@ impl NativeHost {
 				if !safe_for_script(&source) || !safe_for_script(&target) {
 					return Err(fail());
 				}
-				self.confirm_escalation("install")?;
+				self.confirm_escalation(parent, "install")?;
 				let script = format!("mkdir -p /usr/local/bin && ln -sf '{}' '{}'", target.display(), source.display());
 				if run_as_admin(&script) { Ok(()) } else { Err(fail()) }
 			}
@@ -414,7 +453,7 @@ impl NativeHost {
 		}
 	}
 
-	fn uninstall_shell_command(&self) -> Result<(), CallError> {
+	fn uninstall_shell_command(&self, parent: &WebviewWindow) -> Result<(), CallError> {
 		let (source, _) = self.shell_command_link()?;
 		match std::fs::remove_file(&source) {
 			Err(e) if e.kind() == std::io::ErrorKind::PermissionDenied => {
@@ -422,7 +461,7 @@ impl NativeHost {
 				if !safe_for_script(&source) {
 					return Err(fail());
 				}
-				self.confirm_escalation("uninstall")?;
+				self.confirm_escalation(parent, "uninstall")?;
 				if run_as_admin(&format!("rm '{}'", source.display())) { Ok(()) } else { Err(fail()) }
 			}
 			Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(()),
@@ -430,6 +469,37 @@ impl NativeHost {
 			Ok(()) => Ok(()),
 		}
 	}
+}
+
+/// The `vscode:openFiles` event for these files.
+pub(crate) fn open_files_event(paths: &[PathBuf]) -> Json {
+	let files: Vec<Json> = paths.iter().map(|p| json!({ "fileUri": crate::window_config::file_uri(p) })).collect();
+	json!({ "channel": "vscode:openFiles", "args": [{ "filesToOpenOrCreate": files }] })
+}
+
+/// What `openWindow` asked for: `openWindow(options)` (an empty window) or `openWindow(toOpen[], options)`.
+#[derive(Debug, PartialEq)]
+struct OpenRequest {
+	/// Folders and `.code-workspace` files, each for its own window.
+	workspaces: Vec<PathBuf>,
+	files: Vec<PathBuf>,
+	/// Open in a new window instead of the calling one.
+	new_window: bool,
+}
+
+/// Parses `[windowId, options]` or `[windowId, toOpen[], options]`. Non-`file:` URIs are skipped.
+fn open_request(args: &[Json]) -> OpenRequest {
+	let (to_open, options) = match args.get(1) {
+		Some(Json::Array(items)) => (items.as_slice(), args.get(2)),
+		options => (&[][..], options),
+	};
+	let flag = |name: &str| options.and_then(|o| o[name].as_bool()).unwrap_or(false);
+	let path = |item: &Json, key: &str| super::file_path(&item[key]).ok();
+	let workspaces = to_open.iter().filter_map(|i| path(i, "folderUri").or_else(|| path(i, "workspaceUri"))).collect();
+	let files = to_open.iter().filter_map(|i| path(i, "fileUri")).collect();
+	// Upstream: an empty window is new unless `forceReuseWindow`; folders reuse the window unless `forceNewWindow` / `preferNewWindow`.
+	let new_window = !flag("forceReuseWindow") && (to_open.is_empty() || flag("forceNewWindow") || flag("preferNewWindow"));
+	OpenRequest { workspaces, files, new_window }
 }
 
 /// Upstream's macOS `mnemonicButtonLabel`: drops `&&` and `(&&X)`.
@@ -565,6 +635,21 @@ fn find_free_port(start: u16, give_up_after: u64, stride: u64) -> u16 {
 #[cfg(test)]
 mod tests {
 	use super::*;
+
+	#[test]
+	fn open_request_parses_both_overloads() {
+		let uri = |p: &str| json!({ "scheme": "file", "path": p });
+		let empty = open_request(&[json!(1), json!({})]);
+		assert_eq!(empty, OpenRequest { workspaces: vec![], files: vec![], new_window: true });
+		assert!(open_request(&[json!(1)]).new_window, "no options: a new empty window");
+		assert!(!open_request(&[json!(1), json!({ "forceReuseWindow": true })]).new_window, "Close Folder empties this window");
+		let to_open = json!([{ "folderUri": uri("/a") }, { "workspaceUri": uri("/w.code-workspace") }, { "fileUri": uri("/f.rs") }, { "folderUri": { "scheme": "vscode-remote", "path": "/r" } }]);
+		let reuse = open_request(&[json!(1), to_open.clone(), json!({})]);
+		assert_eq!(reuse, OpenRequest { workspaces: vec!["/a".into(), "/w.code-workspace".into()], files: vec!["/f.rs".into()], new_window: false });
+		assert!(open_request(&[json!(1), to_open.clone(), json!({ "forceNewWindow": true })]).new_window);
+		assert!(open_request(&[json!(1), to_open.clone(), json!({ "preferNewWindow": true })]).new_window);
+		assert!(!open_request(&[json!(1), to_open, json!({ "forceNewWindow": true, "forceReuseWindow": true })]).new_window);
+	}
 
 	#[test]
 	fn safe_for_script_refuses_quotes_and_backslashes() {

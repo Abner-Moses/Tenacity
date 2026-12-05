@@ -4,7 +4,6 @@
 //! paths of `environmentMainService` / `userDataPath.ts`.
 
 use std::path::{Path, PathBuf};
-use std::sync::Mutex;
 
 use serde_json::{Value, json};
 
@@ -19,9 +18,6 @@ pub struct Main {
 	pub user_data_dir: PathBuf,
 	pub logs_path: PathBuf,
 	pub machine_id: String,
-	/// The folder from the command line (`tenacity <folder>`), if any.
-	/// A folder or a `.code-workspace` file; replaced when the user opens another one.
-	pub folder: Mutex<Option<PathBuf>>,
 }
 
 impl Main {
@@ -31,8 +27,7 @@ impl Main {
 		let logs_path = user_data_dir.join("logs").join(chrono::Local::now().format("%Y%m%dT%H%M%S").to_string());
 		std::fs::create_dir_all(&logs_path)?;
 		let machine_id = machine_id(&user_data_dir)?;
-		let folder = std::env::args().skip(1).find(|a| !a.starts_with('-')).map(std::path::absolute).transpose()?;
-		Ok(Self { app_root, product, user_data_dir, logs_path, machine_id, folder: Mutex::new(folder) })
+		Ok(Self { app_root, product, user_data_dir, logs_path, machine_id })
 	}
 
 	pub fn workbench_html(&self) -> PathBuf {
@@ -102,6 +97,11 @@ impl Main {
 			"os": { "release": release, "hostname": hostname, "arch": crate::node_arch() },
 		})
 	}
+}
+
+/// The folder or `.code-workspace` file from the command line (`tenacity <folder>`), if any.
+pub fn startup_folder() -> std::io::Result<Option<PathBuf>> {
+	std::env::args().skip(1).find(|a| !a.starts_with('-')).map(std::path::absolute).transpose()
 }
 
 /// `UriComponents` of a `file:` URI.
@@ -234,7 +234,7 @@ mod tests {
 		// Node: createHash('md5').update('/some/Path'.toLowerCase()).digest('hex'), the same as `getFolderHash` on macOS.
 		assert_eq!(workspace_id(Path::new("/some/Path")), "c6182edbc8e4bd421532c19d56375555");
 		let dir = std::env::temp_dir().join(format!("tenacity-backup-{}", std::process::id()));
-		let main = Main { app_root: PathBuf::new(), product: json!({}), user_data_dir: dir.clone(), logs_path: PathBuf::new(), machine_id: String::new(), folder: Mutex::new(None) };
+		let main = Main { app_root: PathBuf::new(), product: json!({}), user_data_dir: dir.clone(), logs_path: PathBuf::new(), machine_id: String::new() };
 		let path = main.backup_path(Path::new("/some/Path")).unwrap();
 		assert_eq!(path, dir.join("Backups").join(workspace_id(Path::new("/some/Path"))));
 		assert!(path.is_dir());
