@@ -143,7 +143,6 @@ import './contrib/tasks/browser/taskService.js';
 import './contrib/splash/browser/splash.contribution.js';
 
 // Remote Start Entry for the Web
-import './contrib/remote/browser/remoteStartEntry.contribution.js';
 
 // Process Explorer
 

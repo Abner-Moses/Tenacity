@@ -76,7 +76,7 @@ then run `pnpm run typecheck-client` and work through the errors. Most of the co
       `platform/webContentExtractor`, `extensions/simple-browser`.
 - [x] Screenshot tool: `workbench/contrib/screenshotTool`.
 - [x] Process explorer: `workbench/contrib/processExplorer`, `platform/process`, `workbench/services/process`.
-- [ ] (non-src part done) Remote development: `server/`, `/remote` (server package), `workbench/contrib/remote`,
+- [x] (contrib/remote deleted) Remote development: `server/`, `/remote` (server package), `workbench/contrib/remote`,
       `extensions/vscode-test-resolver`, `/src/server-main.ts`, `/src/server-cli.ts`,
       `/src/bootstrap-server.ts`. **Keep** the local abstractions the core still calls
       (`IRemoteAgentService` returning "no remote", `platform/remote/common` types) until typecheck
