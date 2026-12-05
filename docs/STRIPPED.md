@@ -62,7 +62,7 @@ then run `pnpm run typecheck-client` and work through the errors. Most of the co
       interface with only the null implementation. Thousands of call sites use it and it costs nothing.
 - [x] `platform/dataChannel`, `workbench/services/dataChannel`, `workbench/contrib/{emergencyAlert,share,meteredConnection}`, `platform/meteredConnection`.
 - [x] Issue reporter: `workbench/contrib/issue` (Help → Report Issue becomes a link to our repo).
-- [ ] Enterprise policy: `platform/policy` (native/file managed settings), `workbench/contrib/policyExport`,
+- [x] Enterprise policy: `platform/policy` (native/file managed settings), `workbench/contrib/policyExport`,
       `@vscode/policy-watcher`.
 - [ ] (non-src part done: dev-tunnels, copilot-api, foundry-local-sdk, tas-client dropped; copilot-sdk, 1ds, policy-watcher kept while src imports them) Dependencies tied to these: `@microsoft/dev-tunnels-*`, `@microsoft/copilot-sdk`, `@vscode/copilot-api`, `foundry-local-sdk`.
 - [ ] **Keep:** `extensions/git`, `extensions/git-base`, `extensions/merge-conflict`, and the Extensions view + gallery (Open VSX).

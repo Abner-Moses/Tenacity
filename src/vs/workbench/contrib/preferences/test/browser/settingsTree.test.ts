@@ -14,7 +14,6 @@ import { ConfigurationTarget, IConfigurationOverrides, IConfigurationValue } fro
 import { ConfigurationScope } from '../../../../../platform/configuration/common/configurationRegistry.js';
 import { TestConfigurationService } from '../../../../../platform/configuration/test/common/testConfigurationService.js';
 import { IContextMenuService } from '../../../../../platform/contextview/browser/contextView.js';
-import { IManagedSettingsService, NullManagedSettingsService } from '../../../../../platform/policy/common/copilotManagedSettings.js';
 import { ISetting } from '../../../../services/preferences/common/preferences.js';
 import { SettingsTarget } from '../../browser/preferencesWidgets.js';
 import { AbstractSettingRenderer, ISettingChangeEvent, SettingTreeRenderers } from '../../browser/settingsTree.js';
@@ -24,7 +23,6 @@ import { APPLY_ALL_PROFILES_SETTING } from '../../../../services/configuration/c
 import { IWorkbenchEnvironmentService } from '../../../../services/environment/common/environmentService.js';
 import { mock } from '../../../../../base/test/common/mock.js';
 import { TestContextMenuService, workbenchInstantiationService } from '../../../../test/browser/workbenchTestServices.js';
-import { IManagedSettingsPresentationService, ManagedSettingsPresentationService } from '../../../../services/configuration/common/managedSettingsPresentation.js';
 
 class TestSettingRenderer extends AbstractSettingRenderer {
 	readonly templateId = 'test';
@@ -99,7 +97,6 @@ function createSettingElement(deprecationMessageSeverity: 'warning' | 'info'): S
 		new TestConfigurationService() as unknown as never,
 		false,
 		new class extends mock<IExperimentalSettingsService>() { override hasAssignment() { return false; } }(),
-		new class extends mock<IManagedSettingsPresentationService>() { override getValue() { return undefined; } }(),
 	);
 	element.inspectSelf = () => { };
 	return element;
@@ -134,8 +131,6 @@ suite('SettingsTree renderer', () => {
 			}
 			const instantiationService = workbenchInstantiationService({ configurationService: () => configuration }, store);
 			instantiationService.stub(IWorkbenchEnvironmentService, { isSessionsWindow: true });
-			instantiationService.stub(IManagedSettingsService, new NullManagedSettingsService());
-			instantiationService.stub(IManagedSettingsPresentationService, store.add(instantiationService.createInstance(ManagedSettingsPresentationService)));
 			instantiationService.stub(IExperimentalSettingsService, store.add(new ExperimentalSettingsService()));
 			const contextMenuService = new class extends TestContextMenuService {
 				delegate: Parameters<IContextMenuService['showContextMenu']>[0] | undefined;

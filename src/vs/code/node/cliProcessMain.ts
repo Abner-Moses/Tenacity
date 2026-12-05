@@ -10,7 +10,7 @@ import { isSigPipeError, onUnexpectedError, setUnexpectedErrorHandler } from '..
 import { Disposable } from '../../base/common/lifecycle.js';
 import { Schemas } from '../../base/common/network.js';
 import { isAbsolute, join } from '../../base/common/path.js';
-import { isWindows, isMacintosh, isLinux } from '../../base/common/platform.js';
+import { isWindows } from '../../base/common/platform.js';
 import { cwd } from '../../base/common/process.js';
 import { URI } from '../../base/common/uri.js';
 import { IConfigurationService } from '../../platform/configuration/common/configuration.js';
@@ -38,9 +38,7 @@ import { ServiceCollection } from '../../platform/instantiation/common/serviceCo
 import { ILanguagePackService } from '../../platform/languagePacks/common/languagePacks.js';
 import { NativeLanguagePackService } from '../../platform/languagePacks/node/languagePacks.js';
 import { ConsoleLogger, getLogLevel, ILogger, ILoggerService, ILogService, LogLevel } from '../../platform/log/common/log.js';
-import { FilePolicyService } from '../../platform/policy/common/filePolicyService.js';
 import { IPolicyService, NullPolicyService } from '../../platform/policy/common/policy.js';
-import { NativePolicyService } from '../../platform/policy/node/nativePolicyService.js';
 import product from '../../platform/product/common/product.js';
 import { IProductService } from '../../platform/product/common/productService.js';
 import { IRequestService } from '../../platform/request/common/request.js';
@@ -62,7 +60,6 @@ import { addUNCHostToAllowlist, getUNCHost } from '../../base/node/unc.js';
 import { AllowedExtensionsService } from '../../platform/extensionManagement/common/allowedExtensionsService.js';
 import { IExtensionGalleryManifestService } from '../../platform/extensionManagement/common/extensionGalleryManifest.js';
 import { ExtensionGalleryManifestService } from '../../platform/extensionManagement/common/extensionGalleryManifestService.js';
-import { LINUX_SYSTEM_POLICY_FILE_PATH } from '../../base/common/policy.js';
 
 class CliMain extends Disposable {
 
@@ -160,18 +157,7 @@ class CliMain extends Disposable {
 		fileService.registerProvider(Schemas.vscodeUserData, new FileUserDataProvider(Schemas.file, diskFileSystemProvider, Schemas.vscodeUserData, userDataProfilesService, uriIdentityService, logService));
 
 		// Policy
-		let policyService: IPolicyService | undefined;
-		if (isWindows && productService.win32RegValueName) {
-			policyService = this._register(new NativePolicyService(logService, productService.win32RegValueName));
-		} else if (isMacintosh && productService.darwinBundleIdentifier) {
-			policyService = this._register(new NativePolicyService(logService, productService.darwinBundleIdentifier));
-		} else if (isLinux) {
-			policyService = this._register(new FilePolicyService(URI.file(LINUX_SYSTEM_POLICY_FILE_PATH), fileService, logService));
-		} else if (environmentService.policyFile) {
-			policyService = this._register(new FilePolicyService(environmentService.policyFile, fileService, logService));
-		} else {
-			policyService = new NullPolicyService();
-		}
+		const policyService = new NullPolicyService();
 		services.set(IPolicyService, policyService);
 
 		// Configuration

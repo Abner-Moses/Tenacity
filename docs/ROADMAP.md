@@ -66,7 +66,7 @@ sources leaves `out/` with broken imports. The app then shows an empty window.
     delete the code path that reads the default account (it only served Copilot, entitlements and
     sync). Keep `workbench/services/authentication` (extensions use `vscode.authentication`).
     Find callers: `grep -rl "IDefaultAccountService\|platform/defaultAccount/" src/vs`.
-  - [ ] 1.4c (→ Codex C3) **Policy.** Keep `platform/policy/common/policy.ts` (`IPolicyService`, `NullPolicyService`):
+  - [x] 1.4c (→ Codex C3) **Policy.** Keep `platform/policy/common/policy.ts` (`IPolicyService`, `NullPolicyService`):
     the configuration service needs the interface. Delete the implementations:
     `platform/policy/node/*`, `platform/policy/common/{filePolicyService,fileManagedSettings*,nativeManagedSettingsIpc,managedSettingsFreshness,copilotManagedSettings,multiplexPolicyService,policyIpc}.ts`,
     `workbench/services/policies/*` (account policy gate, managed settings UI). Register

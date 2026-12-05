@@ -1501,7 +1501,6 @@ export default [
 						'@vscode/ripgrep-universal',
 						'@vscode/iconv-lite-umd',
 						'@vscode/native-watchdog',
-						'@vscode/policy-watcher',
 						'@vscode/proxy-agent',
 						'@vscode/spdlog',
 						'@vscode/windows-process-tree',

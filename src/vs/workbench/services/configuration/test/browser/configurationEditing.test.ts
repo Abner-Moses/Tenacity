@@ -41,7 +41,7 @@ import { RemoteAgentService } from '../../../remote/browser/remoteAgentService.j
 import { getSingleFolderWorkspaceIdentifier } from '../../../../../platform/workspaces/common/workspaceIdentifier.js';
 import { InMemoryUserDataProfilesService, IUserDataProfilesService } from '../../../../../platform/userDataProfile/common/userDataProfile.js';
 import { hash } from '../../../../../base/common/hash.js';
-import { FilePolicyService } from '../../../../../platform/policy/common/filePolicyService.js';
+import { FilePolicyService } from '../../../../../platform/policy/test/common/filePolicyService.js';
 import { runWithFakedTimers } from '../../../../../base/test/common/timeTravelScheduler.js';
 import { UserDataProfileService } from '../../../userDataProfile/common/userDataProfileService.js';
 import { IUserDataProfileService } from '../../../userDataProfile/common/userDataProfile.js';

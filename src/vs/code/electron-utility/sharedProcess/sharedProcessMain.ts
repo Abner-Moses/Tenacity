@@ -75,7 +75,6 @@ import { IExtensionsScannerService } from '../../../platform/extensionManagement
 import { ExtensionsScannerService } from '../../../platform/extensionManagement/node/extensionsScannerService.js';
 import { IUserDataProfilesService } from '../../../platform/userDataProfile/common/userDataProfile.js';
 import { IExtensionsProfileScannerService } from '../../../platform/extensionManagement/common/extensionsProfileScannerService.js';
-import { PolicyChannelClient } from '../../../platform/policy/common/policyIpc.js';
 import { IPolicyService, NullPolicyService } from '../../../platform/policy/common/policy.js';
 import { UserDataProfilesService } from '../../../platform/userDataProfile/common/userDataProfileIpc.js';
 import { UserDataProfilesCleaner } from './contrib/userDataProfilesCleaner.js';
@@ -187,7 +186,7 @@ class SharedProcessMain extends Disposable implements IClientConnectionFilter {
 		services.set(IMainProcessService, mainProcessService);
 
 		// Policies
-		const policyService = this.configuration.policiesData ? new PolicyChannelClient(this.configuration.policiesData, mainProcessService.getChannel('policy')) : new NullPolicyService();
+		const policyService = new NullPolicyService();
 		services.set(IPolicyService, policyService);
 
 		// Environment

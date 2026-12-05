@@ -3,15 +3,15 @@
  *  Licensed under the MIT License. See License.txt in the project root for license information.
  *--------------------------------------------------------------------------------------------*/
 
-import { ThrottledDelayer } from '../../../base/common/async.js';
-import { Event } from '../../../base/common/event.js';
-import { Iterable } from '../../../base/common/iterator.js';
-import { PolicyName } from '../../../base/common/policy.js';
-import { isObject } from '../../../base/common/types.js';
-import { URI } from '../../../base/common/uri.js';
-import { FileOperationError, FileOperationResult, IFileService } from '../../files/common/files.js';
-import { ILogService } from '../../log/common/log.js';
-import { AbstractPolicyService, IPolicyService, PolicyValue } from './policy.js';
+import { ThrottledDelayer } from '../../../../base/common/async.js';
+import { Event } from '../../../../base/common/event.js';
+import { Iterable } from '../../../../base/common/iterator.js';
+import { PolicyName } from '../../../../base/common/policy.js';
+import { isObject } from '../../../../base/common/types.js';
+import { URI } from '../../../../base/common/uri.js';
+import { FileOperationError, FileOperationResult, IFileService } from '../../../files/common/files.js';
+import { ILogService } from '../../../log/common/log.js';
+import { AbstractPolicyService, IPolicyService, PolicyValue } from '../../common/policy.js';
 
 function keysDiff<T>(a: Map<string, T>, b: Map<string, T>): string[] {
 	const result: string[] = [];
@@ -25,6 +25,7 @@ function keysDiff<T>(a: Map<string, T>, b: Map<string, T>): string[] {
 	return result;
 }
 
+/** Test-only: lets configuration tests exercise policy-over-setting behaviour from a JSON file. */
 export class FilePolicyService extends AbstractPolicyService implements IPolicyService {
 
 	private readonly throttledDelayer = this._register(new ThrottledDelayer(500));

@@ -46,7 +46,7 @@ import { hash } from '../../../../../base/common/hash.js';
 import { TestProductService } from '../../../../test/common/workbenchTestServices.js';
 import { IUserDataProfilesService, toUserDataProfile, UserDataProfilesService } from '../../../../../platform/userDataProfile/common/userDataProfile.js';
 import { NullPolicyService } from '../../../../../platform/policy/common/policy.js';
-import { FilePolicyService } from '../../../../../platform/policy/common/filePolicyService.js';
+import { FilePolicyService } from '../../../../../platform/policy/test/common/filePolicyService.js';
 import { runWithFakedTimers } from '../../../../../base/test/common/timeTravelScheduler.js';
 import { UserDataProfileService } from '../../../userDataProfile/common/userDataProfileService.js';
 import { IUserDataProfileService } from '../../../userDataProfile/common/userDataProfile.js';

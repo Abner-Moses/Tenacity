@@ -54,7 +54,6 @@ import { DiskFileSystemProvider } from '../services/files/electron-browser/diskF
 import { FileUserDataProvider } from '../../platform/userData/common/fileUserDataProvider.js';
 import { IUserDataProfilesService, reviveProfile } from '../../platform/userDataProfile/common/userDataProfile.js';
 import { UserDataProfilesService } from '../../platform/userDataProfile/common/userDataProfileIpc.js';
-import { INativeManagedSettingsService, IFileManagedSettingsService, IManagedSettingsService, NullFileManagedSettingsService, NullManagedSettingsService, NullNativeManagedSettingsService } from '../../platform/policy/common/copilotManagedSettings.js';
 import { IPolicyService, NullPolicyService } from '../../platform/policy/common/policy.js';
 import { UserDataProfileService } from '../services/userDataProfile/common/userDataProfileService.js';
 import { IUserDataProfileService } from '../services/userDataProfile/common/userDataProfile.js';
@@ -210,9 +209,6 @@ export class DesktopMain extends Disposable {
 
 		// Policies
 		const policyService: IPolicyService = new NullPolicyService();
-		serviceCollection.set(INativeManagedSettingsService, new NullNativeManagedSettingsService());
-		serviceCollection.set(IFileManagedSettingsService, new NullFileManagedSettingsService());
-		serviceCollection.set(IManagedSettingsService, new NullManagedSettingsService());
 		serviceCollection.set(IPolicyService, policyService);
 
 		// Shared Process

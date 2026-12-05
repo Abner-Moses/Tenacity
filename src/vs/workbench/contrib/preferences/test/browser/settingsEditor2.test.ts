@@ -16,12 +16,11 @@ import { DisposableStore, toDisposable } from '../../../../../base/common/lifecy
 import { mock } from '../../../../../base/test/common/mock.js';
 import { ensureNoDisposablesAreLeakedInTestSuite } from '../../../../../base/test/common/utils.js';
 import { ConfigurationTarget, IConfigurationChangeEvent } from '../../../../../platform/configuration/common/configuration.js';
-import { ConfigurationScope, Extensions, IConfigurationNode, IConfigurationRegistry } from '../../../../../platform/configuration/common/configurationRegistry.js';
+import { ConfigurationScope } from '../../../../../platform/configuration/common/configurationRegistry.js';
 import { TestConfigurationService } from '../../../../../platform/configuration/test/common/testConfigurationService.js';
 import { IContextViewService } from '../../../../../platform/contextview/browser/contextView.js';
 import { IExtensionGalleryService, IExtensionManagementService } from '../../../../../platform/extensionManagement/common/extensionManagement.js';
 import { IEditorProgressService, IProgressRunner } from '../../../../../platform/progress/common/progress.js';
-import { IManagedSettingsService } from '../../../../../platform/policy/common/copilotManagedSettings.js';
 import { ExperimentalSettingsService, IExperimentalSettingsService } from '../../../../services/configuration/common/experimentalSettings.js';
 import { IEditorGroupsService } from '../../../../services/editor/common/editorGroupsService.js';
 import { IPreferencesService, ISetting, ISettingsGroup, SettingMatchType } from '../../../../services/preferences/common/preferences.js';
@@ -34,26 +33,9 @@ import { SettingsTree, SettingsTreeFilter, SettingTreeRenderers } from '../../br
 import { parseQuery, SearchResultIdx, SettingsTreeElement, SettingsTreeGroupElement, SettingsTreeModel, SettingsTreeSettingElement } from '../../browser/settingsTreeModels.js';
 import { TOCTree, TOCTreeModel } from '../../browser/tocTree.js';
 import { SettingsTargetsWidget } from '../../browser/preferencesWidgets.js';
-import { IManagedSettingsPresentationService, ManagedSettingsPresentationService } from '../../../../services/configuration/common/managedSettingsPresentation.js';
-import { terminalContribConfiguration } from '../../../terminal/terminalContribExports.js';
-import { Registry } from '../../../../../platform/registry/common/platform.js';
 
 suite('SettingsEditor2', () => {
 	const store = ensureNoDisposablesAreLeakedInTestSuite();
-	const registry = Registry.as<IConfigurationRegistry>(Extensions.Configuration);
-	assert.ok(terminalContribConfiguration);
-	const configurationNode: IConfigurationNode = {
-		id: 'managedEditorPresentationTest',
-		properties: {
-			...Object.fromEntries(Object.entries(terminalContribConfiguration).filter(([, property]) => property.managedSettingsPresentation)),
-			'test.managedGeneric': {
-				type: 'boolean',
-				managedSettingsPresentation: read => read('test.genericPolicy') === false ? false : undefined,
-			},
-		},
-	};
-	suiteSetup(() => registry.registerConfiguration(configurationNode));
-	suiteTeardown(() => registry.deregisterConfigurations([configurationNode]));
 
 	teardown(() => sinon.restore());
 
@@ -66,8 +48,6 @@ suite('SettingsEditor2', () => {
 			}();
 			store.add(configuration.onDidChangeConfigurationEmitter);
 			const assignments = store.add(new ExperimentalSettingsService());
-			const managedSettingsChanged = store.add(new Emitter<void>());
-			const managedSettings: Record<string, boolean | undefined> = {};
 			const instantiationService = workbenchInstantiationService({ configurationService: () => configuration }, store);
 			instantiationService.stub(IPreferencesService, {});
 			instantiationService.stub(IPreferencesSearchService, {});
@@ -75,11 +55,6 @@ suite('SettingsEditor2', () => {
 			instantiationService.stub(IExtensionGalleryService, { isEnabled: () => false });
 			instantiationService.stub(IEditorProgressService, { show: () => new class extends mock<IProgressRunner>() { override done(): void { } }() });
 			instantiationService.stub(IExperimentalSettingsService, assignments);
-			instantiationService.stub(IManagedSettingsService, new class extends mock<IManagedSettingsService>() {
-				override readonly onDidChangeManagedSettings = managedSettingsChanged.event;
-				override getManagedSettingValue(key: string) { return managedSettings[key]; }
-			}());
-			instantiationService.stub(IManagedSettingsPresentationService, store.add(instantiationService.createInstance(ManagedSettingsPresentationService)));
 
 			const editor = store.add(instantiationService.createInstance(class extends SettingsEditor2 {
 				override layout(): void { }
@@ -194,7 +169,7 @@ suite('SettingsEditor2', () => {
 				override readonly source = ConfigurationTarget.USER;
 				override affectsConfiguration(section: string): boolean { return section === key; }
 			}());
-			return { editor, assignments, managedSettings, managedSettingsChanged, searchModel, settings, rebuild, read, tree, settingsModel, treeFilter: instantiationService.createInstance(SettingsTreeFilter, viewState, false), searchInput: input, viewState, changeConfiguration, onDidRender: onDidRender.event, contextViewService: instantiationService.get(IContextViewService) };
+			return { editor, assignments, searchModel, settings, rebuild, read, tree, settingsModel, treeFilter: instantiationService.createInstance(SettingsTreeFilter, viewState, false), searchInput: input, viewState, changeConfiguration, onDidRender: onDidRender.event, contextViewService: instantiationService.get(IContextViewService) };
 		}
 
 		test('configuration changes do not rebuild assignment-filtered results', async () => {
