@@ -20,7 +20,7 @@ import { CLOSE_SAVED_EDITORS_COMMAND_ID, CLOSE_EDITORS_IN_GROUP_COMMAND_ID, CLOS
 import { AutoSaveAfterShortDelayContext } from '../../../services/filesConfiguration/common/filesConfigurationService.js';
 import { WorkbenchListDoubleSelection } from '../../../../platform/list/browser/listService.js';
 import { Schemas } from '../../../../base/common/network.js';
-import { DirtyWorkingCopiesContext, EnterMultiRootWorkspaceSupportContext, HasWebFileSystemAccess, IsSessionsWindowContext, WorkbenchModeContext, WorkbenchStateContext, WorkspaceFolderCountContext, SidebarFocusContext, ActiveEditorCanRevertContext, ActiveEditorContext, ActiveEditorDirtyContext, ResourceContextKey, ActiveEditorAvailableEditorIdsContext, MultipleEditorsSelectedInGroupContext, TwoEditorsSelectedInGroupContext, SelectedEditorsInGroupFileOrUntitledResourceContextKey } from '../../../common/contextkeys.js';
+import { DirtyWorkingCopiesContext, EnterMultiRootWorkspaceSupportContext, HasWebFileSystemAccess, WorkbenchStateContext, WorkspaceFolderCountContext, SidebarFocusContext, ActiveEditorCanRevertContext, ActiveEditorContext, ActiveEditorDirtyContext, ResourceContextKey, ActiveEditorAvailableEditorIdsContext, MultipleEditorsSelectedInGroupContext, TwoEditorsSelectedInGroupContext, SelectedEditorsInGroupFileOrUntitledResourceContextKey } from '../../../common/contextkeys.js';
 import { IsWebContext } from '../../../../platform/contextkey/common/contextkeys.js';
 import { ServicesAccessor } from '../../../../platform/instantiation/common/instantiation.js';
 import { ThemeIcon } from '../../../../base/common/themables.js';
@@ -163,19 +163,10 @@ export const revealInSideBarCommand = {
 };
 
 /**
- * The Agents window shows files in its "Files" view instead of the Explorer view.
- */
-const revealInFilesViewCommand = {
-	id: REVEAL_IN_EXPLORER_COMMAND_ID,
-	title: nls.localize('revealInFilesView', "Reveal in Files View")
-};
-
-/**
  * Appends the reveal command to a menu, labelled after the view it reveals in.
  */
 function appendRevealInSideBarMenuItem(menuId: MenuId, group: string, order: number, when: ContextKeyExpression): void {
-	MenuRegistry.appendMenuItem(menuId, { group, order, command: revealInSideBarCommand, when: ContextKeyExpr.and(when, IsSessionsWindowContext.negate()) });
-	MenuRegistry.appendMenuItem(menuId, { group, order, command: revealInFilesViewCommand, when: ContextKeyExpr.and(when, IsSessionsWindowContext) });
+	MenuRegistry.appendMenuItem(menuId, { group, order, command: revealInSideBarCommand, when: when });
 }
 
 // Editor Title Context Menu
@@ -183,8 +174,7 @@ appendEditorTitleContextMenuItem(SAVE_FILE_COMMAND_ID, SAVE_FILE_LABEL.value, Ac
 appendEditorTitleContextMenuItem(SAVE_FILE_AS_COMMAND_ID, SAVE_FILE_AS_LABEL.value, ActiveEditorDirtyContext, '1_close_save', false, 20);
 appendEditorTitleContextMenuItem(COPY_PATH_COMMAND_ID, copyPathCommand.title, ResourceContextKey.IsFileSystemResource, '1_cutcopypaste', true);
 appendEditorTitleContextMenuItem(COPY_RELATIVE_PATH_COMMAND_ID, copyRelativePathCommand.title, ResourceContextKey.IsFileSystemResource, '1_cutcopypaste', true);
-appendEditorTitleContextMenuItem(revealInSideBarCommand.id, revealInSideBarCommand.title, ContextKeyExpr.and(ResourceContextKey.IsFileSystemResource, IsSessionsWindowContext.negate()), '2_files', false, 1);
-appendEditorTitleContextMenuItem(revealInFilesViewCommand.id, revealInFilesViewCommand.title, ContextKeyExpr.and(ResourceContextKey.IsFileSystemResource, IsSessionsWindowContext), '2_files', false, 1);
+appendEditorTitleContextMenuItem(revealInSideBarCommand.id, revealInSideBarCommand.title, ResourceContextKey.IsFileSystemResource, '2_files', false, 1);
 
 export function appendEditorTitleContextMenuItem(id: string, title: string, when: ContextKeyExpression | undefined, group: string, supportsMultiSelect: boolean, order?: number): void {
 	const precondition = supportsMultiSelect !== true ? MultipleEditorsSelectedInGroupContext.negate() : undefined;
@@ -234,12 +224,12 @@ appendToCommandPalette({
 	id: COPY_PATH_COMMAND_ID,
 	title: nls.localize2('copyPathOfActive', "Copy Path of Active File"),
 	category: Categories.File
-}, IsSessionsWindowContext.negate());
+});
 appendToCommandPalette({
 	id: COPY_RELATIVE_PATH_COMMAND_ID,
 	title: nls.localize2('copyRelativePathOfActive', "Copy Relative Path of Active File"),
 	category: Categories.File
-}, IsSessionsWindowContext.negate());
+});
 
 appendToCommandPalette({
 	id: SAVE_FILE_COMMAND_ID,
@@ -257,19 +247,19 @@ appendToCommandPalette({
 	id: SAVE_ALL_IN_GROUP_COMMAND_ID,
 	title: nls.localize2('saveAllInGroup', "Save All in Group"),
 	category: Categories.File
-}, IsSessionsWindowContext.negate());
+});
 
 appendToCommandPalette({
 	id: SAVE_FILES_COMMAND_ID,
 	title: nls.localize2('saveFiles', "Save All Files"),
 	category: Categories.File
-}, IsSessionsWindowContext.negate());
+});
 
 appendToCommandPalette({
 	id: REVERT_FILE_COMMAND_ID,
 	title: nls.localize2('revert', "Revert File"),
 	category: Categories.File
-}, IsSessionsWindowContext.negate());
+});
 
 appendToCommandPalette({
 	id: COMPARE_WITH_SAVED_COMMAND_ID,
@@ -284,26 +274,26 @@ appendToCommandPalette({
 	id: SAVE_FILE_AS_COMMAND_ID,
 	title: SAVE_FILE_AS_LABEL,
 	category: Categories.File
-}, IsSessionsWindowContext.negate());
+});
 
 appendToCommandPalette({
 	id: NEW_FILE_COMMAND_ID,
 	title: NEW_FILE_LABEL,
 	category: Categories.File
-}, ContextKeyExpr.and(WorkspaceFolderCountContext.notEqualsTo('0'), IsSessionsWindowContext.negate()));
+}, ContextKeyExpr.and(WorkspaceFolderCountContext.notEqualsTo('0')));
 
 appendToCommandPalette({
 	id: NEW_FOLDER_COMMAND_ID,
 	title: NEW_FOLDER_LABEL,
 	category: Categories.File,
 	metadata: { description: nls.localize2('newFolderDescription', "Create a new folder or directory") }
-}, ContextKeyExpr.and(WorkspaceFolderCountContext.notEqualsTo('0'), IsSessionsWindowContext.negate()));
+}, ContextKeyExpr.and(WorkspaceFolderCountContext.notEqualsTo('0')));
 
 appendToCommandPalette({
 	id: NEW_UNTITLED_FILE_COMMAND_ID,
 	title: NEW_UNTITLED_FILE_LABEL,
 	category: Categories.File
-}, IsSessionsWindowContext.negate());
+});
 
 // Menu registration - open editors
 
@@ -641,7 +631,7 @@ MenuRegistry.appendMenuItem(MenuId.ExplorerContext, {
 		id: ADD_ROOT_FOLDER_COMMAND_ID,
 		title: ADD_ROOT_FOLDER_LABEL,
 	},
-	when: ContextKeyExpr.and(ExplorerRootContext, ContextKeyExpr.or(EnterMultiRootWorkspaceSupportContext, WorkbenchStateContext.isEqualTo('workspace')), WorkbenchModeContext.notEqualsTo('agents'))
+	when: ContextKeyExpr.and(ExplorerRootContext, ContextKeyExpr.or(EnterMultiRootWorkspaceSupportContext, WorkbenchStateContext.isEqualTo('workspace')))
 });
 
 MenuRegistry.appendMenuItem(MenuId.ExplorerContext, {
@@ -651,7 +641,7 @@ MenuRegistry.appendMenuItem(MenuId.ExplorerContext, {
 		id: REMOVE_ROOT_FOLDER_COMMAND_ID,
 		title: REMOVE_ROOT_FOLDER_LABEL,
 	},
-	when: ContextKeyExpr.and(ExplorerRootContext, ExplorerFolderContext, ContextKeyExpr.and(WorkspaceFolderCountContext.notEqualsTo('0'), ContextKeyExpr.or(EnterMultiRootWorkspaceSupportContext, WorkbenchStateContext.isEqualTo('workspace'))), WorkbenchModeContext.notEqualsTo('agents'))
+	when: ContextKeyExpr.and(ExplorerRootContext, ExplorerFolderContext, ContextKeyExpr.and(WorkspaceFolderCountContext.notEqualsTo('0'), ContextKeyExpr.or(EnterMultiRootWorkspaceSupportContext, WorkbenchStateContext.isEqualTo('workspace'))))
 });
 
 MenuRegistry.appendMenuItem(MenuId.ExplorerContext, {

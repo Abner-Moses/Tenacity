@@ -500,8 +500,6 @@ export interface INativeWindowConfiguration extends IWindowConfiguration, Native
 	filesToWait?: IPathsToWaitFor;
 
 	os: IOSConfiguration;
-
-	isSessionsWindow?: boolean;
 }
 
 /**

@@ -119,7 +119,6 @@ fn run(db: &mut Connection, command: &str, arg: &Json) -> Result<Value, Error> {
 			db.execute_batch("VACUUM")?;
 			Value::Undefined
 		}
-		// `getFallbackApplicationStorageItems` is only used by the stripped sessions window.
 		_ => return Err(Error::Call(CallError::message(format!("Call not found: {command}")))),
 	})
 }

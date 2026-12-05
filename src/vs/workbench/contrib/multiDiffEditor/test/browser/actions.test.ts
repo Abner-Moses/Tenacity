@@ -16,8 +16,7 @@ import { ITextModel } from '../../../../../editor/common/model.js';
 import { IModelService } from '../../../../../editor/common/services/model.js';
 import { ServicesAccessor } from '../../../../../platform/instantiation/common/instantiation.js';
 import { isISubmenuItem, MenuId, MenuRegistry } from '../../../../../platform/actions/common/actions.js';
-import { AUX_WINDOW_GROUP, IEditorService, PreferredGroup, SIDE_GROUP } from '../../../../services/editor/common/editorService.js';
-import { IWorkbenchEnvironmentService } from '../../../../services/environment/common/environmentService.js';
+import { IEditorService, PreferredGroup, SIDE_GROUP } from '../../../../services/editor/common/editorService.js';
 import { OpenMultiDiffEditorLayoutDebugAction, PositionFileListLeftAction, PositionFileListRightAction, ToggleFileListAction, ViewFileListAsListAction, ViewFileListAsTreeAction } from '../../browser/actions.js';
 import { MultiDiffEditorFilesViewAndPositionMenu } from '../../common/multiDiffEditor.js';
 
@@ -67,7 +66,6 @@ suite('MultiDiffEditor Actions', () => {
 			icon: splitButton.icon,
 			isSplitButton: splitButton.isSplitButton,
 			isAlwaysShown: splitButton.isAlwaysShown,
-			// Not in the Agents window, which offers Toggle Details instead.
 			whenKeys: splitButton.when?.keys().sort(),
 			entries,
 		}, {
@@ -77,7 +75,7 @@ suite('MultiDiffEditor Actions', () => {
 			icon: { id: 'list-flat' },
 			isSplitButton: { excludePrimaryActionFromDropdown: true },
 			isAlwaysShown: true,
-			whenKeys: ['activeEditor', 'isSessionsWindow', 'multiDiffEditorFileListAvailable'],
+			whenKeys: ['activeEditor', 'multiDiffEditorFileListAvailable'],
 			entries: [
 				{ id: 'multiDiffEditor.toggleFileList', title: 'Toggle Files', group: 'navigation', order: 1, hasToggled: true },
 				{ id: 'multiDiffEditor.viewFileListAsList', title: 'View as List', group: '1_view', order: 1, hasToggled: true },
@@ -88,7 +86,7 @@ suite('MultiDiffEditor Actions', () => {
 		});
 	});
 
-	async function getLayoutDebugTargetGroup(isSessionsWindow: boolean): Promise<PreferredGroup | undefined> {
+	async function getLayoutDebugTargetGroup(): Promise<PreferredGroup | undefined> {
 		const onWillDispose = disposables.add(new Emitter<void>());
 		let isDisposed = false;
 		const model = disposables.add(new class extends mock<ITextModel>() {
@@ -129,9 +127,6 @@ suite('MultiDiffEditor Actions', () => {
 				return { languageId: 'jsonl', onDidChange: Event.None };
 			}
 		}();
-		const environmentService = new class extends mock<IWorkbenchEnvironmentService>() {
-			override readonly isSessionsWindow = isSessionsWindow;
-		}();
 		const accessor = {
 			get: (service: unknown) => {
 				if (service === IEditorService) {
@@ -143,9 +138,6 @@ suite('MultiDiffEditor Actions', () => {
 				if (service === ILanguageService) {
 					return languageService;
 				}
-				if (service === IWorkbenchEnvironmentService) {
-					return environmentService;
-				}
 				throw new Error('Unexpected service');
 			},
 		} as ServicesAccessor;
@@ -155,13 +147,7 @@ suite('MultiDiffEditor Actions', () => {
 		return targetGroup;
 	}
 
-	test('opens layout debug in an auxiliary window from the Agents Window', async () => {
-		assert.deepStrictEqual({
-			workbench: await getLayoutDebugTargetGroup(false),
-			agentsWindow: await getLayoutDebugTargetGroup(true),
-		}, {
-			workbench: SIDE_GROUP,
-			agentsWindow: AUX_WINDOW_GROUP,
-		});
+	test('opens layout debug to the side', async () => {
+		assert.strictEqual(await getLayoutDebugTargetGroup(), SIDE_GROUP);
 	});
 });

@@ -12,10 +12,10 @@ import { Emitter, Event } from '../../../../../base/common/event.js';
 import { IWorkspace, IWorkspaceContextService, toWorkspaceFolder, WorkbenchState } from '../../../../../platform/workspace/common/workspace.js';
 import { IWorkbenchEnvironmentService } from '../../../environment/common/environmentService.js';
 import { IStorageService, InMemoryStorageService, StorageScope, StorageTarget } from '../../../../../platform/storage/common/storage.js';
-import { EXTENSIONS_AGENTS_WINDOW_AUTO_ENABLE, EXTENSIONS_AGENTS_WINDOW_AUTO_ENABLE_EXTENSIONS, EXTENSIONS_AGENTS_WINDOW_MANAGEMENT, IExtensionContributions, ExtensionType, IExtension, IExtensionManifest, IExtensionIdentifier } from '../../../../../platform/extensions/common/extensions.js';
+import { IExtensionContributions, ExtensionType, IExtension, IExtensionManifest, IExtensionIdentifier } from '../../../../../platform/extensions/common/extensions.js';
 import { isUndefinedOrNull } from '../../../../../base/common/types.js';
 import { areSameExtensions } from '../../../../../platform/extensionManagement/common/extensionManagementUtil.js';
-import { IConfigurationChangeEvent, IConfigurationService } from '../../../../../platform/configuration/common/configuration.js';
+import { IConfigurationService } from '../../../../../platform/configuration/common/configuration.js';
 import { URI } from '../../../../../base/common/uri.js';
 import { Schemas } from '../../../../../base/common/network.js';
 import { TestConfigurationService } from '../../../../../platform/configuration/test/common/testConfigurationService.js';
@@ -25,10 +25,10 @@ import { ILifecycleService } from '../../../lifecycle/common/lifecycle.js';
 import { INotificationService } from '../../../../../platform/notification/common/notification.js';
 import { TestNotificationService } from '../../../../../platform/notification/test/common/testNotificationService.js';
 import { IHostService } from '../../../host/browser/host.js';
-import { mock, upcastPartial } from '../../../../../base/test/common/mock.js';
+import { mock } from '../../../../../base/test/common/mock.js';
 import { IExtensionBisectService } from '../../browser/extensionBisect.js';
 import { IWorkspaceTrustEnablementService, IWorkspaceTrustManagementService, IWorkspaceTrustRequestService, WorkspaceTrustRequestOptions } from '../../../../../platform/workspace/common/workspaceTrust.js';
-import { EXTENSIONS_SUPPORT_AGENTS_WINDOW, ExtensionManifestPropertiesService, IExtensionManifestPropertiesService } from '../../../extensions/common/extensionManifestPropertiesService.js';
+import { ExtensionManifestPropertiesService, IExtensionManifestPropertiesService } from '../../../extensions/common/extensionManifestPropertiesService.js';
 import { TestContextService, TestProductService, TestWorkspaceTrustEnablementService, TestWorkspaceTrustManagementService } from '../../../../test/common/workbenchTestServices.js';
 import { TestWorkspace, Workspace } from '../../../../../platform/workspace/test/common/testWorkspace.js';
 import { ExtensionManagementService } from '../../common/extensionManagementService.js';
@@ -1278,467 +1278,63 @@ suite('ExtensionEnablementService Test', () => {
 		assert.strictEqual(testObject.getEnablementState(local), EnablementState.DisabledByMalicious);
 	});
 
-	test('test extensions are disabled in sessions window unless they only contribute themes', () => {
-		instantiationService.stub(IWorkbenchEnvironmentService, { isSessionsWindow: true });
+	test('test built-in npm tasks are parsed', () => {
 		testObject = disposableStore.add(new TestExtensionEnablementService(instantiationService));
-
-		const themeOnly = aLocalExtension2('pub.themeOnly', { contributes: aContributes('themes') });
-		const iconTheme = aLocalExtension2('pub.iconTheme', { contributes: aContributes('iconThemes') });
-		const productIconTheme = aLocalExtension2('pub.productIconTheme', { contributes: aContributes('productIconThemes') });
-		const grammar = aLocalExtension2('pub.grammar', { contributes: aContributes('grammars') });
-		const withMain = aLocalExtension2('pub.withMain', { main: 'main.js', contributes: aContributes('themes') });
-		const withBrowser = aLocalExtension2('pub.withBrowser', { browser: 'main.browser.js', contributes: aContributes('themes') });
-		const nonThemeContrib = aLocalExtension2('pub.nonThemeContrib', { contributes: aContributes('commands') });
-		const builtinWithMain = aLocalExtension2('pub.builtinWithMain', { main: 'main.js' }, { type: ExtensionType.System });
-		const builtinWithViews = aLocalExtension('pub.builtinWithViews', aContributes('views'), ExtensionType.System);
-		const builtinWithViewContainers = aLocalExtension('pub.builtinWithViewContainers', aContributes('viewsContainers'), ExtensionType.System);
-		const builtinWithDebuggers = aLocalExtension('pub.builtinWithDebuggers', aContributes('debuggers'), ExtensionType.System);
-		const builtinWithWalkthroughs = aLocalExtension('pub.builtinWithWalkthroughs', aContributes('walkthroughs'), ExtensionType.System);
-		const userNpm = aLocalExtension2('vscode.npm', { main: 'main.js', contributes: aContributes('views') });
-
-		assert.deepStrictEqual([
-			themeOnly,
-			iconTheme,
-			productIconTheme,
-			grammar,
-			withMain,
-			withBrowser,
-			nonThemeContrib,
-			builtinWithMain,
-			builtinWithViews,
-			builtinWithViewContainers,
-			builtinWithDebuggers,
-			builtinWithWalkthroughs,
-			userNpm,
-		].map(ext => testObject.getEnablementState(ext)), [
-			EnablementState.EnabledGlobally,
-			EnablementState.EnabledGlobally,
-			EnablementState.EnabledGlobally,
-			EnablementState.EnabledGlobally,
-			EnablementState.DisabledByEnvironment,
-			EnablementState.DisabledByEnvironment,
-			EnablementState.DisabledByEnvironment,
-			EnablementState.EnabledGlobally,
-			EnablementState.DisabledByEnvironment,
-			EnablementState.DisabledByEnvironment,
-			EnablementState.DisabledByEnvironment,
-			EnablementState.DisabledByEnvironment,
-			EnablementState.DisabledByEnvironment,
-		]);
-	});
-
-	test('test unsupported extensions can be enabled for the sessions window workspace', async () => {
-		await (instantiationService.get(IConfigurationService) as TestConfigurationService).setUserConfiguration(EXTENSIONS_AGENTS_WINDOW_MANAGEMENT, true);
-		instantiationService.stub(IWorkbenchEnvironmentService, { isSessionsWindow: true });
-		testObject = disposableStore.add(new TestExtensionEnablementService(instantiationService));
-		const unsupported = aLocalExtension2('pub.unsupported', { main: 'main.js' });
-		const supported = aLocalExtension2('pub.supported', { contributes: aContributes('themes') });
-		const disabledGlobally = aLocalExtension2('pub.disabledGlobally', { main: 'main.js' });
-		const changed: string[] = [];
-		disposableStore.add(testObject.onEnablementChanged(extensions => changed.push(...extensions.map(e => e.identifier.id))));
-		const snapshot = () => [unsupported, supported, disabledGlobally].map(ext => ({ state: testObject.getEnablementState(ext), canChange: testObject.canChangeWorkspaceEnablement(ext) }));
-
-		await testObject.setEnablement([disabledGlobally], EnablementState.DisabledGlobally);
-		const initial = snapshot();
-		await testObject.setEnablement([unsupported, disabledGlobally], EnablementState.EnabledWorkspace);
-		await testObject.setEnablement([supported], EnablementState.DisabledWorkspace);
-		const toggled = snapshot();
-		await testObject.setEnablement([unsupported], EnablementState.DisabledWorkspace);
-
-		assert.deepStrictEqual({ initial, toggled, disabledAgain: testObject.getEnablementState(unsupported), changed }, {
-			initial: [
-				{ state: EnablementState.DisabledWorkspace, canChange: true },
-				{ state: EnablementState.EnabledGlobally, canChange: true },
-				{ state: EnablementState.DisabledGlobally, canChange: true },
-			],
-			toggled: [
-				{ state: EnablementState.EnabledWorkspace, canChange: true },
-				{ state: EnablementState.DisabledWorkspace, canChange: true },
-				{ state: EnablementState.EnabledWorkspace, canChange: true },
-			],
-			disabledAgain: EnablementState.DisabledWorkspace,
-			changed: ['pub.disabledGlobally', 'pub.unsupported', 'pub.disabledGlobally', 'pub.supported', 'pub.unsupported'],
-		});
-	});
-
-	test('test unsupported built-in extensions cannot be enabled for the sessions window workspace', async () => {
-		await (instantiationService.get(IConfigurationService) as TestConfigurationService).setUserConfiguration(EXTENSIONS_AGENTS_WINDOW_MANAGEMENT, true);
-		instantiationService.stub(IWorkbenchEnvironmentService, { isSessionsWindow: true });
-		testObject = disposableStore.add(new TestExtensionEnablementService(instantiationService));
-		const builtinWithViews = aLocalExtension('pub.builtinWithViews', aContributes('views'), ExtensionType.System);
-
-		const canChange = testObject.canChangeWorkspaceEnablement(builtinWithViews);
-		await testObject.setEnablement([builtinWithViews], EnablementState.EnabledWorkspace);
-
-		assert.deepStrictEqual({ canChange, state: testObject.getEnablementState(builtinWithViews) }, {
-			canChange: false,
-			state: EnablementState.DisabledByEnvironment,
-		});
-	});
-
-	test('test turning off agents window management ignores saved choices and restores them when turned on', async () => {
-		const configurationService = instantiationService.get(IConfigurationService) as TestConfigurationService;
-		await configurationService.setUserConfiguration(EXTENSIONS_AGENTS_WINDOW_MANAGEMENT, true);
-		instantiationService.stub(IWorkbenchEnvironmentService, { isSessionsWindow: true });
-		const unsupported = aLocalExtension2('pub.unsupported', { main: 'main.js' });
-		const supported = aLocalExtension2('pub.supported', { contributes: aContributes('themes') });
-		const builtinWithViews = aLocalExtension('pub.builtinWithViews', aContributes('views'), ExtensionType.System);
-		installed.push(unsupported, supported, builtinWithViews);
-		testObject = disposableStore.add(new TestExtensionEnablementService(instantiationService));
-		await testObject.waitUntilInitialized();
-		await testObject.setEnablement([unsupported], EnablementState.EnabledWorkspace);
-		const changed: string[][] = [];
-		disposableStore.add(testObject.onEnablementChanged(extensions => changed.push(extensions.map(e => e.identifier.id))));
-		const setManagementEnabled = async (enabled: boolean) => {
-			await configurationService.setUserConfiguration(EXTENSIONS_AGENTS_WINDOW_MANAGEMENT, enabled);
-			configurationService.onDidChangeConfigurationEmitter.fire(upcastPartial<IConfigurationChangeEvent>({ affectsConfiguration: (key: string) => key === EXTENSIONS_AGENTS_WINDOW_MANAGEMENT }));
-			return { state: testObject.getEnablementState(unsupported), canChange: testObject.canChangeWorkspaceEnablement(unsupported) };
+		const contributes = {
+			views: { explorer: [{ id: 'npm', name: 'Npm Scripts' }] },
+			taskDefinitions: [{
+				type: 'npm',
+				required: ['script'],
+				properties: { script: { type: 'string' }, path: { type: 'string' } },
+				when: 'shellExecutionSupported'
+			}]
 		};
+		const npm = aLocalExtension2('vscode.npm', {
+			main: './out/npmMain',
+			activationEvents: ['onTaskType:npm'],
+			contributes
+		}, { type: ExtensionType.System });
+		const enabled = filterEnabledExtensions(new NullLogService(), testObject, [toExtensionDescription(npm)], false);
+		const taskDefinitions = ExtensionsRegistry.getExtensionPoints().find(point => point.name === 'taskDefinitions');
+		assert.ok(taskDefinitions);
+		const messages: string[] = [];
+		const reportMessage = (message: string) => { messages.push(message); };
+		const contextKeyService = disposableStore.add(instantiationService.createInstance(ContextKeyService));
+		ShellExecutionSupportedContext.bindTo(contextKeyService).set(true);
 
-		const off = await setManagementEnabled(false);
-		const on = await setManagementEnabled(true);
-
-		assert.deepStrictEqual({ off, on, changed }, {
-			off: { state: EnablementState.DisabledByEnvironment, canChange: false },
-			on: { state: EnablementState.EnabledWorkspace, canChange: true },
-			changed: [['pub.unsupported'], ['pub.unsupported']],
-		});
-	});
-
-	test('test sessions window enables extensions without code while extensions are managed', async () => {
-		const configurationService = instantiationService.get(IConfigurationService) as TestConfigurationService;
-		instantiationService.stub(IWorkbenchEnvironmentService, { isSessionsWindow: true });
-		const skills = aLocalExtension2('pub.skills', { contributes: someContributions({ chatSkills: [{}] }) });
-		const withCode = aLocalExtension2('pub.withCode', { main: 'main.js', contributes: someContributions({ chatSkills: [{}] }) });
-		const theme = aLocalExtension2('pub.theme', { contributes: aContributes('themes') });
-		installed.push(skills, withCode, theme);
-		testObject = disposableStore.add(new TestExtensionEnablementService(instantiationService));
-		await testObject.waitUntilInitialized();
-		const changed: string[][] = [];
-		disposableStore.add(testObject.onEnablementChanged(extensions => changed.push(extensions.map(e => e.identifier.id))));
-		const states = () => [skills, withCode, theme].map(extension => testObject.getEnablementState(extension));
-
-		const unmanaged = states();
-		await configurationService.setUserConfiguration(EXTENSIONS_AGENTS_WINDOW_MANAGEMENT, true);
-		configurationService.onDidChangeConfigurationEmitter.fire(upcastPartial<IConfigurationChangeEvent>({ affectsConfiguration: (key: string) => key === EXTENSIONS_AGENTS_WINDOW_MANAGEMENT }));
-		const managed = states();
-		await testObject.setEnablement([skills], EnablementState.DisabledWorkspace);
-
-		assert.deepStrictEqual({ unmanaged, managed, disabledByUser: testObject.getEnablementState(skills), changed }, {
-			unmanaged: [EnablementState.DisabledByEnvironment, EnablementState.DisabledByEnvironment, EnablementState.EnabledGlobally],
-			managed: [EnablementState.EnabledGlobally, EnablementState.DisabledWorkspace, EnablementState.EnabledGlobally],
-			disabledByUser: EnablementState.DisabledWorkspace,
-			changed: [['pub.skills', 'pub.withCode'], ['pub.skills']],
-		});
-	});
-
-	test('test sessions window automatically enables useful extensions unless users disabled them', async () => {
-		const configurationService = instantiationService.get(IConfigurationService) as TestConfigurationService;
-		await configurationService.setUserConfiguration(EXTENSIONS_AGENTS_WINDOW_MANAGEMENT, true);
-		await configurationService.setUserConfiguration(EXTENSIONS_AGENTS_WINDOW_AUTO_ENABLE, true);
-		instantiationService.stub(IWorkbenchEnvironmentService, { isSessionsWindow: true });
-		testObject = disposableStore.add(new TestExtensionEnablementService(instantiationService));
-		const tools = aLocalExtension2('pub.tools', { main: 'main.js', contributes: someContributions({ languageModelTools: [{}] }) });
-		const toolsWithViews = aLocalExtension2('pub.toolsWithViews', { main: 'main.js', contributes: someContributions({ languageModelTools: [{}], views: { explorer: [{}] } }) });
-		const commandsOnly = aLocalExtension2('pub.commandsOnly', { main: 'main.js', contributes: someContributions({ commands: [{}] }) });
-		const disabledByUser = aLocalExtension2('pub.disabledByUser', { main: 'main.js', contributes: someContributions({ chatSkills: [{}] }) });
-		const disabledGlobally = aLocalExtension2('pub.disabledGlobally', { main: 'main.js', contributes: someContributions({ chatSkills: [{}] }) });
-		const builtinTools = aLocalExtension2('pub.builtinTools', { main: 'main.js', contributes: someContributions({ languageModelTools: [{}], views: { explorer: [{}] } }) }, { type: ExtensionType.System });
-		await testObject.setEnablement([disabledByUser], EnablementState.DisabledWorkspace);
-		await testObject.setEnablement([disabledGlobally], EnablementState.DisabledGlobally);
-
-		assert.deepStrictEqual([tools, toolsWithViews, commandsOnly, disabledByUser, disabledGlobally, builtinTools].map(extension => ({
-			id: extension.identifier.id,
-			state: testObject.getEnablementState(extension),
-			canChange: testObject.canChangeWorkspaceEnablement(extension),
-		})), [
-			{ id: 'pub.tools', state: EnablementState.EnabledGlobally, canChange: true },
-			{ id: 'pub.toolsWithViews', state: EnablementState.DisabledWorkspace, canChange: true },
-			{ id: 'pub.commandsOnly', state: EnablementState.DisabledWorkspace, canChange: true },
-			{ id: 'pub.disabledByUser', state: EnablementState.DisabledWorkspace, canChange: true },
-			{ id: 'pub.disabledGlobally', state: EnablementState.DisabledGlobally, canChange: true },
-			{ id: 'pub.builtinTools', state: EnablementState.DisabledByEnvironment, canChange: false },
-		]);
-	});
-
-	test('test automatic enablement in the sessions window follows its setting and requires extension management', async () => {
-		const configurationService = instantiationService.get(IConfigurationService) as TestConfigurationService;
-		await configurationService.setUserConfiguration(EXTENSIONS_AGENTS_WINDOW_MANAGEMENT, true);
-		await configurationService.setUserConfiguration(EXTENSIONS_AGENTS_WINDOW_AUTO_ENABLE, true);
-		instantiationService.stub(IWorkbenchEnvironmentService, { isSessionsWindow: true });
-		const tools = aLocalExtension2('pub.tools', { main: 'main.js', contributes: someContributions({ languageModelTools: [{}] }) });
-		const enabledByUser = aLocalExtension2('pub.enabledByUser', { main: 'main.js', contributes: someContributions({ chatSkills: [{}] }) });
-		installed.push(tools, enabledByUser);
-		testObject = disposableStore.add(new TestExtensionEnablementService(instantiationService));
-		await testObject.waitUntilInitialized();
-		await testObject.setEnablement([enabledByUser], EnablementState.EnabledWorkspace);
-		const changed: string[][] = [];
-		disposableStore.add(testObject.onEnablementChanged(extensions => changed.push(extensions.map(e => e.identifier.id))));
-		const update = async (key: string, value: boolean) => {
-			await configurationService.setUserConfiguration(key, value);
-			configurationService.onDidChangeConfigurationEmitter.fire(upcastPartial<IConfigurationChangeEvent>({ affectsConfiguration: (affected: string) => affected === key }));
-			return [tools, enabledByUser].map(extension => testObject.getEnablementState(extension));
+		disposableStore.add(toDisposable(() => taskDefinitions.acceptUsers([])));
+		taskDefinitions.acceptUsers(enabled.map(description => ({
+			description,
+			value: contributes.taskDefinitions,
+			collector: new ExtensionMessageCollector(message => reportMessage(message.message), description, 'taskDefinitions')
+		})));
+		const configuration = {
+			version: '2.0.0',
+			tasks: [{ type: 'npm', script: 'build', path: 'client', label: 'npm: build' }]
 		};
+		const result = parse(TestWorkspace.folders[0], undefined, platform, configuration, {
+			status: new ValidationStatus(),
+			info: reportMessage,
+			warn: reportMessage,
+			error: reportMessage,
+			fatal: reportMessage
+		}, TaskConfigSource.TasksJson, contextKeyService);
 
-		const off = await update(EXTENSIONS_AGENTS_WINDOW_AUTO_ENABLE, false);
-		const on = await update(EXTENSIONS_AGENTS_WINDOW_AUTO_ENABLE, true);
-		const withoutManagement = await update(EXTENSIONS_AGENTS_WINDOW_MANAGEMENT, false);
-
-		assert.deepStrictEqual({ off, on, withoutManagement, changed }, {
-			off: [EnablementState.DisabledWorkspace, EnablementState.EnabledWorkspace],
-			on: [EnablementState.EnabledGlobally, EnablementState.EnabledWorkspace],
-			withoutManagement: [EnablementState.DisabledByEnvironment, EnablementState.DisabledByEnvironment],
-			changed: [['pub.tools', 'pub.enabledByUser'], ['pub.tools', 'pub.enabledByUser'], ['pub.tools', 'pub.enabledByUser']],
+		assert.deepStrictEqual({
+			messages,
+			tasks: result.configured.map(task => ({
+				type: task.type,
+				script: task.configures.script,
+				path: task.configures.path,
+				label: task._label
+			}))
+		}, {
+			messages: [],
+			tasks: [{ type: 'npm', script: 'build', path: 'client', label: 'npm: build' }]
 		});
 	});
 
-	test('test automatic enablement in the sessions window notifies the extensions that depend on affected extensions', async () => {
-		const configurationService = instantiationService.get(IConfigurationService) as TestConfigurationService;
-		await configurationService.setUserConfiguration(EXTENSIONS_AGENTS_WINDOW_MANAGEMENT, true);
-		instantiationService.stub(IWorkbenchEnvironmentService, { isSessionsWindow: true });
-		const supported: Partial<IExtensionManifest> = { main: 'main.js', capabilities: { agentsWindow: { supported: true } } };
-		const tools = aLocalExtension2('pub.tools', { main: 'main.js', contributes: someContributions({ languageModelTools: [{}] }) });
-		const dependent = aLocalExtension2('pub.dependent', { ...supported, extensionDependencies: ['pub.tools'] });
-		const transitiveDependent = aLocalExtension2('pub.transitiveDependent', { ...supported, extensionDependencies: ['pub.dependent'] });
-		const unrelated = aLocalExtension2('pub.unrelated', supported);
-		installed.push(tools, dependent, transitiveDependent, unrelated);
-		testObject = disposableStore.add(new TestExtensionEnablementService(instantiationService));
-		await testObject.waitUntilInitialized();
-		const changed: string[][] = [];
-		disposableStore.add(testObject.onEnablementChanged(extensions => changed.push(extensions.map(e => e.identifier.id))));
-		const update = async (value: boolean) => {
-			await configurationService.setUserConfiguration(EXTENSIONS_AGENTS_WINDOW_AUTO_ENABLE, value);
-			configurationService.onDidChangeConfigurationEmitter.fire(upcastPartial<IConfigurationChangeEvent>({ affectsConfiguration: (key: string) => key === EXTENSIONS_AGENTS_WINDOW_AUTO_ENABLE }));
-			return [tools, dependent, transitiveDependent, unrelated].map(extension => testObject.getEnablementState(extension));
-		};
-
-		const on = await update(true);
-		const off = await update(false);
-
-		assert.deepStrictEqual({ on, off, changed }, {
-			on: [EnablementState.EnabledGlobally, EnablementState.EnabledGlobally, EnablementState.EnabledGlobally, EnablementState.EnabledGlobally],
-			off: [EnablementState.DisabledWorkspace, EnablementState.DisabledByExtensionDependency, EnablementState.DisabledByExtensionDependency, EnablementState.EnabledGlobally],
-			changed: [['pub.tools', 'pub.dependent', 'pub.transitiveDependent'], ['pub.tools', 'pub.dependent', 'pub.transitiveDependent']],
-		});
-	});
-
-	test('test automatic enablement in the sessions window enables only listed extensions and disables them again when they are no longer listed', async () => {
-		const configurationService = instantiationService.get(IConfigurationService) as TestConfigurationService;
-		await configurationService.setUserConfiguration(EXTENSIONS_AGENTS_WINDOW_MANAGEMENT, true);
-		await configurationService.setUserConfiguration(EXTENSIONS_AGENTS_WINDOW_AUTO_ENABLE, ['PUB.toolsWithViews', 'pub.disabledByUser']);
-		instantiationService.stub(IWorkbenchEnvironmentService, { isSessionsWindow: true });
-		const tools = aLocalExtension2('pub.tools', { main: 'main.js', contributes: someContributions({ languageModelTools: [{}] }) });
-		const toolsWithViews = aLocalExtension2('pub.toolsWithViews', { main: 'main.js', contributes: someContributions({ languageModelTools: [{}], views: { explorer: [{}] } }) });
-		const disabledByUser = aLocalExtension2('pub.disabledByUser', { main: 'main.js', contributes: someContributions({ chatSkills: [{}] }) });
-		installed.push(tools, toolsWithViews, disabledByUser);
-		testObject = disposableStore.add(new TestExtensionEnablementService(instantiationService));
-		await testObject.waitUntilInitialized();
-		await testObject.setEnablement([disabledByUser], EnablementState.DisabledWorkspace);
-		const changed: string[][] = [];
-		disposableStore.add(testObject.onEnablementChanged(extensions => changed.push(extensions.map(e => e.identifier.id))));
-		const getStates = () => [tools, toolsWithViews, disabledByUser].map(extension => testObject.getEnablementState(extension));
-		const update = async (value: boolean | string[]) => {
-			await configurationService.setUserConfiguration(EXTENSIONS_AGENTS_WINDOW_AUTO_ENABLE, value);
-			configurationService.onDidChangeConfigurationEmitter.fire(upcastPartial<IConfigurationChangeEvent>({ affectsConfiguration: (key: string) => key === EXTENSIONS_AGENTS_WINDOW_AUTO_ENABLE }));
-			return getStates();
-		};
-
-		const listed = getStates();
-		const relisted = await update(['pub.tools']);
-		const useful = await update(true);
-		const none = await update([]);
-
-		const all = ['pub.tools', 'pub.toolsWithViews', 'pub.disabledByUser'];
-		assert.deepStrictEqual({ listed, relisted, useful, none, changed }, {
-			listed: [EnablementState.DisabledWorkspace, EnablementState.EnabledGlobally, EnablementState.DisabledWorkspace],
-			relisted: [EnablementState.EnabledGlobally, EnablementState.DisabledWorkspace, EnablementState.DisabledWorkspace],
-			useful: [EnablementState.EnabledGlobally, EnablementState.DisabledWorkspace, EnablementState.DisabledWorkspace],
-			none: [EnablementState.DisabledWorkspace, EnablementState.DisabledWorkspace, EnablementState.DisabledWorkspace],
-			changed: [all, all, all],
-		});
-	});
-
-	test('test automatic enablement in the sessions window follows the values set for single extensions', async () => {
-		const configurationService = instantiationService.get(IConfigurationService) as TestConfigurationService;
-		await configurationService.setUserConfiguration(EXTENSIONS_AGENTS_WINDOW_MANAGEMENT, true);
-		instantiationService.stub(IWorkbenchEnvironmentService, { isSessionsWindow: true });
-		const tools = aLocalExtension2('pub.tools', { main: 'main.js', contributes: someContributions({ languageModelTools: [{}] }) });
-		const toolsWithViews = aLocalExtension2('pub.toolsWithViews', { main: 'main.js', contributes: someContributions({ languageModelTools: [{}], views: { explorer: [{}] } }) });
-		const disabledByUser = aLocalExtension2('pub.disabledByUser', { main: 'main.js', contributes: someContributions({ chatSkills: [{}] }) });
-		installed.push(tools, toolsWithViews, disabledByUser);
-		testObject = disposableStore.add(new TestExtensionEnablementService(instantiationService));
-		await testObject.waitUntilInitialized();
-		await testObject.setEnablement([disabledByUser], EnablementState.DisabledWorkspace);
-		const changed: string[][] = [];
-		disposableStore.add(testObject.onEnablementChanged(extensions => changed.push(extensions.map(e => e.identifier.id))));
-		const update = async (value: Record<string, boolean>) => {
-			await configurationService.setUserConfiguration(EXTENSIONS_AGENTS_WINDOW_AUTO_ENABLE_EXTENSIONS, value);
-			configurationService.onDidChangeConfigurationEmitter.fire(upcastPartial<IConfigurationChangeEvent>({ affectsConfiguration: (key: string) => key === EXTENSIONS_AGENTS_WINDOW_AUTO_ENABLE_EXTENSIONS }));
-			return [tools, toolsWithViews, disabledByUser].map(extension => testObject.getEnablementState(extension));
-		};
-
-		const enabled = await update({ 'PUB.toolsWithViews': true, 'pub.disabledByUser': true });
-		const disabled = await update({ 'pub.toolsWithViews': false });
-
-		const all = ['pub.tools', 'pub.toolsWithViews', 'pub.disabledByUser'];
-		assert.deepStrictEqual({ enabled, disabled, changed }, {
-			enabled: [EnablementState.DisabledWorkspace, EnablementState.EnabledGlobally, EnablementState.DisabledWorkspace],
-			disabled: [EnablementState.DisabledWorkspace, EnablementState.DisabledWorkspace, EnablementState.DisabledWorkspace],
-			changed: [all, all],
-		});
-	});
-
-	for (const isSessionsWindow of [false, true]) {
-		test(`test built-in npm tasks are parsed in ${isSessionsWindow ? 'sessions' : 'editor'} window`, () => {
-			instantiationService.stub(IWorkbenchEnvironmentService, { isSessionsWindow });
-			testObject = disposableStore.add(new TestExtensionEnablementService(instantiationService));
-			const contributes = {
-				views: { explorer: [{ id: 'npm', name: 'Npm Scripts' }] },
-				taskDefinitions: [{
-					type: 'npm',
-					required: ['script'],
-					properties: { script: { type: 'string' }, path: { type: 'string' } },
-					when: 'shellExecutionSupported'
-				}]
-			};
-			const npm = aLocalExtension2('vscode.npm', {
-				main: './out/npmMain',
-				capabilities: { agentsWindow: { supported: true } },
-				activationEvents: ['onTaskType:npm'],
-				contributes
-			}, { type: ExtensionType.System });
-			const enabled = filterEnabledExtensions(new NullLogService(), testObject, [toExtensionDescription(npm)], false);
-			const taskDefinitions = ExtensionsRegistry.getExtensionPoints().find(point => point.name === 'taskDefinitions');
-			assert.ok(taskDefinitions);
-			const messages: string[] = [];
-			const reportMessage = (message: string) => { messages.push(message); };
-			const contextKeyService = disposableStore.add(instantiationService.createInstance(ContextKeyService));
-			ShellExecutionSupportedContext.bindTo(contextKeyService).set(true);
-
-			disposableStore.add(toDisposable(() => taskDefinitions.acceptUsers([])));
-			taskDefinitions.acceptUsers(enabled.map(description => ({
-				description,
-				value: contributes.taskDefinitions,
-				collector: new ExtensionMessageCollector(message => reportMessage(message.message), description, 'taskDefinitions')
-			})));
-			const configuration = {
-				version: '2.0.0',
-				tasks: [{ type: 'npm', script: 'build', path: 'client', label: 'npm: build' }]
-			};
-			const result = parse(TestWorkspace.folders[0], undefined, platform, configuration, {
-				status: new ValidationStatus(),
-				info: reportMessage,
-				warn: reportMessage,
-				error: reportMessage,
-				fatal: reportMessage
-			}, TaskConfigSource.TasksJson, contextKeyService);
-
-			assert.deepStrictEqual({
-				messages,
-				tasks: result.configured.map(task => ({
-					type: task.type,
-					script: task.configures.script,
-					path: task.configures.path,
-					label: task._label
-				}))
-			}, {
-				messages: [],
-				tasks: [{ type: 'npm', script: 'build', path: 'client', label: 'npm: build' }]
-			});
-		});
-	}
-
-	for (const [scope, state] of [['globally', EnablementState.DisabledGlobally], ['for workspace', EnablementState.DisabledWorkspace]] as const) {
-		test(`test built-in npm can be disabled ${scope} in sessions window`, async () => {
-			instantiationService.stub(IWorkbenchEnvironmentService, { isSessionsWindow: true });
-			testObject = disposableStore.add(new TestExtensionEnablementService(instantiationService));
-			const npm = aLocalExtension2('vscode.npm', {
-				main: './out/npmMain',
-				capabilities: { agentsWindow: { supported: true } },
-				contributes: aContributes('views')
-			}, { type: ExtensionType.System });
-
-			await testObject.setEnablement([npm], state);
-
-			assert.strictEqual(testObject.getEnablementState(npm), state);
-		});
-	}
-
-	test('test agents window declarations without the proposal', () => {
-		instantiationService.stub(IWorkbenchEnvironmentService, { isSessionsWindow: true });
-		testObject = disposableStore.add(new TestExtensionEnablementService(instantiationService));
-
-		const builtinSupported = aLocalExtension2('pub.builtinSupported', { main: 'main.js', capabilities: { agentsWindow: { supported: true } }, contributes: aContributes('views') }, { type: ExtensionType.System });
-		const builtinUnsupported = aLocalExtension2('pub.builtinUnsupported', { capabilities: { agentsWindow: { supported: false } }, contributes: aContributes('themes') }, { type: ExtensionType.System });
-		const userSupported = aLocalExtension2('pub.userSupported', { main: 'main.js', capabilities: { agentsWindow: { supported: true } }, contributes: aContributes('views') });
-		const userUnsupported = aLocalExtension2('pub.userUnsupported', { capabilities: { agentsWindow: { supported: false } }, contributes: aContributes('themes') });
-		const userWithoutCapability = aLocalExtension2('pub.userWithoutCapability', { main: 'main.js', contributes: aContributes('views') });
-
-		assert.deepStrictEqual([builtinSupported, builtinUnsupported, userSupported, userUnsupported, userWithoutCapability].map(ext => testObject.getEnablementState(ext)), [
-			EnablementState.EnabledGlobally,
-			EnablementState.DisabledByEnvironment,
-			EnablementState.EnabledGlobally,
-			EnablementState.DisabledByEnvironment,
-			EnablementState.DisabledByEnvironment,
-		]);
-	});
-
-	test('test configured extensions are enabled in sessions window', async () => {
-		await (instantiationService.get(IConfigurationService) as TestConfigurationService).setUserConfiguration(EXTENSIONS_SUPPORT_AGENTS_WINDOW, { 'pub.withMain': true, 'pub.nonThemeContrib': true });
-		instantiationService.stub(IWorkbenchEnvironmentService, { isSessionsWindow: true });
-		testObject = disposableStore.add(new TestExtensionEnablementService(instantiationService));
-
-		const withMain = aLocalExtension2('pub.withMain', { main: 'main.js', contributes: aContributes('themes') });
-		const nonThemeContrib = aLocalExtension2('pub.nonThemeContrib', { contributes: aContributes('commands') });
-		const withBrowser = aLocalExtension2('pub.withBrowser', { browser: 'main.browser.js', contributes: aContributes('themes') });
-
-		assert.deepStrictEqual([withMain, nonThemeContrib, withBrowser].map(ext => testObject.getEnablementState(ext)), [
-			EnablementState.EnabledGlobally,
-			EnablementState.EnabledGlobally,
-			EnablementState.DisabledByEnvironment,
-		]);
-	});
-
-	for (const isSessionsWindow of [false, true]) {
-		for (const managementEnabled of [false, true]) {
-			test(`test product allow-listed opt-out in ${isSessionsWindow ? 'sessions' : 'editor'} window with extension management ${managementEnabled ? 'enabled' : 'disabled'}`, async () => {
-				const configurationService = instantiationService.get(IConfigurationService) as TestConfigurationService;
-				await configurationService.setUserConfiguration(EXTENSIONS_SUPPORT_AGENTS_WINDOW, { 'vue.volar': false, 'PUB.enabled': true });
-				await configurationService.setUserConfiguration(EXTENSIONS_AGENTS_WINDOW_MANAGEMENT, managementEnabled);
-				await configurationService.setUserConfiguration(EXTENSIONS_AGENTS_WINDOW_AUTO_ENABLE, true);
-				instantiationService.stub(IWorkbenchEnvironmentService, { isSessionsWindow });
-				instantiationService.stub(IExtensionManifestPropertiesService, disposableStore.add(new ExtensionManifestPropertiesService(
-					{ ...TestProductService, sessionsWindowAllowedExtensions: ['Vue.volar', 'Pub.Allowed', 'Pub.Enabled', 'Pub.Disabled'] },
-					configurationService, new TestWorkspaceTrustEnablementService(), new NullLogService()
-				)));
-				testObject = disposableStore.add(new TestExtensionEnablementService(instantiationService));
-				const optedOut = aLocalExtension2('Vue.volar', { main: 'main.js', contributes: aContributes('grammars') });
-				const allowed = aLocalExtension2('pub.allowed', { main: 'main.js' });
-				const enabled = aLocalExtension2('pub.enabled', { main: 'main.js' });
-				const disabled = aLocalExtension2('pub.disabled', { main: 'main.js' });
-				await testObject.setEnablement([disabled], EnablementState.DisabledGlobally);
-
-				assert.deepStrictEqual([optedOut, allowed, enabled, disabled].map(ext => testObject.getEnablementState(ext)), [
-					isSessionsWindow ? (managementEnabled ? EnablementState.DisabledWorkspace : EnablementState.DisabledByEnvironment) : EnablementState.EnabledGlobally,
-					EnablementState.EnabledGlobally,
-					EnablementState.EnabledGlobally,
-					EnablementState.DisabledGlobally,
-				]);
-			});
-		}
-	}
-
-	test('test extensions declaring agents window support can still be disabled by the user', async () => {
-		instantiationService.stub(IWorkbenchEnvironmentService, { isSessionsWindow: true });
-		testObject = disposableStore.add(new TestExtensionEnablementService(instantiationService));
-
-		const supported = aLocalExtension2('pub.supported', { main: 'main.js', capabilities: { agentsWindow: { supported: true } } });
-		await testObject.setEnablement([supported], EnablementState.DisabledGlobally);
-
-		assert.strictEqual(testObject.getEnablementState(supported), EnablementState.DisabledGlobally);
-	});
-
-	test('test extensions are not disabled in non-sessions window', () => {
+	test('test extensions are not disabled by their entry points', () => {
 		const withMain = aLocalExtension2('pub.withMain', { main: 'main.js' });
 		const withBrowser = aLocalExtension2('pub.withBrowser', { browser: 'main.browser.js' });
 		const commandContrib = aLocalExtension2('pub.commands', { contributes: aContributes('commands') });
@@ -1800,11 +1396,6 @@ function aContributes(...points: Array<keyof IExtensionContributions>): IExtensi
 		result[point] = [];
 	}
 	return result as IExtensionContributions;
-}
-
-/** Contributions with content, for rules that ignore empty contribution points. */
-function someContributions(contributions: Record<string, unknown>): IExtensionContributions {
-	return contributions as IExtensionContributions;
 }
 
 function aLocalExtension2(id: string, manifest: Partial<IExtensionManifest> = {}, properties: IStringDictionary<unknown> = {}): ILocalExtension {

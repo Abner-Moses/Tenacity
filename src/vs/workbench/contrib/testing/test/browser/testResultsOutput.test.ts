@@ -22,7 +22,6 @@ import { TestConfigurationService } from '../../../../../platform/configuration/
 import { TestColorTheme } from '../../../../../platform/theme/test/common/testThemeService.js';
 import { MODERN_SIDE_BAR_BACKGROUND, PANEL_BACKGROUND, SIDE_BAR_BACKGROUND } from '../../../../common/theme.js';
 import { IViewDescriptorService, ViewContainerLocation } from '../../../../common/views.js';
-import { IWorkbenchEnvironmentService } from '../../../../services/environment/common/environmentService.js';
 import { LayoutSettings } from '../../../../services/layout/browser/layoutService.js';
 import { IDetachedTerminalInstance, IDetachedXTermOptions, IDetachedXtermTerminal, ITerminalService } from '../../../terminal/browser/terminal.js';
 import { writeP } from '../../../terminal/browser/terminalTestHelpers.js';
@@ -96,7 +95,6 @@ suite('Testing output terminal', () => {
 			new class extends mock<IViewDescriptorService>() { override getViewLocationById = () => viewLocation; },
 			new class extends mock<IWorkspaceContextService>() { override getWorkspace = () => (testIWorkspace({ id: 'workspace', folders: [] })); },
 			configurationService,
-			new class extends mock<IWorkbenchEnvironmentService>() { override isSessionsWindow = false; },
 		));
 		result = store.add(new LiveTestResult('result', false, { group: TestRunProfileBitset.Run, targets: [] }, 0, NullTelemetryService));
 		result.addTask({ id: 'task', name: 'task', running: true, ctrlId: 'ctrl' });

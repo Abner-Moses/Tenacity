@@ -162,7 +162,6 @@ export class NativeWorkbenchEnvironmentService extends AbstractNativeEnvironment
 	get filesToWait(): IPathsToWaitFor | undefined { return this.configuration.filesToWait; }
 
 	@memoize
-	get isSessionsWindow(): boolean { return !!this.configuration.isSessionsWindow; }
 
 	@memoize
 	get sessionTitle(): string | undefined {

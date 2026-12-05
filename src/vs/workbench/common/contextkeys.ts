@@ -22,7 +22,7 @@ import { DEFAULT_EDITOR_ASSOCIATION, EditorResourceAccessor, isDiffEditorInput }
 
 export const WorkbenchStateContext = new RawContextKey<string>('workbenchState', undefined, { type: 'string', description: localize('workbenchState', "The kind of workspace opened in the window, either 'empty' (no workspace), 'folder' (single folder) or 'workspace' (multi-root workspace)") });
 export const WorkbenchScopeContext = new RawContextKey<string>('workbenchScope', undefined, { type: 'string', description: localize('workbenchScope', "The scope of the window, either 'workspace' (its own folders and their sessions) or 'all' (all sessions, with folders following the focused session)") });
-export const WorkbenchModeContext = new RawContextKey<string>('workbenchMode', undefined, { type: 'string', description: localize('workbenchMode', "The mode of the window, either 'editor' (the editor experience) or 'agents' (the agents experience)") });
+export const WorkbenchModeContext = new RawContextKey<string>('workbenchMode', undefined, { type: 'string', description: localize('workbenchMode', "The mode of the window, always 'editor'") });
 export const WorkspaceFolderCountContext = new RawContextKey<number>('workspaceFolderCount', 0, localize('workspaceFolderCount', "The number of root folders in the workspace"));
 
 export const OpenFolderWorkspaceSupportContext = new RawContextKey<boolean>('openFolderWorkspaceSupport', true, true);
@@ -37,7 +37,6 @@ export const VirtualWorkspaceContext = new RawContextKey<string>('virtualWorkspa
 export const WorkspaceHasVirtualContentContext = new RawContextKey<boolean>('workspaceHasVirtualContent', false, localize('workspaceHasVirtualContent', "Whether the workspace contains any virtual folders, or has a virtual configuration and no folders."));
 export const TemporaryWorkspaceContext = new RawContextKey<boolean>('temporaryWorkspace', false, localize('temporaryWorkspace', "The scheme of the current workspace is from a temporary file system."));
 
-export const IsSessionsWindowContext = new RawContextKey<boolean>('isSessionsWindow', false, localize('isSessionsWindow', "Whether the current window is a agent sessions window."));
 export const IsPhoneLayoutContext = new RawContextKey<boolean>('sessionsIsPhoneLayout', false, localize('sessionsIsPhoneLayout', "Whether the current layout is the phone layout"));
 
 export const HasWebFileSystemAccess = new RawContextKey<boolean>('hasWebFileSystemAccess', false, true); // Support for FileSystemAccess web APIs (https://wicg.github.io/file-system-access)

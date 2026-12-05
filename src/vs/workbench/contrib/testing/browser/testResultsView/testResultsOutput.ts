@@ -37,7 +37,6 @@ import { CALL_STACK_WIDGET_HEADER_HEIGHT } from '../../../debug/browser/callStac
 import { DetachedProcessInfo } from '../../../terminal/browser/detachedTerminal.js';
 import { IDetachedTerminalInstance, ITerminalService } from '../../../terminal/browser/terminal.js';
 import { getTerminalSideBarBackground } from '../../../terminal/browser/terminalInstance.js';
-import { IWorkbenchEnvironmentService } from '../../../../services/environment/common/environmentService.js';
 import { getXtermScaledDimensions } from '../../../terminal/browser/xterm/xtermTerminal.js';
 import { TERMINAL_BACKGROUND_COLOR } from '../../../terminal/common/terminalColorRegistry.js';
 import { Testing } from '../../common/constants.js';
@@ -439,7 +438,6 @@ export class TerminalMessagePeek extends Disposable implements IPeekOutputRender
 		@IViewDescriptorService private readonly viewDescriptorService: IViewDescriptorService,
 		@IWorkspaceContextService private readonly workspaceContext: IWorkspaceContextService,
 		@IConfigurationService private readonly configurationService: IConfigurationService,
-		@IWorkbenchEnvironmentService private readonly environmentService: IWorkbenchEnvironmentService,
 	) {
 		super();
 	}
@@ -485,7 +483,7 @@ export class TerminalMessagePeek extends Disposable implements IPeekOutputRender
 					const location = this.viewDescriptorService.getViewLocationById(Testing.ResultsViewId);
 					return location === ViewContainerLocation.Panel
 						? theme.getColor(PANEL_BACKGROUND)
-						: getTerminalSideBarBackground(theme, this.configurationService, this.environmentService);
+						: getTerminalSideBarBackground(theme, this.configurationService);
 				},
 			}
 		});

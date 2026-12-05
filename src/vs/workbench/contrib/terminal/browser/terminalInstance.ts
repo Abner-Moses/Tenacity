@@ -2991,7 +2991,6 @@ export class TerminalInstanceColorProvider implements IXtermColorProvider {
 		private readonly _target: IReference<TerminalLocation | undefined>,
 		@IViewDescriptorService private readonly _viewDescriptorService: IViewDescriptorService,
 		@IConfigurationService private readonly _configurationService: IConfigurationService,
-		@IWorkbenchEnvironmentService private readonly _environmentService: IWorkbenchEnvironmentService,
 	) {
 	}
 
@@ -3007,7 +3006,7 @@ export class TerminalInstanceColorProvider implements IXtermColorProvider {
 		if (location === ViewContainerLocation.Panel) {
 			return theme.getColor(PANEL_BACKGROUND);
 		}
-		return getTerminalSideBarBackground(theme, this._configurationService, this._environmentService);
+		return getTerminalSideBarBackground(theme, this._configurationService);
 	}
 }
 
@@ -3015,8 +3014,8 @@ export class TerminalInstanceColorProvider implements IXtermColorProvider {
  * Resolves the background of a terminal hosted in a side bar, following the
  * Modern UI side bar background when it is enabled.
  */
-export function getTerminalSideBarBackground(theme: IColorTheme, configurationService: IConfigurationService, environmentService: IWorkbenchEnvironmentService): Color | undefined {
-	if (!environmentService.isSessionsWindow && configurationService.getValue<boolean>(LayoutSettings.MODERN_UI) === true) {
+export function getTerminalSideBarBackground(theme: IColorTheme, configurationService: IConfigurationService): Color | undefined {
+	if (configurationService.getValue<boolean>(LayoutSettings.MODERN_UI) === true) {
 		return getModernSideBarBackground(theme) ?? theme.getColor(SIDE_BAR_BACKGROUND);
 	}
 	return theme.getColor(SIDE_BAR_BACKGROUND);

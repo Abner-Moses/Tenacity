@@ -20,7 +20,6 @@ import { AbstractSettingRenderer, ISettingChangeEvent, SettingTreeRenderers } fr
 import { SettingsTreeElement, SettingsTreeGroupElement, SettingsTreeModel, SettingsTreeSettingElement } from '../../browser/settingsTreeModels.js';
 import { ExperimentalSettingsService, IExperimentalSettingsService } from '../../../../services/configuration/common/experimentalSettings.js';
 import { APPLY_ALL_PROFILES_SETTING } from '../../../../services/configuration/common/configuration.js';
-import { IWorkbenchEnvironmentService } from '../../../../services/environment/common/environmentService.js';
 import { mock } from '../../../../../base/test/common/mock.js';
 import { TestContextMenuService, workbenchInstantiationService } from '../../../../test/browser/workbenchTestServices.js';
 
@@ -95,7 +94,6 @@ function createSettingElement(deprecationMessageSeverity: 'warning' | 'info'): S
 		{ extensionRecommendations: undefined } as never,
 		{ currentProfile: { isDefault: true } } as never,
 		new TestConfigurationService() as unknown as never,
-		false,
 		new class extends mock<IExperimentalSettingsService>() { override hasAssignment() { return false; } }(),
 	);
 	element.inspectSelf = () => { };
@@ -106,11 +104,11 @@ suite('SettingsTree renderer', () => {
 	const store = ensureNoDisposablesAreLeakedInTestSuite();
 
 	suite('array overrides', () => {
-		function renderArray(settingsTarget: SettingsTarget, defaultValue: string[], inherited = false) {
+		function renderArray(settingsTarget: SettingsTarget, defaultValue: string[]) {
 			const key = 'terminal.integrated.commandsToSkipShell';
 			const userValue = [...defaultValue, '-workbench.action.quickOpen'];
 			const defaults = new TestConfigurationService({ [key]: defaultValue });
-			const scoped = new TestConfigurationService(inherited ? {} : { [key]: userValue });
+			const scoped = new TestConfigurationService({ [key]: userValue });
 			const configuration = new class extends TestConfigurationService {
 				isSettingAppliedForAllProfiles(): boolean { return false; }
 				override inspect<T>(key: string, overrides?: IConfigurationOverrides): IConfigurationValue<T> {
@@ -130,7 +128,6 @@ suite('SettingsTree renderer', () => {
 				store.add(service.onDidChangeConfigurationEmitter);
 			}
 			const instantiationService = workbenchInstantiationService({ configurationService: () => configuration }, store);
-			instantiationService.stub(IWorkbenchEnvironmentService, { isSessionsWindow: true });
 			instantiationService.stub(IExperimentalSettingsService, store.add(new ExperimentalSettingsService()));
 			const contextMenuService = new class extends TestContextMenuService {
 				delegate: Parameters<IContextMenuService['showContextMenu']>[0] | undefined;
@@ -175,25 +172,6 @@ suite('SettingsTree renderer', () => {
 			return { changes, removeLastItem, reset, render, scoped, key, element, userValue };
 		}
 
-		for (const defaultValue of [[], ['default-command']]) {
-			test(`preserves the explicit ${defaultValue.length ? 'nonempty' : 'empty'} default array when clearing an inherited Agents value`, async () => {
-				const { changes, removeLastItem, render, scoped, key, element } = renderArray(ConfigurationTarget.WORKSPACE, defaultValue, true);
-				removeLastItem();
-				await scoped.setUserConfiguration(key, changes[0].value);
-				render();
-
-				assert.deepStrictEqual({
-					changes,
-					displayed: element.value,
-					configured: element.isConfigured,
-				}, {
-					changes: [{ value: defaultValue, manualReset: false }],
-					displayed: defaultValue,
-					configured: true,
-				});
-			});
-		}
-
 		for (const { name, target, expected } of [
 			{ name: 'Workspace', target: ConfigurationTarget.WORKSPACE, expected: [] },
 			{ name: 'Folder', target: URI.file('/workspace'), expected: [] },
@@ -205,23 +183,6 @@ suite('SettingsTree renderer', () => {
 				assert.deepStrictEqual(changes, [{ value: expected, manualReset: false }]);
 			});
 		}
-
-		test('Reset Setting still removes the Agents array override and restores inheritance', async () => {
-			const { changes, reset, render, scoped, key, element, userValue } = renderArray(ConfigurationTarget.WORKSPACE, []);
-			await reset();
-			await scoped.setUserConfiguration(key, changes[0].value);
-			render();
-
-			assert.deepStrictEqual({
-				changes,
-				displayed: element.value,
-				configured: element.isConfigured,
-			}, {
-				changes: [{ value: undefined, manualReset: true }],
-				displayed: userValue,
-				configured: false,
-			});
-		});
 	});
 
 	test('renders informational deprecation severity', () => {
