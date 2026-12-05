@@ -22,6 +22,7 @@ import {
 	type MarkdownContributionProvider,
 } from '../markdownExtensions';
 import { generateUuid } from '../util/uuid';
+import { openCommitLink } from './commitLinkOpener';
 import { clampMarkdownEditorZoomPercent, codeBlockEditorPresentation, DEFAULT_MARKDOWN_EDITOR_ZOOM_PERCENT, MARKDOWN_EDITOR_ZOOM_STEP_PERCENT, markdownEditorHost, markdownEditorRenderer, mergeCodeBlockEditorPresentation, stepMarkdownEditorZoomDelta, type CodeBlockEditorProviderDefinition, type MarkdownEditorConfiguration, type ResolvedCodeBlockEditor } from './markdownEditorProtocol';
 import { createMarkdownEditorRpcConnection, MarkdownEditorRpcTransport } from './markdownEditorRpc';
 import { MarkdownEditorRename, renameApi } from './markdownEditorRename';
@@ -715,6 +716,10 @@ export class MarkdownEditorProvider extends Disposable implements vscode.CustomT
 				// Link targets resolve against the document. Write the editor's
 				// changes first so the resolved line/column matches the editor text.
 				await sync.drain();
+				signal.throwIfAborted();
+				if (await openCommitLink(message.href, document.uri)) {
+					return;
+				}
 				signal.throwIfAborted();
 				const target = await this.#linkOpener.resolveDocumentLink(message.href, document.uri);
 				signal.throwIfAborted();
