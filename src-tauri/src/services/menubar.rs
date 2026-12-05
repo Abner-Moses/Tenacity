@@ -126,7 +126,12 @@ fn fill(app: &AppHandle, submenu: &Submenu<Wry>, items: &[Json], keybindings: &J
 			continue;
 		}
 		// Role items keep cut/copy/paste working in native text fields (upstream does the same).
+		// shortcut: macOS only, undo/redo/select all are native roles so they reach native inputs
+		// through the first responder; upstream's "is a web contents focused" check is not ported.
 		match id {
+			"undo" => submenu.append(&PredefinedMenuItem::undo(app, Some(&label))?)?,
+			"redo" => submenu.append(&PredefinedMenuItem::redo(app, Some(&label))?)?,
+			"editor.action.selectAll" => submenu.append(&PredefinedMenuItem::select_all(app, Some(&label))?)?,
 			"editor.action.clipboardCutAction" => submenu.append(&PredefinedMenuItem::cut(app, Some(&label))?)?,
 			"editor.action.clipboardCopyAction" => submenu.append(&PredefinedMenuItem::copy(app, Some(&label))?)?,
 			"editor.action.clipboardPasteAction" => submenu.append(&PredefinedMenuItem::paste(app, Some(&label))?)?,
@@ -205,7 +210,9 @@ fn accelerator(label: &str) -> Option<String> {
 			"downarrow" => "Down".into(),
 			"leftarrow" => "Left".into(),
 			"rightarrow" => "Right".into(),
+			// tauri key names have no underscore (`numpad_add` -> `Numpadadd`).
 			k => {
+				let k = k.replace('_', "");
 				let mut c = k.chars();
 				c.next().map(|f| f.to_uppercase().chain(c).collect()).unwrap_or_default()
 			}
@@ -256,5 +263,28 @@ mod tests {
 		assert_eq!(accelerator("shift+cmd+p").as_deref(), Some("Shift+Cmd+P"));
 		assert_eq!(accelerator("cmd+k cmd+s"), None);
 		assert_eq!(accelerator("alt+cmd+uparrow").as_deref(), Some("Alt+Cmd+Up"));
+		// tauri parses these case-insensitively by name, or as one punctuation character.
+		for (label, want) in [
+			("backspace", "Backspace"),
+			("enter", "Enter"),
+			("tab", "Tab"),
+			("space", "Space"),
+			("delete", "Delete"),
+			("home", "Home"),
+			("end", "End"),
+			("pageup", "Pageup"),
+			("pagedown", "Pagedown"),
+			("f1", "F1"),
+			("f12", "F12"),
+			(",", ","),
+			(".", "."),
+			("/", "/"),
+			("[", "["),
+			("]", "]"),
+			("escape", "Esc"),
+			("numpad_add", "Numpadadd"),
+		] {
+			assert_eq!(accelerator(&format!("cmd+{label}")).as_deref(), Some(format!("Cmd+{want}").as_str()), "{label}");
+		}
 	}
 }
