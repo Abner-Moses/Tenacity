@@ -392,13 +392,13 @@ impl NativeHost {
 		match plain {
 			Ok(()) => Ok(()),
 			Err(e) if e.kind() == std::io::ErrorKind::PermissionDenied => {
+				let fail = || CallError::message(format!("Unable to install the shell command '{}'.", source.display()));
+				if !safe_for_script(&source) || !safe_for_script(&target) {
+					return Err(fail());
+				}
 				self.confirm_escalation("install")?;
 				let script = format!("mkdir -p /usr/local/bin && ln -sf '{}' '{}'", target.display(), source.display());
-				if safe_for_script(&source) && safe_for_script(&target) && run_as_admin(&script) {
-					Ok(())
-				} else {
-					Err(CallError::message(format!("Unable to install the shell command '{}'.", source.display())))
-				}
+				if run_as_admin(&script) { Ok(()) } else { Err(fail()) }
 			}
 			Err(e) => Err(CallError::message(e.to_string())),
 		}
@@ -408,12 +408,12 @@ impl NativeHost {
 		let (source, _) = self.shell_command_link()?;
 		match std::fs::remove_file(&source) {
 			Err(e) if e.kind() == std::io::ErrorKind::PermissionDenied => {
-				self.confirm_escalation("uninstall")?;
-				if safe_for_script(&source) && run_as_admin(&format!("rm '{}'", source.display())) {
-					Ok(())
-				} else {
-					Err(CallError::message(format!("Unable to uninstall the shell command '{}'.", source.display())))
+				let fail = || CallError::message(format!("Unable to uninstall the shell command '{}'.", source.display()));
+				if !safe_for_script(&source) {
+					return Err(fail());
 				}
+				self.confirm_escalation("uninstall")?;
+				if run_as_admin(&format!("rm '{}'", source.display())) { Ok(()) } else { Err(fail()) }
 			}
 			Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(()),
 			Err(e) => Err(CallError::message(e.to_string())),
@@ -555,6 +555,14 @@ fn find_free_port(start: u16, give_up_after: u64, stride: u64) -> u16 {
 #[cfg(test)]
 mod tests {
 	use super::*;
+
+	#[test]
+	fn safe_for_script_refuses_quotes_and_backslashes() {
+		assert!(safe_for_script(Path::new("/usr/local/bin/tenacity")));
+		for bad in ["/a'b", "/a\"b", "/a\\b"] {
+			assert!(!safe_for_script(Path::new(bad)), "{bad}");
+		}
+	}
 
 	#[test]
 	fn find_free_port_skips_a_busy_port() {
