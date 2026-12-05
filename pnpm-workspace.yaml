@@ -57,9 +57,6 @@ fetchTimeout: 180000
 engineStrict: false
 minimumReleaseAge: 10080
 minimumReleaseAgeExclude:
-  - '@anthropic-ai/*'
-  - '@github/copilot*'
-  - '@openai/codex*'
   - '@playwright/*'
   - '@typescript/*'
   - '@vscode/*'

@@ -21,18 +21,6 @@ const nodeModulesBases = [
  * and their hidden directory need explicit patterns.
  */
 export const singleArchFiles = `{${[
-	'**/@github/copilot-darwin-*',
-	'**/@github/copilot-darwin-*/**',
-	'**/@github/copilot/prebuilds/darwin-*',
-	'**/@github/copilot/prebuilds/darwin-*/**',
-	'**/@github/copilot/tgrep/bin/darwin-*',
-	'**/@github/copilot/tgrep/bin/darwin-*/**',
-	'**/@github/copilot/sdk/tgrep/bin/darwin-*',
-	'**/@github/copilot/sdk/tgrep/bin/darwin-*/**',
-	'**/@github/copilot/sdk/prebuilds/darwin-*',
-	'**/@github/copilot/sdk/prebuilds/darwin-*/**',
-	'**/@github/copilot/sdk/ripgrep/bin/darwin-*',
-	'**/@github/copilot/sdk/ripgrep/bin/darwin-*/**',
 	'**/@vscode/ripgrep-universal/bin/darwin-*',
 	'**/@vscode/ripgrep-universal/bin/darwin-*/**',
 	'**/@vscode/os-proxy-resolver-darwin-*',
@@ -46,14 +34,6 @@ const x64ArchFiles = `{${[
 	'*/kerberos.node',
 	'**/extensions/microsoft-authentication/dist/libmsalruntime.dylib',
 	'**/extensions/microsoft-authentication/dist/msal-node-runtime.node',
-	'**/node_modules/@github/copilot-darwin-*/**',
-	'**/node_modules/@github/copilot/prebuilds/darwin-*/*',
-	'**/node_modules/@github/copilot/tgrep/bin/darwin-*/*',
-	'**/node_modules/@github/copilot/sdk/tgrep/bin/darwin-*/*',
-	'**/node_modules.asar.unpacked/@github/copilot-darwin-*/**',
-	'**/node_modules.asar.unpacked/@github/copilot/prebuilds/darwin-*/*',
-	'**/node_modules.asar.unpacked/@github/copilot/tgrep/bin/darwin-*/*',
-	'**/node_modules.asar.unpacked/@github/copilot/sdk/tgrep/bin/darwin-*/*',
 	'**/node_modules/@vscode/ripgrep-universal/bin/darwin-*/*',
 	'**/node_modules.asar.unpacked/@vscode/ripgrep-universal/bin/darwin-*/*',
 	'**/node_modules/@vscode/os-proxy-resolver-darwin-*/**',
@@ -95,7 +75,7 @@ async function main(buildDir?: string) {
 	const productJsonPath = path.resolve(outAppPath, 'Contents', 'Resources', 'app', 'product.json');
 	crossCopyPlatformDir(x64AppPath, arm64AppPath, path.join('Contents', 'Resources', 'app', 'node-compile-cache'));
 
-	// Copilot SDK ships platform-specific native binaries that npm only installs
+	// Some packages ship platform-specific native binaries that npm only installs
 	// for the host architecture. The universal app merger requires both builds to
 	// have identical file trees, so we cross-copy each missing directory from the
 	// other build. The binaries are then excluded from comparison (filesToSkip)
@@ -103,16 +83,8 @@ async function main(buildDir?: string) {
 	// keeps both.
 	for (const plat of ['darwin-x64', 'darwin-arm64']) {
 		for (const base of nodeModulesBases) {
-			// @github/copilot-{platform} packages (e.g. copilot-darwin-x64)
-			crossCopyPlatformDir(x64AppPath, arm64AppPath, path.join(base, '@github', `copilot-${plat}`));
 			// @vscode/os-proxy-resolver-{platform} packages
 			crossCopyPlatformDir(x64AppPath, arm64AppPath, path.join(base, '@vscode', `os-proxy-resolver-${plat}`));
-			// @github/copilot/prebuilds/{platform} (pty.node, spawn-helper)
-			crossCopyPlatformDir(x64AppPath, arm64AppPath, path.join(base, '@github', 'copilot', 'prebuilds', plat));
-			// @github/copilot/tgrep/bin/{platform} (tgrep binary)
-			crossCopyPlatformDir(x64AppPath, arm64AppPath, path.join(base, '@github', 'copilot', 'tgrep', 'bin', plat));
-			// @github/copilot/sdk/tgrep/bin/{platform} (tgrep binary)
-			crossCopyPlatformDir(x64AppPath, arm64AppPath, path.join(base, '@github', 'copilot', 'sdk', 'tgrep', 'bin', plat));
 			// @vscode/ripgrep-universal/bin/{platform} (rg binary)
 			crossCopyPlatformDir(x64AppPath, arm64AppPath, path.join(base, '@vscode', 'ripgrep-universal', 'bin', plat));
 		}
@@ -122,30 +94,10 @@ async function main(buildDir?: string) {
 		'**/CodeResources',
 		'**/Credits.rtf',
 		'**/policies/{*.mobileconfig,**/*.plist}',
-		'**/node_modules/@github/copilot-darwin-x64/**',
-		'**/node_modules/@github/copilot-darwin-arm64/**',
-		'**/node_modules.asar.unpacked/@github/copilot-darwin-x64/**',
-		'**/node_modules.asar.unpacked/@github/copilot-darwin-arm64/**',
 		'**/node_modules/@vscode/os-proxy-resolver-darwin-x64/**',
 		'**/node_modules/@vscode/os-proxy-resolver-darwin-arm64/**',
 		'**/node_modules.asar.unpacked/@vscode/os-proxy-resolver-darwin-x64/**',
 		'**/node_modules.asar.unpacked/@vscode/os-proxy-resolver-darwin-arm64/**',
-		'**/node_modules/@github/copilot/prebuilds/darwin-x64/**',
-		'**/node_modules/@github/copilot/prebuilds/darwin-arm64/**',
-		'**/node_modules.asar.unpacked/@github/copilot/prebuilds/darwin-x64/**',
-		'**/node_modules.asar.unpacked/@github/copilot/prebuilds/darwin-arm64/**',
-		'**/node_modules/@github/copilot/tgrep/bin/darwin-x64/**',
-		'**/node_modules/@github/copilot/tgrep/bin/darwin-arm64/**',
-		'**/node_modules.asar.unpacked/@github/copilot/tgrep/bin/darwin-x64/**',
-		'**/node_modules.asar.unpacked/@github/copilot/tgrep/bin/darwin-arm64/**',
-		'**/node_modules/@github/copilot/sdk/tgrep/bin/darwin-x64/**',
-		'**/node_modules/@github/copilot/sdk/tgrep/bin/darwin-arm64/**',
-		'**/node_modules.asar.unpacked/@github/copilot/sdk/tgrep/bin/darwin-x64/**',
-		'**/node_modules.asar.unpacked/@github/copilot/sdk/tgrep/bin/darwin-arm64/**',
-		'**/node_modules/@github/copilot/sdk/prebuilds/darwin-x64/**',
-		'**/node_modules/@github/copilot/sdk/prebuilds/darwin-arm64/**',
-		'**/node_modules/@github/copilot/sdk/ripgrep/bin/darwin-x64/**',
-		'**/node_modules/@github/copilot/sdk/ripgrep/bin/darwin-arm64/**',
 		'**/node_modules/@vscode/ripgrep-universal/bin/darwin-x64/**',
 		'**/node_modules/@vscode/ripgrep-universal/bin/darwin-arm64/**',
 		'**/node_modules.asar.unpacked/@vscode/ripgrep-universal/bin/darwin-x64/**',

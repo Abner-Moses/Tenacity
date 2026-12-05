@@ -64,7 +64,7 @@ then run `pnpm run typecheck-client` and work through the errors. Most of the co
 - [x] Issue reporter: `workbench/contrib/issue` (Help → Report Issue becomes a link to our repo).
 - [x] Enterprise policy: `platform/policy` (native/file managed settings), `workbench/contrib/policyExport`,
       `@vscode/policy-watcher`.
-- [ ] (done: dev-tunnels, copilot-api, foundry-local-sdk, tas-client, 1ds, policy-watcher dropped; only `@microsoft/copilot-sdk` is still in `package.json`, check whether src still imports it) Dependencies tied to these: `@microsoft/dev-tunnels-*`, `@microsoft/copilot-sdk`, `@vscode/copilot-api`, `foundry-local-sdk`.
+- [x] (done: dev-tunnels, copilot-api, foundry-local-sdk, tas-client, 1ds, policy-watcher dropped; only `@microsoft/copilot-sdk` is still in `package.json`, check whether src still imports it) Dependencies tied to these: `@microsoft/dev-tunnels-*`, `@microsoft/copilot-sdk`, `@vscode/copilot-api`, `foundry-local-sdk`.
 - [ ] **Keep:** `extensions/git`, `extensions/git-base`, `extensions/merge-conflict`, and the Extensions view + gallery (Open VSX).
 - [x] Review `product.json#builtInExtensions` (`ms-vscode.js-debug`, `js-debug-companion`,
       `vscode-js-profile-table`). These are MIT-licensed JavaScript debugger extensions

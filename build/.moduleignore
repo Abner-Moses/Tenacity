@@ -213,19 +213,6 @@ zone.js/dist/**
 @xterm/xterm-addon-*/out/**
 @xterm/xterm-addon-*/out-test/**
 
-# @github/copilot - strip unneeded binaries and files
-@github/copilot/**
-
-# Standalone Copilot CLI platform packages are not product dependencies.
-@github/copilot-darwin-arm64/**
-@github/copilot-darwin-x64/**
-@github/copilot-linux-arm64/**
-@github/copilot-linux-x64/**
-@github/copilot-linuxmusl-arm64/**
-@github/copilot-linuxmusl-x64/**
-@github/copilot-win32-arm64/**
-@github/copilot-win32-x64/**
-
 # @vscode/os-proxy-resolver platform binaries - selected target is re-added during packaging
 @vscode/os-proxy-resolver-darwin-arm64/**
 @vscode/os-proxy-resolver-darwin-x64/**
