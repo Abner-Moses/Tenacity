@@ -2,6 +2,8 @@
 //! "Main-process services: upstream → Rust"). Each keeps upstream's channel, command and event
 //! names, argument and return shapes, and error names.
 
+#[allow(dead_code)] // remove once registered in ipc.rs `vscode_hello`
+pub mod extension_host_starter;
 pub mod files;
 pub mod keyboard_layout;
 pub mod lifecycle;
