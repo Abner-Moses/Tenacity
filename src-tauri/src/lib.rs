@@ -62,7 +62,9 @@ pub fn run() {
 	let preload = PRELOAD.replace("__TENACITY_BOOT__", &boot_info(&root).to_string());
 
 	tauri::Builder::default()
+		.plugin(tauri_plugin_dialog::init())
 		.manage(ipc::Servers::default())
+		.manage(ipc::Renderer::default())
 		.manage(main)
 		.register_uri_scheme_protocol("vscode-file", move |_ctx, request| protocol::handle(request, &roots))
 		.invoke_handler(tauri::generate_handler![ipc::vscode_hello, ipc::vscode_message, ipc::vscode_invoke, ipc::vscode_send])

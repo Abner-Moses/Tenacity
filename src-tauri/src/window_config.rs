@@ -4,6 +4,7 @@
 //! paths of `environmentMainService` / `userDataPath.ts`.
 
 use std::path::{Path, PathBuf};
+use std::sync::Mutex;
 
 use serde_json::{Value, json};
 
@@ -19,7 +20,8 @@ pub struct Main {
 	pub logs_path: PathBuf,
 	pub machine_id: String,
 	/// The folder from the command line (`tenacity <folder>`), if any.
-	pub folder: Option<PathBuf>,
+	/// A folder or a `.code-workspace` file; replaced when the user opens another one.
+	pub folder: Mutex<Option<PathBuf>>,
 }
 
 impl Main {
@@ -30,7 +32,7 @@ impl Main {
 		std::fs::create_dir_all(&logs_path)?;
 		let machine_id = machine_id(&user_data_dir)?;
 		let folder = std::env::args().skip(1).find(|a| !a.starts_with('-')).map(std::path::absolute).transpose()?;
-		Ok(Self { app_root, product, user_data_dir, logs_path, machine_id, folder })
+		Ok(Self { app_root, product, user_data_dir, logs_path, machine_id, folder: Mutex::new(folder) })
 	}
 
 	pub fn workbench_html(&self) -> PathBuf {
@@ -80,7 +82,7 @@ impl Main {
 			"homeDir": std::env::var("HOME").unwrap_or_default(),
 			"tmpDir": std::env::temp_dir(),
 			"userDataDir": self.user_data_dir,
-			"workspace": self.folder.as_deref().and_then(folder_workspace),
+			"workspace": self.folder.lock().unwrap().as_deref().and_then(workspace),
 			"isInitialStartup": true,
 			"logLevel": 3, // LogLevel.Info
 			"loggers": [],
@@ -134,6 +136,19 @@ fn machine_id(user_data_dir: &Path) -> std::io::Result<String> {
 			Ok(id)
 		}
 	}
+}
+
+/// `IWorkspaceIdentifier` of a `.code-workspace` file, else the folder's identifier.
+fn workspace(path: &Path) -> Option<Value> {
+	if path.extension().is_some_and(|e| e == "code-workspace") {
+		return Some(json!({ "id": workspace_id(path), "configPath": file_uri(path) }));
+	}
+	folder_workspace(path)
+}
+
+/// Port of `getWorkspaceIdentifier` (`platform/workspaces/node/workspaces.ts`), non-Linux: md5 of the lowercased path.
+fn workspace_id(path: &Path) -> String {
+	format!("{:x}", md5::compute(path.to_string_lossy().to_lowercase()))
 }
 
 /// `ISingleFolderWorkspaceIdentifier`. Port of `getSingleFolderWorkspaceIdentifier`
@@ -193,5 +208,11 @@ mod tests {
 		let t = std::time::UNIX_EPOCH + std::time::Duration::from_micros(1_700_000_000_123_456);
 		assert_eq!(folder_id("/tmp/a", Some(t)), "59876e323b0d12aa04d32b7558d2731e");
 		assert_eq!(folder_id("/tmp/a", None), "4a95409c024057266531d5bf11909beb");
+	}
+
+	#[test]
+	fn workspace_id_matches_node() {
+		// Node: createHash('md5').update('/tmp/a.code-workspace').digest('hex'); the path is lowercased first.
+		assert_eq!(workspace_id(Path::new("/tmp/A.code-workspace")), "91a75295685cd304c170df607c273c66");
 	}
 }
