@@ -12,7 +12,6 @@ import { INativeEnvironmentService } from '../../../../platform/environment/comm
 import { ILogService } from '../../../../platform/log/common/log.js';
 import { StorageClient } from '../../../../platform/storage/common/storageIpc.js';
 import { EXTENSION_DEVELOPMENT_EMPTY_WINDOW_WORKSPACE } from '../../../../platform/workspace/common/workspace.js';
-import { getWorkspaceIdentifier } from '../../../../platform/workspaces/common/workspaceIdentifier.js';
 import { NON_EMPTY_WORKSPACE_ID_LENGTH } from '../../../../platform/workspaces/node/workspaces.js';
 import { INativeHostService } from '../../../../platform/native/common/native.js';
 import { IMainProcessService } from '../../../../platform/ipc/common/mainProcessService.js';
