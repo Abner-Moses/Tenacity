@@ -45,6 +45,8 @@ pub fn vscode_hello(window: WebviewWindow, servers: State<'_, Servers>, main: St
 		tauri::async_runtime::RuntimeHandle::Tokio(handle) => handle,
 	};
 	*renderer.0.lock().unwrap() = Some(on_message.clone());
+	// A new page is not ready until it calls `nativeHost.notifyReady`.
+	window.state::<crate::services::lifecycle::Lifecycle>().set_ready(false);
 	let server = ChannelServer::new(ctx, runtime, move |bytes| {
 		let _ = on_message.send(InvokeResponseBody::Raw(bytes));
 	});
@@ -56,13 +58,17 @@ pub fn vscode_hello(window: WebviewWindow, servers: State<'_, Servers>, main: St
 	server.register("storage", storage.clone());
 	let workspaces = Arc::new(crate::services::workspaces::Channel::new(storage, &main.user_data_dir));
 	// Like upstream main, add the opened folder to the recent list (a reload runs this again).
-	if let Some(path) = main.folder.lock().unwrap().as_deref().filter(|p| p.exists()) {
-		if let Err(e) = workspaces.add_recent(crate::window_config::recent(path)) {
-			eprintln!("Tenacity: cannot add to recently opened: {e:?}");
-		}
+	let folder = main.folder.lock().unwrap().clone().filter(|p| p.exists());
+	if let Some(path) = folder {
+		let workspaces = workspaces.clone();
+		// SQLite I/O: keep it off the main thread this command runs on.
+		std::thread::spawn(move || {
+			if let Err(e) = workspaces.add_recent(crate::window_config::recent(&path)) {
+				eprintln!("Tenacity: cannot add to recently opened: {e:?}");
+			}
+		});
 	}
 	server.register("workspaces", workspaces);
-	native_host.reset_dirty();
 	server.register("nativeHost", Arc::new(crate::services::native_host::Channel(native_host.inner().clone())));
 	server.register("localFilesystem", Arc::new(crate::services::files::Channel::default()));
 	server.register("userDataProfiles", Arc::new(crate::services::profiles::Channel::new(main.window_config(1, false)["profiles"]["profile"].clone())));
