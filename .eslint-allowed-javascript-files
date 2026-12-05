@@ -34,7 +34,6 @@ extensions/latex/build/update-grammars.js
 extensions/less/build/update-grammar.js
 extensions/objective-c/build/update-grammars.js
 extensions/php/build/update-grammar.mjs
-extensions/razor/build/update-grammar.mjs
 extensions/rust/build/update-grammar.mjs
 extensions/search-result/syntaxes/generateTMLanguage.js
 extensions/sql/build/update-grammar.mjs
