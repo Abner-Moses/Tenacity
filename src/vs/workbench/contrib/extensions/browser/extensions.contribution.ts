@@ -439,11 +439,6 @@ CommandsRegistry.registerCommand({
 							'description': localize('workbench.extensions.installExtension.option.installPreReleaseVersion', "When enabled, Tenacity OSS installs the pre-release version of the extension if available."),
 							default: false
 						},
-						'donotSync': {
-							'type': 'boolean',
-							'description': localize('workbench.extensions.installExtension.option.donotSync', "When enabled, Tenacity OSS does not sync this extension when Settings Sync is on."),
-							default: false
-						},
 						'justification': {
 							'type': ['string', 'object'],
 							'description': localize('workbench.extensions.installExtension.option.justification', "Justification for installing the extension. This is a string or an object that can be used to pass any information to the installation handlers. i.e. `{reason: 'This extension wants to open a URI', action: 'Open URI'}` will show a message box with the reason and action upon install."),
@@ -464,7 +459,6 @@ CommandsRegistry.registerCommand({
 		options?: {
 			installOnlyNewlyAddedFromExtensionPackVSIX?: boolean;
 			installPreReleaseVersion?: boolean;
-			donotSync?: boolean;
 			justification?: string | { reason: string; action: string };
 			enable?: boolean;
 		}) => {
@@ -481,7 +475,6 @@ CommandsRegistry.registerCommand({
 						throw new Error(localize('notFound', "Extension '{0}' not found.", arg));
 					}
 					await extensionManagementService.installFromGallery(gallery, {
-						isMachineScoped: options?.donotSync ? true : undefined, /* do not allow syncing extensions automatically while installing through the command */
 						installPreReleaseVersion: options?.installPreReleaseVersion,
 						installGivenVersion: !!version,
 						context: { [EXTENSION_INSTALL_SOURCE_CONTEXT]: ExtensionInstallSource.COMMAND },
@@ -493,7 +486,6 @@ CommandsRegistry.registerCommand({
 						context: { [EXTENSION_INSTALL_SOURCE_CONTEXT]: ExtensionInstallSource.COMMAND },
 						justification: options?.justification,
 						enable: options?.enable,
-						isMachineScoped: options?.donotSync ? true : undefined, /* do not allow syncing extensions automatically while installing through the command */
 					}, ProgressLocation.Notification);
 				}
 			} else {

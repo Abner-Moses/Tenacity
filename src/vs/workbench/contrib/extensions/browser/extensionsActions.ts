@@ -467,7 +467,7 @@ export class InstallAction extends ExtensionAction {
 	) {
 		super('extensions.install', localize('install', "Install"), InstallAction.CLASS, false);
 		this.hideOnDisabled = false;
-		this.options = { isMachineScoped: false, ...options };
+		this.options = { ...options };
 		this.update();
 		this._register(allowedExtensionsService.onDidChangeAllowedExtensionsConfigValue(() => this.update()));
 		this._register(this.labelService.onDidChangeFormatters(() => this.updateLabel(), this));
@@ -1225,10 +1225,9 @@ export class MigrateDeprecatedExtensionAction extends ExtensionAction {
 		if (!this.extension?.deprecationInfo?.extension) {
 			return;
 		}
-		const local = this.extension.local;
 		await this.extensionsWorkbenchService.uninstall(this.extension);
 		const [extension] = await this.extensionsWorkbenchService.getExtensions([{ id: this.extension.deprecationInfo.extension.id, preRelease: this.extension.deprecationInfo?.extension?.preRelease }], CancellationToken.None);
-		await this.extensionsWorkbenchService.install(extension, { isMachineScoped: local?.isMachineScoped });
+		await this.extensionsWorkbenchService.install(extension);
 	}
 }
 

@@ -121,7 +121,6 @@ export interface NativeParsedArgs {
 	'skip-sessions-welcome'?: boolean;
 	'remote'?: string;
 	'force'?: boolean;
-	'do-not-sync'?: boolean;
 	'preserve-env'?: boolean;
 	'force-user-env'?: boolean;
 	'force-disable-user-env'?: boolean;

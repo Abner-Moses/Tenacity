@@ -43,13 +43,13 @@ class NativeLocalizationWorkbenchContribution extends BaseLocalizationWorkbenchC
 	private async onDidInstallExtensions(results: readonly InstallExtensionResult[]): Promise<void> {
 		for (const result of results) {
 			if (result.operation === InstallOperation.Install && result.local) {
-				await this.onDidInstallExtension(result.local, !!result.context?.extensionsSync);
+				await this.onDidInstallExtension(result.local);
 			}
 		}
 
 	}
 
-	private async onDidInstallExtension(localExtension: ILocalExtension, fromSettingsSync: boolean): Promise<void> {
+	private async onDidInstallExtension(localExtension: ILocalExtension): Promise<void> {
 		const localization = localExtension.manifest.contributes?.localizations?.[0];
 		if (!localization || platform.language === localization.languageId) {
 			return;
@@ -66,8 +66,6 @@ class NativeLocalizationWorkbenchContribution extends BaseLocalizationWorkbenchC
 						id: languageId,
 						label: languageName ?? languageId,
 						extensionId: localExtension.identifier.id,
-						// If settings sync installs the language pack, then we would have just shown the notification so no
-						// need to show the dialog.
 					}, true);
 				}
 			}],

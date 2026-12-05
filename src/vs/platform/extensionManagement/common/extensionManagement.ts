@@ -32,7 +32,6 @@ export const EXTENSION_INSTALL_CLIENT_TARGET_PLATFORM_CONTEXT = 'clientTargetPla
 
 export const enum ExtensionInstallSource {
 	COMMAND = 'command',
-	SETTINGS_SYNC = 'settingsSync',
 }
 
 export interface IProductVersion {
@@ -285,7 +284,6 @@ export interface IGalleryMetadata {
 
 export type Metadata = Partial<IGalleryMetadata & {
 	isApplicationScoped: boolean;
-	isMachineScoped: boolean;
 	isBuiltin: boolean;
 	isSystem: boolean;
 	updated: boolean;
@@ -299,7 +297,6 @@ export type Metadata = Partial<IGalleryMetadata & {
 
 export interface ILocalExtension extends IExtension {
 	isWorkspaceScoped: boolean;
-	isMachineScoped: boolean;
 	isApplicationScoped: boolean;
 	publisherId: string | null;
 	installedTimestamp?: number;
@@ -594,7 +591,6 @@ export interface InstallExtensionSummary {
 export type InstallOptions = {
 	isBuiltin?: boolean;
 	isWorkspaceScoped?: boolean;
-	isMachineScoped?: boolean;
 	isApplicationScoped?: boolean;
 	pinned?: boolean;
 	donotIncludePackAndDependencies?: boolean;
