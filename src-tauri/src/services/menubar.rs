@@ -38,6 +38,8 @@ pub struct Menubar {
 	app: AppHandle,
 }
 
+const QUIT_ID: &str = "tenacity.quit";
+
 impl Menubar {
 	pub fn new(app: AppHandle) -> Arc<Self> {
 		Arc::new(Self { app })
@@ -45,6 +47,11 @@ impl Menubar {
 
 	/// Called from `App::on_menu_event`.
 	pub fn on_click(&self, id: &str) {
+		if id == QUIT_ID {
+			// Raises RunEvent::ExitRequested, which runs the quit veto.
+			self.app.exit(0);
+			return;
+		}
 		// Upstream main opens recent entries itself; so do we.
 		if let Some(path) = id.strip_prefix(OPEN_PREFIX) {
 			let host = self.app.state::<Arc<crate::services::native_host::NativeHost>>().inner().clone();
@@ -100,7 +107,8 @@ fn build(app: &AppHandle, data: &Json) -> tauri::Result<Menu<Wry>> {
 		&PredefinedMenuItem::hide_others(app, None)?,
 		&PredefinedMenuItem::show_all(app, None)?,
 		&PredefinedMenuItem::separator(app)?,
-		&PredefinedMenuItem::quit(app, None)?,
+		// shortcut: macOS only, the Dock's Quit and logout still send terminate: and skip the veto (tao has no applicationShouldTerminate).
+		&MenuItemBuilder::with_id(QUIT_ID, format!("Quit {}", app.package_info().name)).accelerator("CmdOrCtrl+Q").build(app)?,
 	] {
 		app_menu.append(item)?;
 	}
@@ -151,12 +159,7 @@ fn fill(app: &AppHandle, submenu: &Submenu<Wry>, items: &[Json], keybindings: &J
 			continue;
 		}
 		// Role items keep cut/copy/paste working in native text fields (upstream does the same).
-		// shortcut: macOS only, undo/redo/select all are native roles so they reach native inputs
-		// through the first responder; upstream's "is a web contents focused" check is not ported.
 		match id {
-			"undo" => submenu.append(&PredefinedMenuItem::undo(app, Some(&label))?)?,
-			"redo" => submenu.append(&PredefinedMenuItem::redo(app, Some(&label))?)?,
-			"editor.action.selectAll" => submenu.append(&PredefinedMenuItem::select_all(app, Some(&label))?)?,
 			"editor.action.clipboardCutAction" => submenu.append(&PredefinedMenuItem::cut(app, Some(&label))?)?,
 			"editor.action.clipboardCopyAction" => submenu.append(&PredefinedMenuItem::copy(app, Some(&label))?)?,
 			"editor.action.clipboardPasteAction" => submenu.append(&PredefinedMenuItem::paste(app, Some(&label))?)?,
