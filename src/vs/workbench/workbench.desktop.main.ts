@@ -126,7 +126,6 @@ import './contrib/extensions/electron-browser/devtoolsExtensionHost.contribution
 // Process Explorer
 
 // Remote
-import './contrib/remote/electron-browser/remote.contribution.js';
 
 // Workspaces
 import './contrib/workspaces/electron-browser/workspaces.contribution.js';

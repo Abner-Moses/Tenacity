@@ -85,7 +85,7 @@ sources leaves `out/` with broken imports. The app then shows an empty window.
     `./services/update/browser/updateService.js` (`BrowserUpdateService`, idle without an update URL)
     and delete `services/update/electron-browser/`. Add a W-row in
     `docs/WORKAROUNDS.md` for this shortcut.
-  - [ ] 1.5b (→ Codex C6) **Remote UI.** `workbench/contrib/remote`: delete what typecheck allows; keep
+  - [x] 1.5b (→ Codex C6) **Remote UI.** `workbench/contrib/remote`: delete what typecheck allows; keep
     `IRemoteAgentService` returning "no remote" (core code asks it).
 - [x] 1.6 Remove leftover AI devDependencies from `package.json` (repo root):
   `@anthropic-ai/claude-agent-sdk`, `@openai/codex`, `@modelcontextprotocol/sdk`.
