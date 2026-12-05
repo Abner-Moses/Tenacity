@@ -6,42 +6,33 @@ each). The plan itself lives in `docs/ROADMAP.md`; don't duplicate it here.
 
 ## Now
 
-- **Updated:** 2026-12-05 by Claude (Opus 5.5 lead; Sonnet developers, Opus 5.5 senior review, Haiku writers).
-- **Branch / last green commit:** `claude/great-johnson-yfcc6q`, code at `efb7c302` plus this docs commit.
-- **Current item:** ROADMAP 2.1-2.7 done; 2.8 waits for Level 4; **2.9 (the Level 2 gate) is next**.
-- **What I did:**
-  - `acaaaac0` 2.1 tracer: the Rust IPC server accepts the client's hello (context string) and `Initialize`
-    frames (W31); `product.json` gets `builtInExtensionsEnabledWithAutoUpdates: []` (the extension scanner
-    crashed without it; upstream Code-OSS has the same gap, W37).
-  - 2.2 `0249f095` nativeHost `isGPUCompositingEnabled`, `syncSystemWideKeybindings`, `updateTouchBar`,
-    `clearToasts` (W32).
-  - 2.3 `ac7ccee2` `userDataProfiles` (W33); `717c6617` the default profile's `extensionsResource` is now
-    `~/<dataFolderName>/extensions/extensions.json`, like upstream.
-  - 2.4 `c339559e` `workspaces` recents, same storage key, scope and format as upstream (W35).
-  - 2.5 `fac9b6c1` `keyboardLayout` via macOS TIS/`UCKeyTranslate`, no new crates (W34).
-  - 2.6 `8319d09c` + `d7428ad4` (senior-review fixes) `menubar`: native menu; items with a shortcut send
-    `runKeybinding`; About, Preferences and Window menus (W36).
-  - `ff5c351a` docs: senior engineers on Opus 5.5; self-contained task briefs (owner's rules).
-  - Subagent tokens: developers 62k, 82k, 85k, 112k, 89k + 101k (menubar incl. fixes); Opus senior review
-    110k; Haiku writer 65k.
-- **Gate results:** typecheck 0; layers OK; compile OK; test-node 10,593 passing, 14 failing (known
-  "Extension Gallery Service"); cargo test 26 passed. Tracer: 0 `NotImplemented`; a screenshot shows the
-  folder, the restored editor and the native menu bar.
-- **Next task:** ROADMAP 2.9 (the brief is there). It needs a person, or Accessibility permission for the
-  terminal (`osascript` keystrokes failed with error 1002). Then Level 3; 3.1 needs the owner's
-  dialog-library choice.
+- **Updated:** 2026-12-05 (evening) by Claude (Opus 5.5 lead; Sonnet developers, Opus 5.5 seniors, Haiku writer).
+- **Branch / last green commit:** `claude/great-johnson-yfcc6q`, code at `c8b6c781` + follow-ups, plus this docs commit.
+- **Current item:** owner-requested dead-code cleanup: done. ROADMAP 2.9 (Level 2 gate) is next.
+- **What I did:** owner answered all open questions (`docs/DECISIONS.md`, 2026-12-05 rows). Deleted, each
+  reviewed by an Opus senior: Settings Sync leftovers (23e98cd6); 13 built-in extensions (62d5b03a, lockfile
+  after `pnpm install`); Markdown rich-link cards + `linkPresentation` API (d7683bd1) with commit-link opening
+  kept (11a317a2); policy plumbing (89e41670) and `PolicyConfiguration` (77e71dbe); Copilot mission control,
+  agents-window leftovers, `policyFile` (511c62cb, fix 1b00cc5e, test restored 4e6452b3); sessions-window
+  mode (e8eea203) and its dead `when` clauses. Details: `docs/STRIPPED.md` log.
+- **Gate results:** typecheck 0; layers OK; compile OK; test-node 10,371 passing, 14 failing (known "Extension
+  Gallery Service"); cargo test 26 passed; tracer 0 `NotImplemented`.
+- **Next task:** ROADMAP 2.9 (brief there). The owner will restart the terminal with Accessibility permission,
+  then the lead runs it with `osascript`. Then Level 3 (3.1 uses `tauri-plugin-dialog`).
 - **Unreviewed `[codex]` commits:** none.
-- **Open questions for the owner:** (1) is the inert `window.*LinkPresentation*` no-op fine, or should the
-  markdown rich-link code go too? (2) remove `isMachineScoped` / `ExtensionInstallSource.SETTINGS_SYNC` now or
-  later? (3) 3.1 dialogs: `tauri-plugin-dialog` or `rfd`?
-- **Active work (claims, see `docs/BRANCHES.md`):** none.
-- **Blocked:** 2.9 needs a person (see above).
+- **Open questions for the owner:** none.
+- **Active work (claims):** none. **Blocked:** 2.9 waits for the Accessibility permission.
 - **Last safe tag:** `safe/2026-12-05-opus`. Recovery: `docs/RECOVERY.md`.
-- **Noticed (not done):** the `keyboardLayout` unit test calls TIS off the main thread (it passes; mark it
-  `#[ignore]` if it ever flakes); `vscode_hello` builds the whole window config just to get the default
-  profile (cheap; `window_config.rs` could expose the profile alone); the renderer asks for
-  `externalTerminal`, which no ROADMAP item covers yet. Still open from before: `policiesData` plumbing,
-  the `remote` view container, the `FilePolicyService` test helper, agents stubs in `workbenchTestServices.ts`.
+- **Lessons:** in agent worktrees the shared `node_modules` symlink gives ~212 baseline typecheck errors (missing
+  `electron` types). Agents must diff against a baseline (`comm -13 before after`), never filter by the word
+  "electron": that hid real errors in `electron-*` folders once. A worktree with no changes is deleted when its
+  agent stops; re-hire instead of resuming.
+- **Noticed (not done):** `PartGrid` (`partGrid.ts`, `partGridDnd.ts`, `editorParts`) has no entry point now
+  (sessions-only); the keybinding alias mechanism has no registrants; `IPolicyService` constructor params on
+  `ConfigurationService`/`WorkspaceService` are unused (6 call sites); optional test adaptations: GitHub
+  request-priority IPC test, a generic `storageDataCleaner` test; `gettingStarted.css` comments and
+  `sessionArtifactOpenTelemetry.ts` still mention the Agents window; the `keyboardLayout` unit test calls TIS
+  off the main thread; the renderer asks for `externalTerminal` (no ROADMAP item yet).
 
 ## Template for "Now" (copy, fill every line)
 
@@ -59,6 +50,8 @@ each). The plan itself lives in `docs/ROADMAP.md`; don't duplicate it here.
 
 ## Log
 
+- 2026-12-05 (afternoon), Claude: ROADMAP 2.1-2.7 done (tracer fixes, nativeHost, userDataProfiles,
+  workspaces, keyboardLayout, menubar); docs `07c652da`. Superseded by the entry above.
 - 2026-12-05, Claude (previous "Now"): ROADMAP Level 1 and step 4 (branding) done and merged
   (`6fe764a8`), AI dependencies removed; gates green; next was 2.1. Superseded by the entry above.
 - 2026-12-02, Claude (end of the owner's weekly budget, previous "Now"): next task was Codex C1 (= ROADMAP

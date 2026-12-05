@@ -180,7 +180,7 @@ folders, quitting with unsaved changes asks first, reopening restores the sessio
 terminal opens the folder. Tick each line there when it passes.
 
 - [ ] 3.1 Finish `nativeHost` dialogs: `showMessageBox`, `showOpenDialog`, `showSaveDialog`, `pick*AndOpen`.
-  Use `tauri-plugin-dialog` or the `rfd` crate. Pick one, and record it in `docs/DECISIONS.md` only after asking the owner.
+  Use `tauri-plugin-dialog` (owner's decision, 2026-12-05; it uses `rfd` underneath).
   Done when: opening a file from the File menu shows a native dialog and returns a path.
 - [ ] 3.2 Native menu. Done when: each menu entry from the workbench appears, and one shortcut runs its command.
 - [ ] 3.3 Recent folders. Done when: a folder opened once appears under File > Open Recent after restart.
@@ -208,6 +208,9 @@ terminal opens the folder. Tick each line there when it passes.
 - [ ] 4.5 File watcher. Route the universal watcher to `src-tauri/src/services/files.rs` (`notify`), see W26.
 - [ ] 4.6 Gate: built-in git, TypeScript and JSON extensions activate; the terminal runs a shell; an extension
   installs from Open VSX.
+- [ ] 4.7 New built-in language extensions (owner, 2026-12-05): Python (Ruff + ty, `docs/PYTHON.md`), Rust
+  (rust-analyzer), C/C++ (clangd), more as the owner names them. Start only after 4.6 passes (they run in the
+  extension host). Ask the owner for the list and order first; write one brief per language.
 
 ## Level 5: Webviews (PLAN step 8)
 

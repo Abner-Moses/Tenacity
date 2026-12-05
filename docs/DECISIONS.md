@@ -13,3 +13,9 @@
 | 2026-12-01 | Add the **foundations** of an update system (Tauri updater, no release server yet). |
 | 2026-12-01 | Python support built in, Rust-based: **Ruff + ty**, plus a thin built-in extension (interpreter picker, run, debugpy, pytest). |
 | 2026-12-01 | Engineering style: *ponytail* (the smallest complete change) + Pragmatic Programmer habits. Strip, port, test. Nothing else. |
+| 2026-12-05 | Delete the Settings Sync leftovers and all dead code the strip left behind (`isMachineScoped`, `SETTINGS_SYNC`, `--do-not-sync`, policy plumbing, Copilot mission control, agents/sessions window). |
+| 2026-12-05 | Remove the built-in extensions grunt, gulp, jake and the grammars hlsl, shaderlab, razor, pug, groovy, julia, clojure, fsharp, vb, coffeescript. |
+| 2026-12-05 | Delete the Markdown rich-link cards and the `linkPresentation` proposed API completely (opening commit links in the local repo is kept). "Make it functional for what we need; add extension support as we proceed." |
+| 2026-12-05 | Native dialogs (ROADMAP 3.1) use **`tauri-plugin-dialog`**. |
+| 2026-12-05 | Add new built-in language extensions (Python, Rust, C/C++ and more) once the extension host runs (after Level 4). |
+| 2026-12-05 | Senior engineers (reviewers) run on Opus 5.5; agents work from self-contained task briefs (CLAUDE.md). |
