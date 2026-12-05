@@ -10,7 +10,7 @@ use std::collections::HashMap;
 use std::sync::{Arc, Mutex};
 
 use tauri::ipc::{Channel, InvokeBody, InvokeResponseBody, Request};
-use tauri::{State, WebviewWindow};
+use tauri::{Manager, State, WebviewWindow};
 use vscode_ipc::ChannelServer;
 
 use crate::services::native_host::NativeHost;
@@ -34,6 +34,7 @@ pub fn vscode_hello(window: WebviewWindow, servers: State<'_, Servers>, main: St
 	server.register("storage", Arc::new(crate::services::storage::Channel::new(&main.user_data_dir, &shared_data_dir)));
 	server.register("nativeHost", Arc::new(crate::services::native_host::Channel(native_host.inner().clone())));
 	server.register("localFilesystem", Arc::new(crate::services::files::Channel::default()));
+	server.register("keyboardLayout", Arc::new(crate::services::keyboard_layout::Channel(window.app_handle().clone())));
 	// A reload sends `vscode:hello` again; replacing the server drops the old subscriptions.
 	servers.0.lock().unwrap().insert(window.label().to_owned(), server);
 }
