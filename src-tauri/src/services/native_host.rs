@@ -8,7 +8,6 @@
 
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
-use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
 
 use futures::channel::mpsc::{UnboundedSender, unbounded};
@@ -58,18 +57,11 @@ pub struct NativeHost {
 	/// shortcut: custom clipboard formats (e.g. the explorer's copied-files list) and the macOS
 	/// find pasteboard are kept in memory, so they don't reach other apps.
 	buffers: Mutex<HashMap<String, Vec<u8>>>,
-	/// The workbench's dirty state (`setDocumentEdited`), checked before a folder switch.
-	dirty: AtomicBool,
 }
 
 impl NativeHost {
 	pub fn new(app: AppHandle) -> Arc<Self> {
-		Arc::new(Self { app, listeners: Mutex::default(), state: Mutex::default(), buffers: Mutex::default(), dirty: AtomicBool::new(false) })
-	}
-
-	/// A reload starts a clean renderer that only reports changes.
-	pub fn reset_dirty(&self) {
-		self.dirty.store(false, Ordering::SeqCst);
+		Arc::new(Self { app, listeners: Mutex::default(), state: Mutex::default(), buffers: Mutex::default() })
 	}
 
 	fn fire(&self, event: &str, payload: Json) {
@@ -201,13 +193,11 @@ impl NativeHost {
 
 	/// Replace the window's folder / workspace and reload it.
 	pub(crate) fn open_workspace(&self, path: PathBuf) -> Result<(), CallError> {
-		// shortcut: until quit/close veto (ROADMAP 3.5), switching folders refuses while files are dirty.
-		if self.dirty.load(Ordering::SeqCst) {
-			let warning = json!({ "type": "warning", "message": "You have unsaved changes. Save or revert them, then open the folder again.", "buttons": ["OK"] });
-			return self.show_message_box(&warning).map(drop);
-		}
-		*self.app.state::<crate::window_config::Main>().folder.lock().unwrap() = Some(path);
-		self.window()?.reload().map_err(|e| CallError::message(e.to_string()))
+		super::lifecycle::start(&self.app, super::lifecycle::Reason::Load, |app| {
+			*app.state::<crate::window_config::Main>().folder.lock().unwrap() = Some(path);
+			super::lifecycle::reload_window(app);
+		});
+		Ok(())
 	}
 
 	fn handle(&self, command: &str, args: &[Json]) -> Result<Json, CallError> {
@@ -259,18 +249,17 @@ impl NativeHost {
 				json!({ "point": { "x": p.x, "y": p.y }, "display": display, "workArea": display })
 			}
 			"closeWindow" => none(self.window()?.close().map_err(err)?),
-			"reload" => none(super::lifecycle::start(&self.app, super::lifecycle::Reason::Reload, |app| {
-				if let Some(window) = app.get_webview_window("main") {
-					let _ = window.reload();
-				}
-			})),
+			"reload" => none(super::lifecycle::start(&self.app, super::lifecycle::Reason::Reload, super::lifecycle::reload_window)),
 			"quit" => none(self.app.exit(0)),
 			// Upstream's `exit` never asks the workbench.
 			"exit" => {
 				self.app.state::<super::lifecycle::Lifecycle>().allow_exit();
 				none(self.app.exit(arg(1).as_i64().unwrap_or(0) as i32))
 			}
-			"relaunch" => self.app.restart(),
+			"relaunch" => none(super::lifecycle::start(&self.app, super::lifecycle::Reason::Quit, |app| {
+				app.state::<super::lifecycle::Lifecycle>().allow_exit();
+				app.restart()
+			})),
 			"openDevTools" | "toggleDevTools" => {
 				let w = self.window()?;
 				if command == "toggleDevTools" && w.is_devtools_open() { w.close_devtools() } else { w.open_devtools() }
@@ -278,8 +267,8 @@ impl NativeHost {
 			}
 			// shortcut: no-ops until the feature behind them is ported (custom title bar controls,
 			// macOS proxy icon / edited dot, splash cache, background throttling).
-			"setDocumentEdited" => none(self.dirty.store(arg(1).as_bool().unwrap_or(false), Ordering::SeqCst)),
-			"notifyReady" | "updateWindowControls" | "setRepresentedFilename" | "saveWindowSplash" | "setBackgroundThrottling" => Json::Null,
+			"notifyReady" => none(self.app.state::<super::lifecycle::Lifecycle>().set_ready(true)),
+			"setDocumentEdited" | "updateWindowControls" | "setRepresentedFilename" | "saveWindowSplash" | "setBackgroundThrottling" => Json::Null,
 
 			// shortcut: macOS only, WKWebView always composites on the GPU.
 			"isGPUCompositingEnabled" => json!(true),

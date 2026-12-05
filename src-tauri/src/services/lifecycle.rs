@@ -19,6 +19,7 @@ pub enum Reason {
 	Close = 1,
 	Quit = 2,
 	Reload = 3,
+	Load = 4,
 }
 
 #[derive(Default)]
@@ -31,6 +32,14 @@ pub struct Lifecycle {
 	exiting: AtomicBool,
 	/// A veto round is running; a second Cmd+Q or close click is ignored.
 	busy: AtomicBool,
+	/// The page called `notifyReady` (upstream `window.isReady`); a loading or broken page can't answer a veto.
+	ready: AtomicBool,
+}
+
+enum Begin {
+	Immediately,
+	Busy,
+	Ask,
 }
 
 /// `vscode:ok7` -> (7, true), `vscode:cancel7` -> (7, false), `vscode:reply7` -> (7, true).
@@ -62,6 +71,20 @@ impl Lifecycle {
 		(token, rx)
 	}
 
+	pub fn set_ready(&self, ready: bool) {
+		self.ready.store(ready, Ordering::SeqCst);
+	}
+
+	fn begin(&self) -> Begin {
+		if !self.ready.load(Ordering::SeqCst) {
+			Begin::Immediately
+		} else if self.busy.swap(true, Ordering::SeqCst) {
+			Begin::Busy
+		} else {
+			Begin::Ask
+		}
+	}
+
 	/// Lets the next `ExitRequested` through (also for `nativeHost.exit`, which upstream never vetoes).
 	pub fn allow_exit(&self) {
 		self.exiting.store(true, Ordering::SeqCst);
@@ -70,8 +93,10 @@ impl Lifecycle {
 
 /// `onBeforeUnload`, then `onWillUnload`, then `then`. Nothing happens if the workbench vetoes.
 pub fn start(app: &AppHandle, reason: Reason, then: impl FnOnce(&AppHandle) + Send + 'static) {
-	if app.state::<Lifecycle>().busy.swap(true, Ordering::SeqCst) {
-		return;
+	match app.state::<Lifecycle>().begin() {
+		Begin::Immediately => return then(app),
+		Begin::Busy => return,
+		Begin::Ask => {}
 	}
 	let app = app.clone();
 	tauri::async_runtime::spawn(async move {
@@ -83,12 +108,21 @@ pub fn start(app: &AppHandle, reason: Reason, then: impl FnOnce(&AppHandle) + Se
 		if rx.await.unwrap_or(false) {
 			let (token, rx) = lifecycle.expect();
 			renderer.send(&json!({ "channel": "vscode:onWillUnload", "args": [{ "replyChannel": format!("vscode:reply{token}"), "reason": reason as u8 }] }));
-			// Upstream waits forever; a renderer that is gone (crashed page) must not keep the app from closing.
+			// shortcut: 5 s cap on onWillUnload so a hung renderer can't block quitting; upstream waits forever.
+			// A renderer that is gone (crashed page) must not keep the app from closing.
 			let _ = tokio::time::timeout(Duration::from_secs(5), rx).await;
 			then(&app);
 		}
 		lifecycle.busy.store(false, Ordering::SeqCst);
 	});
+}
+
+/// Reloads the page; the new page is not ready until it calls `notifyReady`.
+pub fn reload_window(app: &AppHandle) {
+	app.state::<Lifecycle>().set_ready(false);
+	if let Some(window) = app.get_webview_window("main") {
+		let _ = window.reload();
+	}
 }
 
 /// From `on_window_event`: veto the close and ask the workbench, unless it already agreed.
@@ -129,6 +163,16 @@ mod tests {
 		assert_eq!(parse_reply("vscode:reply0"), Some((0, true)));
 		assert_eq!(parse_reply("vscode:rendererLog"), None);
 		assert_eq!(parse_reply("vscode:okx"), None);
+	}
+
+	#[test]
+	fn not_ready_page_is_never_asked() {
+		let lifecycle = Lifecycle::default();
+		assert!(matches!(lifecycle.begin(), Begin::Immediately));
+		assert!(!lifecycle.busy.load(Ordering::SeqCst));
+		lifecycle.set_ready(true);
+		assert!(matches!(lifecycle.begin(), Begin::Ask));
+		assert!(matches!(lifecycle.begin(), Begin::Busy));
 	}
 
 	#[test]
