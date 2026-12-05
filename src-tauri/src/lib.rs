@@ -52,7 +52,7 @@ fn node_arch() -> &'static str {
 /// Opens a new workbench window on `folder` (a folder or `.code-workspace` file, or none for an
 /// empty window) and returns its label. Safe from any thread: the window is built on the main thread.
 pub fn open_window(app: &AppHandle, folder: Option<PathBuf>) -> tauri::Result<String> {
-	let (label, _) = app.state::<ipc::Windows>().add(folder);
+	let (label, id) = app.state::<ipc::Windows>().add(folder);
 	let main = app.state::<window_config::Main>();
 	let url = format!("vscode-file://vscode-app{}", main.workbench_html().display()).parse().map_err(tauri::Error::InvalidUrl)?;
 	let preload = PRELOAD.replace("__TENACITY_BOOT__", &boot_info(&main.app_root).to_string());
@@ -66,9 +66,12 @@ pub fn open_window(app: &AppHandle, folder: Option<PathBuf>) -> tauri::Result<St
 			.initialization_script(&preload);
 		#[cfg(target_os = "macos")]
 		let builder = builder.title_bar_style(tauri::TitleBarStyle::Overlay).hidden_title(true);
-		if let Err(e) = builder.build() {
-			eprintln!("Tenacity: cannot open window: {e}");
-			handle.state::<ipc::Windows>().remove(&l);
+		match builder.build() {
+			Ok(_) => handle.state::<std::sync::Arc<services::native_host::NativeHost>>().fire("onDidOpenMainWindow", serde_json::json!(id)),
+			Err(e) => {
+				eprintln!("Tenacity: cannot open window: {e}");
+				handle.state::<ipc::Windows>().remove(&l);
+			}
 		}
 	})?;
 	Ok(label)
@@ -131,10 +134,13 @@ pub fn run() {
 			match event {
 				tauri::WindowEvent::CloseRequested { api, .. } => services::lifecycle::on_close_requested(window.app_handle(), window.label(), api),
 				tauri::WindowEvent::Focused(true) => window.state::<ipc::Windows>().set_focused(window.label()),
-				tauri::WindowEvent::Destroyed => window.state::<ipc::Windows>().remove(window.label()),
 				_ => {}
 			}
-			window.state::<std::sync::Arc<services::native_host::NativeHost>>().on_window_event(window, event)
+			window.state::<std::sync::Arc<services::native_host::NativeHost>>().on_window_event(window, event);
+			// After nativeHost, which still needs the window's id.
+			if let tauri::WindowEvent::Destroyed = event {
+				window.state::<ipc::Windows>().remove(window.label());
+			}
 		})
 		.setup(move |app| {
 			app.manage(services::native_host::NativeHost::new(app.handle().clone()));

@@ -18,9 +18,6 @@ use tauri::{AppHandle, Manager, WebviewWindow, WindowEvent};
 use tauri_plugin_dialog::{DialogExt, FileDialogBuilder, MessageDialogButtons, MessageDialogKind, MessageDialogResult};
 use vscode_ipc::{CallError, EventStream, ServerChannel, Value};
 
-/// shortcut: one window with id 1 (W24); route by window id when multi-window lands (step 6).
-const WINDOW_ID: i32 = 1;
-
 /// Every event of `INativeHostService`. The window-related ones fire from Tauri window events
 /// (`on_window_event`); the rest (power, display, OS) never fire yet.
 const EVENTS: &[&str] = &[
@@ -52,8 +49,8 @@ const EVENTS: &[&str] = &[
 pub struct NativeHost {
 	app: AppHandle,
 	listeners: Mutex<HashMap<&'static str, Vec<UnboundedSender<Value>>>>,
-	/// Last known (maximized, fullscreen), to turn `Resized` into maximize / full-screen events.
-	state: Mutex<(bool, bool)>,
+	/// Last known (maximized, fullscreen) per window label, to turn `Resized` into maximize / full-screen events.
+	state: Mutex<HashMap<String, (bool, bool)>>,
 	/// shortcut: custom clipboard formats (e.g. the explorer's copied-files list) and the macOS
 	/// find pasteboard are kept in memory, so they don't reach other apps.
 	buffers: Mutex<HashMap<String, Vec<u8>>>,
@@ -64,35 +61,36 @@ impl NativeHost {
 		Arc::new(Self { app, listeners: Mutex::default(), state: Mutex::default(), buffers: Mutex::default() })
 	}
 
-	fn fire(&self, event: &str, payload: Json) {
+	/// Sends an event to every window's listeners; like upstream, window events carry the window id
+	/// and each workbench filters by its own.
+	pub(crate) fn fire(&self, event: &str, payload: Json) {
 		if let Some(senders) = self.listeners.lock().unwrap().get_mut(event) {
 			senders.retain(|tx| tx.unbounded_send(Value::from_json(payload.clone())).is_ok());
 		}
 	}
 
-	/// Called from the Tauri window event loop (`lib.rs`).
+	/// Called from the Tauri window event loop (`lib.rs`), before `Destroyed` drops the window from the registry.
 	pub fn on_window_event(&self, window: &tauri::Window, event: &WindowEvent) {
-		match event {
-			WindowEvent::Focused(true) => {
-				self.fire("onDidFocusMainWindow", json!(WINDOW_ID));
-				self.fire("onDidFocusMainOrAuxiliaryWindow", json!(WINDOW_ID));
-			}
-			WindowEvent::Focused(false) => {
-				self.fire("onDidBlurMainWindow", json!(WINDOW_ID));
-				self.fire("onDidBlurMainOrAuxiliaryWindow", json!(WINDOW_ID));
-			}
+		if let WindowEvent::ThemeChanged(theme) = event {
+			return self.fire("onDidChangeColorScheme", color_scheme(*theme));
+		}
+		let Some(id) = self.app.state::<crate::ipc::Windows>().id(window.label()) else { return };
+		let events = match event {
+			WindowEvent::Focused(true) => vec![("onDidFocusMainWindow", json!(id)), ("onDidFocusMainOrAuxiliaryWindow", json!(id))],
+			WindowEvent::Focused(false) => vec![("onDidBlurMainWindow", json!(id)), ("onDidBlurMainOrAuxiliaryWindow", json!(id))],
 			WindowEvent::Resized(_) => {
 				let now = (window.is_maximized().unwrap_or(false), window.is_fullscreen().unwrap_or(false));
-				let before = std::mem::replace(&mut *self.state.lock().unwrap(), now);
-				if now.0 != before.0 {
-					self.fire(if now.0 { "onDidMaximizeWindow" } else { "onDidUnmaximizeWindow" }, json!(WINDOW_ID));
-				}
-				if now.1 != before.1 {
-					self.fire("onDidChangeWindowFullScreen", json!({ "windowId": WINDOW_ID, "fullscreen": now.1 }));
-				}
+				let before = self.state.lock().unwrap().insert(window.label().to_owned(), now).unwrap_or_default();
+				resize_events(id, before, now)
 			}
-			WindowEvent::ThemeChanged(theme) => self.fire("onDidChangeColorScheme", color_scheme(*theme)),
-			_ => {}
+			WindowEvent::Destroyed => {
+				self.state.lock().unwrap().remove(window.label());
+				vec![]
+			}
+			_ => vec![],
+		};
+		for (name, payload) in events {
+			self.fire(name, payload);
 		}
 	}
 
@@ -630,6 +628,18 @@ impl ServerChannel for Channel {
 }
 
 /// For commands that return nothing (`undefined` on the TS side).
+/// Maximize / full-screen events for a window whose (maximized, fullscreen) went from `before` to `now`.
+fn resize_events(id: u32, before: (bool, bool), now: (bool, bool)) -> Vec<(&'static str, Json)> {
+	let mut events = vec![];
+	if now.0 != before.0 {
+		events.push((if now.0 { "onDidMaximizeWindow" } else { "onDidUnmaximizeWindow" }, json!(id)));
+	}
+	if now.1 != before.1 {
+		events.push(("onDidChangeWindowFullScreen", json!({ "windowId": id, "fullscreen": now.1 })));
+	}
+	events
+}
+
 fn none(_: ()) -> Json {
 	Json::Null
 }
@@ -738,6 +748,13 @@ mod tests {
 		std::fs::write(root.join("bin/tenacity"), "").unwrap();
 		assert_eq!(shell_command_target(&root), Some(root.join("bin/tenacity")));
 		std::fs::remove_dir_all(&root).unwrap();
+	}
+
+	#[test]
+	fn resize_events_carry_the_window_id() {
+		assert!(resize_events(2, (false, false), (false, false)).is_empty());
+		assert_eq!(resize_events(2, (false, false), (true, false)), vec![("onDidMaximizeWindow", json!(2))]);
+		assert_eq!(resize_events(3, (true, false), (false, true)), vec![("onDidUnmaximizeWindow", json!(3)), ("onDidChangeWindowFullScreen", json!({ "windowId": 3, "fullscreen": true }))]);
 	}
 
 	#[test]
