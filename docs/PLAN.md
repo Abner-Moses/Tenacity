@@ -54,10 +54,12 @@ Dev user-data folder renamed to `tenacity-oss-dev` (TS + Rust, 2026-12-05); the 
 
 ## ◐ Step 5: Rust main, tracer bullet (one window you can edit files in)
 Done: IPC protocol (`crates/vscode-ipc`), `vscode_hello`/`vscode_message` bridge, `vscode-file://`, preload,
-**5.1** (`window_config.rs`, `shell_env.rs`) and **5.2** (`services/{logger,storage,files}.rs`). Verified so far:
-the window gets the config and loads the full workbench module graph; it then stopped in AI
-onboarding code that the strip removes. Not yet verified against a stripped, compiled workbench.
-**Next: 5.3, `nativeHost`.** How: CLAUDE.md → "Continuing step 5".
+**5.1** (`window_config.rs`, `shell_env.rs`), **5.2** (`services/{logger,storage,files}.rs`) and, on
+2026-12-05 (ROADMAP 2.1-2.7), `nativeHost` (the methods startup calls; dialogs are 3.1),
+`userDataProfiles` (default profile only), `workspaces` (recently opened), `keyboardLayout` (macOS TIS)
+and `menubar` (native macOS menu). Verified on the stripped workbench: the window opens a folder, restores
+the editor, shows the native menu bar, and the tracer log has 0 `NotImplemented` lines.
+**Next: ROADMAP 2.9, the Level 2 gate (edit, save, quit, reopen; manual).** Then Level 3.
 The original plan, in order. After each one, reload the window and see how far the workbench gets.
 1. `vscode:windowConfig`: build `INativeWindowConfiguration` in Rust (see the upstream
    construction in `platform/windows/electron-main/windowImpl.ts` and `windowsMainService.ts`).

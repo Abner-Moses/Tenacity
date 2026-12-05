@@ -131,37 +131,46 @@ Gate for step 5, after the strip: open a folder, edit a file, save, reload. The 
 **The loop.** Use the commands in CLAUDE.md "Continuing step 5". Run the app, read the log, port exactly
 what the log names, repeat. Read the first `[renderer] ...` line first.
 
-- [ ] 2.1 Run the tracer once with a folder argument. Run `pnpm run compile`, then `cargo build -p tenacity`,
+- [x] 2.1 (done 2026-12-05, `acaaaac0`: first errors were the IPC hello/Initialize frames and a missing product field) Run the tracer once with a folder argument. Run `pnpm run compile`, then `cargo build -p tenacity`,
   then `./target/debug/tenacity /path/to/some/folder 2> /tmp/tenacity.log &`, `sleep 15`,
   `pkill -f target/debug/tenacity`, then `grep -v "^vscode-file" /tmp/tenacity.log | head -40`.
   Done when: the log has no `[renderer]` lines, or you have written down the first one.
-- [ ] 2.2 Port what the log names, one channel or method at a time. Use the "How a Rust channel is added"
+- [x] 2.2 (done 2026-12-05, `0249f095`) Port what the log names, one channel or method at a time. Use the "How a Rust channel is added"
   section of CLAUDE.md. Add the module under `src-tauri/src/services/`, register it in
   `src-tauri/src/ipc.rs` (`vscode_hello`), and run `cargo test --workspace` (exit 0).
   Done when: the log no longer shows `NotImplemented` for that name.
-- [ ] 2.3 Port `userDataProfiles`. Upstream: `src/vs/platform/userDataProfile/electron-main`. Rust target:
+- [x] 2.3 (done 2026-12-05, `ac7ccee2`, `717c6617`) Port `userDataProfiles`. Upstream: `src/vs/platform/userDataProfile/electron-main`. Rust target:
   `src-tauri/src/services/profiles.rs`. Events, plus create and remove. Default profile only.
   Done when: the tracer log has no `userDataProfiles` entries and `cargo test --workspace` exits 0.
-- [ ] 2.4 Port `workspaces`. Upstream: `src/vs/platform/workspaces/electron-main`. Rust target:
+- [x] 2.4 (done 2026-12-05, `c339559e`) Port `workspaces`. Upstream: `src/vs/platform/workspaces/electron-main`. Rust target:
   `src-tauri/src/services/workspaces.rs`. Methods: `getRecentlyOpened`, `addRecentlyOpened`,
   `removeRecentlyOpened`, `clearRecentlyOpened`. Store recents in the storage channel, as upstream
   `workspacesHistoryMainService.ts` does. Add a unit test for the recents list (add, dedupe, limit).
   Done when: `cargo test --workspace` exits 0 and the tracer log has no `workspaces` entries.
-- [ ] 2.5 Port `keyboardLayout`. Upstream: `src/vs/platform/keyboardLayout/electron-main`. Rust target:
+- [x] 2.5 (done 2026-12-05, `fac9b6c1`) Port `keyboardLayout`. Upstream: `src/vs/platform/keyboardLayout/electron-main`. Rust target:
   `src-tauri/src/services/keyboard_layout.rs`. Method: `getKeyboardLayoutData`. Use macOS TIS.
   Done when: the tracer log has no `keyboardLayout` entries.
-- [ ] 2.6 Port `menubar`. Upstream: `src/vs/platform/menubar/electron-main/menubar.ts`. Rust target:
+- [x] 2.6 (done 2026-12-05, `8319d09c`, `d7428ad4`; the menu shows, clicks untested by hand) Port `menubar`. Upstream: `src/vs/platform/menubar/electron-main/menubar.ts`. Rust target:
   `src-tauri/src/services/menubar.rs`. Method: `updateMenubar`, which builds a Tauri native menu.
   Done when: the app shows a native macOS menu bar, and the tracer log has no `menubar` entries.
-- [ ] 2.7 Port `url`. Upstream: `src/vs/platform/url/electron-main`. Rust target: `src-tauri/src/services/url.rs`.
+- [x] 2.7 (not needed 2026-12-05: the tracer never calls `url`; `tenacity://` URLs are 3.8) Port `url`. Upstream: `src/vs/platform/url/electron-main`. Rust target: `src-tauri/src/services/url.rs`.
   Done when: the tracer log has no `url` entries.
 - [ ] 2.8 Port `extensionHostStarter` (this is PLAN step 7 work, so only start it after Level 4 is planned).
   Upstream: `src/vs/platform/extensions/electron-main/extensionHostStarter.ts`. Rust target:
   `src-tauri/src/services/ext_host.rs`. Done when: the extension host starts (see Level 4).
-- [ ] 2.9 Gate for Level 2. Run the tracer. Open a folder, edit a file, save, quit, run the app again.
-  Pass condition: the same folder opens, the file change is saved, and the open editors come back.
-  Also check: `grep -c "NotImplemented" /tmp/tenacity.log` prints `0`.
-  Record the result in `docs/PLAN.md` step 5.
+- [ ] 2.9 Gate for Level 2 (manual: needs a person, or Accessibility permission for the terminal so
+  `osascript` may send keystrokes; without it osascript fails with error 1002).
+  Goal: prove the window keeps its state across a restart.
+  Commands: `pnpm run compile` (only if `src/` changed), `cargo build -p tenacity`,
+  `mkdir -p /tmp/t && echo 'print("hi")' > /tmp/t/a.py`, `./target/debug/tenacity /tmp/t 2> /tmp/tenacity.log &`.
+  Steps: open `a.py`, type a line, Cmd+S, Cmd+Q; run the same command again.
+  Done when: `cat /tmp/t/a.py` shows the new line, the app reopens `/tmp/t` with `a.py` in the editor, and
+  `grep -c NotImplemented /tmp/tenacity.log` prints `0` (it did on 2026-12-05, before the edit test).
+  Gotchas: Cmd+Q must quit (no close veto is ported yet, 3.5). The remaining `Unknown channel` lines
+  (`localPty`, `extensionHostStarter`, `utilityProcessWorker`, `externalTerminal`,
+  `extensionhostdebugservice`, shared-process MessagePorts) are Level 4 work, not 2.9 failures. The
+  `[unhandled rejection] @...async.js` lines are cancelled extension searches (W28 forwards them).
+  Report: pass/fail per check; record it in `docs/PLAN.md` step 5 and tick this box.
 
 ## Level 3: Native macOS surface (PLAN step 6)
 

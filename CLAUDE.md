@@ -242,14 +242,16 @@ deleted feature leaves a win32/linux-only branch behind, delete that branch too.
 How to add a Rust channel in detail: `src-tauri/src/services/README.md`.
 
 Status as of 2026-12-05 (details per step in `docs/PLAN.md`):
-- **Done:** steps 1 and 2; **step 3 (strip)** and **step 4 (branding)**; all of ROADMAP Level 1
-  (on `claude/great-johnson-yfcc6q`, merged from `claude/L1-strip-finish`); step 5.1
-  (`vscode:windowConfig`, `vscode:fetchShellEnv`); step 5.2 (`logger`, `storage`, `localFilesystem`);
-  `nativeHost` partly (window, OS, shell, clipboard, network; **dialogs not yet**); logo and app icon.
-  Gates at the last run: typecheck 0, layers OK, compile OK, test-node only the 14 known "Extension
-  Gallery Service" failures, cargo test 19 passed.
-- **Next task: ROADMAP Level 2, item 2.1: run the tracer on the stripped workbench** (see "Continuing
-  step 5"). None of the Rust channels has been tried against the stripped workbench yet.
+- **Done:** steps 1 and 2; **step 3 (strip)** and **step 4 (branding)**; all of ROADMAP Level 1;
+  step 5.1 (`vscode:windowConfig`, `vscode:fetchShellEnv`); step 5.2 (`logger`, `storage`, `localFilesystem`);
+  ROADMAP 2.1-2.7 (2026-12-05): tracer on the stripped workbench, `nativeHost` startup methods
+  (**dialogs not yet**, 3.1), `userDataProfiles`, `workspaces`, `keyboardLayout`, `menubar`; logo and app icon.
+  The window opens a folder, restores the editor and shows the native menu bar; the tracer log has 0
+  `NotImplemented` lines. Gates at the last run: typecheck 0, layers OK, compile OK, test-node only the 14
+  known "Extension Gallery Service" failures, cargo test 26 passed.
+- **Next task: ROADMAP 2.9, the Level 2 gate** (edit, save, quit, reopen). It needs a person, or
+  Accessibility permission for the terminal so `osascript` can send keystrokes. The brief is in ROADMAP 2.9.
+  After it: Level 3 (3.1 dialogs needs an owner decision: `tauri-plugin-dialog` or `rfd`).
 - Kept on purpose: `IEditSessionIdentityService` (the git extension uses it); the proposed API
   `window.*LinkPresentation*` as an inert no-op (markdown-language-features calls it);
   `IRemoteAgentService`, `platform/remote`, `services/remote`.
@@ -311,11 +313,9 @@ Read the log:
   port it if the workbench needs it.
 - To see the window yourself, Safari → Develop → (this Mac) → Tenacity opens the Web Inspector.
 
-**Next up (after the strip):** run the tracer and fix what it shows. `nativeHost` exists
-(`src-tauri/src/services/native_host.rs`); add its missing methods as the tracer names them.
-Then, in order: `userDataProfiles` (events, plus create/remove), `workspaces`
-(`getRecentlyOpened`), `keyboardLayout` and `menubar`. The full ordered list is in
-`docs/ROADMAP.md` Level 2.
+**Next up:** ROADMAP 2.9 (the Level 2 gate), then Level 3. Channels now in Rust: `logger`, `storage`,
+`localFilesystem`, `nativeHost`, `userDataProfiles`, `workspaces`, `keyboardLayout`, `menubar`
+(registered in `src-tauri/src/ipc.rs` -> `vscode_hello`). Add a missing method when the tracer names it.
 
 ### How a Rust channel is added (pattern to copy)
 1. Read the upstream TS **client** to see exactly which commands and events it sends.
