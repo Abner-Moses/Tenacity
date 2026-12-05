@@ -80,6 +80,7 @@ pub fn run() {
 		.register_uri_scheme_protocol("vscode-file", move |_ctx, request| protocol::handle(request, &roots))
 		.invoke_handler(tauri::generate_handler![ipc::vscode_hello, ipc::vscode_message, ipc::vscode_invoke, ipc::vscode_send])
 		.manage(services::lifecycle::Lifecycle::default())
+		.manage(services::url::Urls::default())
 		.on_window_event(|window, event| {
 			if let tauri::WindowEvent::CloseRequested { api, .. } = event {
 				services::lifecycle::on_close_requested(window.app_handle(), api);

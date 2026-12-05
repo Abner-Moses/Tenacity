@@ -20,7 +20,7 @@ fn classify(path: &Path) -> Kind {
 	if path.is_dir() || path.extension().is_some_and(|e| e == "code-workspace") { Kind::Workspace } else { Kind::File }
 }
 
-/// `file:` URLs only; other schemes (`tenacity://`, ROADMAP 3.8) are not ours to open here.
+/// `file:` URLs only; `tenacity://` goes to `services/url.rs`.
 fn file_paths(urls: &[Url]) -> Vec<PathBuf> {
 	urls.iter().filter(|u| u.scheme() == "file").filter_map(|u| u.to_file_path().ok()).collect()
 }
@@ -29,6 +29,8 @@ fn file_paths(urls: &[Url]) -> Vec<PathBuf> {
 /// and files open in this window; only the first folder opens. Files dropped on a cold start, before the
 /// workbench connected, are lost (folders are not: they become the startup folder).
 pub fn open_urls(app: &AppHandle, urls: &[Url]) {
+	let product_scheme = app.state::<Main>().product["urlProtocol"].as_str().unwrap_or("tenacity").to_owned();
+	crate::services::url::handle(app, urls.iter().filter(|u| u.scheme() == product_scheme).cloned());
 	let (mut folders, files): (Vec<_>, Vec<_>) = file_paths(urls).into_iter().partition(|p| classify(p) == Kind::Workspace);
 	if !folders.is_empty() {
 		let folder = folders.swap_remove(0);

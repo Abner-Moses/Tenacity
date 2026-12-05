@@ -11,6 +11,7 @@ pub mod native_host;
 pub mod open_files;
 pub mod profiles;
 pub mod storage;
+pub mod url;
 pub mod workspaces;
 
 use std::path::PathBuf;

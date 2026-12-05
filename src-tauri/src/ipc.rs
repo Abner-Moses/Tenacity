@@ -38,6 +38,13 @@ impl Renderer {
 #[derive(Default)]
 pub struct Servers(Mutex<HashMap<String, Arc<ChannelServer>>>);
 
+impl Servers {
+	/// The window's server (main calling channels the renderer serves).
+	pub fn get(&self, label: &str) -> Option<Arc<ChannelServer>> {
+		self.0.lock().unwrap().get(label).cloned()
+	}
+}
+
 #[tauri::command]
 pub fn vscode_hello(window: WebviewWindow, servers: State<'_, Servers>, main: State<'_, Main>, native_host: State<'_, Arc<NativeHost>>, menubar: State<'_, Arc<Menubar>>, renderer: State<'_, Renderer>, on_message: Channel<InvokeResponseBody>) {
 	let ctx = format!("window:{}", window.label());
@@ -74,8 +81,11 @@ pub fn vscode_hello(window: WebviewWindow, servers: State<'_, Servers>, main: St
 	server.register("userDataProfiles", Arc::new(crate::services::profiles::Channel::new(main.window_config(1, false)["profiles"]["profile"].clone())));
 	server.register("keyboardLayout", Arc::new(crate::services::keyboard_layout::Channel(window.app_handle().clone())));
 	server.register("menubar", Arc::new(crate::services::menubar::Channel(menubar.inner().clone())));
+	server.register("url", Arc::new(crate::services::url::Channel(window.app_handle().clone())));
 	// A reload sends `vscode:hello` again; replacing the server drops the old subscriptions.
 	servers.0.lock().unwrap().insert(window.label().to_owned(), server);
+	// URLs that arrived before the workbench connected (cold start from `open tenacity://...`).
+	crate::services::url::flush(window.app_handle());
 }
 
 #[tauri::command]
