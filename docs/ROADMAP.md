@@ -75,7 +75,7 @@ sources leaves `out/` with broken imports. The app then shows an empty window.
   - [ ] 1.4d (→ Codex C4) **1DS deps.** `grep -rn "@microsoft/1ds" src build package.json`; when only `build/` hits
     are left (Azure/Electron packaging, group 4), remove the entries from `package.json`, `pnpm install`.
 - [ ] 1.5 Finish STRIPPED.md group 3. Already done: process explorer, Electron update implementations.
-  - [ ] 1.5a (→ Codex C5) **Update UI.** In `workbench/contrib/update/browser/` keep `update.contribution.ts` and
+  - [x] 1.5a (→ Codex C5) **Update UI.** In `workbench/contrib/update/browser/` keep `update.contribution.ts` and
     `update.ts` reduced to the "Check for Updates…" command and the "restart to update" notification.
     Delete `postUpdateWidget.ts`, `outdatedBuildReminder.ts`, `updateTitleBarEntry.ts`,
     `updateTooltip.ts`, `updateExperiments.ts`, `unattendedRestartParticipants.ts` and their registrations.
