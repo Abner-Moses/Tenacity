@@ -12,7 +12,6 @@ import { ILifecycleMainService } from '../../lifecycle/electron-main/lifecycleMa
 import { ILogService } from '../../log/common/log.js';
 import { ISharedProcessConfiguration } from '../node/sharedProcess.js';
 import { IUserDataProfilesService } from '../../userDataProfile/common/userDataProfile.js';
-import { IPolicyService } from '../../policy/common/policy.js';
 import { ILoggerMainService } from '../../log/electron-main/loggerService.js';
 import { UtilityProcess } from '../../utilityProcess/electron-main/utilityProcess.js';
 import { NullTelemetryService } from '../../telemetry/common/telemetryUtils.js';
@@ -39,8 +38,7 @@ export class SharedProcess extends Disposable {
 		@IUserDataProfilesService private readonly userDataProfilesService: IUserDataProfilesService,
 		@ILifecycleMainService private readonly lifecycleMainService: ILifecycleMainService,
 		@ILogService private readonly logService: ILogService,
-		@ILoggerMainService private readonly loggerMainService: ILoggerMainService,
-		@IPolicyService private readonly policyService: IPolicyService
+		@ILoggerMainService private readonly loggerMainService: ILoggerMainService
 	) {
 		super();
 
@@ -192,8 +190,7 @@ export class SharedProcess extends Disposable {
 			},
 			args: this.environmentMainService.args,
 			logLevel: this.loggerMainService.getLogLevel(),
-			loggers: this.loggerMainService.getGlobalLoggers(),
-			policiesData: this.policyService.serialize()
+			loggers: this.loggerMainService.getGlobalLoggers()
 		};
 	}
 

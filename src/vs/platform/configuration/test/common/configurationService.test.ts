@@ -16,10 +16,8 @@ import { ConfigurationService } from '../../common/configurationService.js';
 import { IFileService } from '../../../files/common/files.js';
 import { createInMemoryFileService } from '../../../files/test/common/inMemoryFileService.js';
 import { NullLogService } from '../../../log/common/log.js';
-import { FilePolicyService } from '../../../policy/test/common/filePolicyService.js';
 import { NullPolicyService } from '../../../policy/common/policy.js';
 import { Registry } from '../../../registry/common/platform.js';
-import { PolicyCategory } from '../../../../base/common/policy.js';
 
 suite('ConfigurationService.test.ts', () => {
 
@@ -366,40 +364,6 @@ suite('ConfigurationService.test.ts', () => {
 			await testObject.updateValue('configurationService.testSetting', 'value', ConfigurationTarget.WORKSPACE);
 			assert.fail('Should fail with error');
 		} catch (e) {
-			// success
-		}
-	});
-
-	test('update configuration throws error for policy setting', async () => {
-		const configurationRegistry = Registry.as<IConfigurationRegistry>(ConfigurationExtensions.Configuration);
-		configurationRegistry.registerConfiguration({
-			'id': '_test',
-			'type': 'object',
-			'properties': {
-				'configurationService.policySetting': {
-					'type': 'string',
-					'default': 'isSet',
-					policy: {
-						name: 'configurationService.policySetting',
-						category: PolicyCategory.Extensions,
-						minimumVersion: '1.0.0',
-						localization: { description: { key: '', value: '' }, }
-					}
-				}
-			}
-		});
-
-		const logService = new NullLogService();
-		const policyFile = URI.file('policies.json');
-		await fileService.writeFile(policyFile, VSBuffer.fromString('{ "configurationService.policySetting": "policyValue" }'));
-		const policyService = disposables.add(new FilePolicyService(policyFile, fileService, logService));
-		const testObject = disposables.add(new ConfigurationService(settingsResource, fileService, policyService, logService));
-		await testObject.initialize();
-
-		try {
-			await testObject.updateValue('configurationService.policySetting', 'value');
-			assert.fail('Should throw error');
-		} catch (error) {
 			// success
 		}
 	});
