@@ -39,6 +39,16 @@ impl Main {
 		self.app_root.join(format!("out/vs/code/electron-browser/workbench/workbench{}.html", if DEV { "-dev" } else { "" }))
 	}
 
+	/// `<userData>/Backups/<id>` (`registerFolderBackup` / `registerWorkspaceBackup`): for a folder the id is
+	/// md5 of the lowercased fsPath (`getFolderHash`), for a `.code-workspace` it is the workspace id, which is the same formula.
+	/// shortcut: no backup for an empty window (upstream makes a random-id folder per window) and no `backupWorkspaces`
+	/// state metadata; add both with 3.5 (`getDirtyWorkspaces`).
+	fn backup_path(&self, folder: &Path) -> Option<PathBuf> {
+		let path = self.user_data_dir.join("Backups").join(workspace_id(folder));
+		std::fs::create_dir_all(&path).ok()?;
+		Some(path)
+	}
+
 	pub fn window_config(&self, window_id: u32, dark: bool) -> Value {
 		let user = self.user_data_dir.join("User");
 		// Default profile only (profiles UI is stripped): `toUserDataProfile` in userDataProfile.ts.
@@ -61,6 +71,7 @@ impl Main {
 			"cacheHome": file_uri(&self.user_data_dir.join("CachedProfilesData/__default__profile__")),
 		});
 		let (release, hostname) = uname();
+		let folder = self.folder.lock().unwrap().clone();
 		json!({
 			"_": [],
 			"logsPath": self.logs_path,
@@ -82,7 +93,8 @@ impl Main {
 			"homeDir": std::env::var("HOME").unwrap_or_default(),
 			"tmpDir": std::env::temp_dir(),
 			"userDataDir": self.user_data_dir,
-			"workspace": self.folder.lock().unwrap().as_deref().and_then(workspace),
+			"workspace": folder.as_deref().and_then(workspace),
+			"backupPath": folder.as_deref().and_then(|f| self.backup_path(f)),
 			"isInitialStartup": true,
 			"logLevel": 3, // LogLevel.Info
 			"loggers": [],
@@ -208,6 +220,18 @@ mod tests {
 		let t = std::time::UNIX_EPOCH + std::time::Duration::from_micros(1_700_000_000_123_456);
 		assert_eq!(folder_id("/tmp/a", Some(t)), "59876e323b0d12aa04d32b7558d2731e");
 		assert_eq!(folder_id("/tmp/a", None), "4a95409c024057266531d5bf11909beb");
+	}
+
+	#[test]
+	fn backup_path_is_md5_of_lowercased_folder() {
+		// Node: createHash('md5').update('/some/Path'.toLowerCase()).digest('hex'), the same as `getFolderHash` on macOS.
+		assert_eq!(workspace_id(Path::new("/some/Path")), "c6182edbc8e4bd421532c19d56375555");
+		let dir = std::env::temp_dir().join(format!("tenacity-backup-{}", std::process::id()));
+		let main = Main { app_root: PathBuf::new(), product: json!({}), user_data_dir: dir.clone(), logs_path: PathBuf::new(), machine_id: String::new(), folder: Mutex::new(None) };
+		let path = main.backup_path(Path::new("/some/Path")).unwrap();
+		assert_eq!(path, dir.join("Backups").join(workspace_id(Path::new("/some/Path"))));
+		assert!(path.is_dir());
+		std::fs::remove_dir_all(dir).unwrap();
 	}
 
 	#[test]
