@@ -16,7 +16,6 @@ import * as dom from '../../../base/browser/dom.js';
 import { StandardKeyboardEvent } from '../../../base/browser/keyboardEvent.js';
 import { renderAsPlaintext } from '../../../base/browser/markdownRenderer.js';
 import { mainWindow } from '../../../base/browser/window.js';
-import { IDefaultAccount, IDefaultAccountAuthenticationProvider, IPolicyData } from '../../../base/common/defaultAccount.js';
 import { onUnexpectedError } from '../../../base/common/errors.js';
 import { Emitter, Event, IValueWithChangeEvent, ValueWithChangeEvent } from '../../../base/common/event.js';
 import { IMarkdownString } from '../../../base/common/htmlContent.js';
@@ -44,7 +43,6 @@ import { ContextKeyExpression, IContextKeyService } from '../../../platform/cont
 import { ContextMenuService } from '../../../platform/contextview/browser/contextMenuService.js';
 import { IContextMenuService, IContextViewDelegate, IContextViewService, IOpenContextView } from '../../../platform/contextview/browser/contextView.js';
 import { ContextViewService } from '../../../platform/contextview/browser/contextViewService.js';
-import { IDefaultAccountService, MANAGED_SETTINGS_FRESHNESS_NOT_REQUIRED } from '../../../platform/defaultAccount/common/defaultAccount.js';
 import { IConfirmation, IConfirmationResult, IDialogService, IInputResult, IPrompt, IPromptBaseButton, IPromptResult, IPromptResultWithCancel, IPromptWithCustomCancel, IPromptWithDefaultCancel } from '../../../platform/dialogs/common/dialogs.js';
 import { ExtensionKind, IEnvironmentService, IExtensionHostDebugParams } from '../../../platform/environment/common/environment.js';
 import { SyncDescriptor } from '../../../platform/instantiation/common/descriptors.js';
@@ -1075,52 +1073,6 @@ class StandaloneAccessbilitySignalService implements IAccessibilitySignalService
 	}
 }
 
-class StandaloneDefaultAccountService implements IDefaultAccountService {
-	declare readonly _serviceBrand: undefined;
-
-	readonly onDidChangeDefaultAccount: Event<IDefaultAccount | null> = Event.None;
-	readonly onDidChangePolicyData: Event<IPolicyData | null> = Event.None;
-	readonly policyData: IPolicyData | null = null;
-	readonly currentDefaultAccount: IDefaultAccount | null = null;
-	readonly copilotTokenInfo = null;
-	readonly onDidChangeCopilotTokenInfo: Event<null> = Event.None;
-	readonly managedSettingsFetchStatus: null = null;
-	readonly managedSettingsFetchedAt: null = null;
-	readonly managedSettingsRawResponse: unknown = null;
-	readonly managedSettingsCompatibilityError = null;
-	readonly onDidChangeManagedSettingsCompatibilityError = Event.None;
-	readonly managedSettingsFreshness = MANAGED_SETTINGS_FRESHNESS_NOT_REQUIRED;
-	readonly onDidChangeManagedSettingsFreshness = Event.None;
-
-	async getDefaultAccount(): Promise<IDefaultAccount | null> {
-		return null;
-	}
-
-	setDefaultAccountProvider(): void {
-		// no-op
-	}
-
-	async refresh(): Promise<IDefaultAccount | null> {
-		return null;
-	}
-
-	getDefaultAccountAuthenticationProvider(): IDefaultAccountAuthenticationProvider {
-		return { id: 'default', name: 'Default', enterprise: false };
-	}
-
-	resolveGitHubUrl(path: string): string {
-		return `https://github.com/${path}`;
-	}
-
-	async signIn(): Promise<IDefaultAccount | null> {
-		return null;
-	}
-
-	async signOut(): Promise<void> {
-		// no-op
-	}
-}
-
 export interface IEditorOverrideServices {
 	[index: string]: unknown;
 }
@@ -1162,7 +1114,6 @@ registerSingleton(IMenuService, MenuService, InstantiationType.Eager);
 registerSingleton(IAccessibilitySignalService, StandaloneAccessbilitySignalService, InstantiationType.Eager);
 registerSingleton(ITreeSitterLibraryService, StandaloneTreeSitterLibraryService, InstantiationType.Eager);
 registerSingleton(ILoggerService, NullLoggerService, InstantiationType.Eager);
-registerSingleton(IDefaultAccountService, StandaloneDefaultAccountService, InstantiationType.Eager);
 registerSingleton(IRenameSymbolTrackerService, NullRenameSymbolTrackerService, InstantiationType.Eager);
 registerSingleton(IUserInteractionService, UserInteractionService, InstantiationType.Eager);
 

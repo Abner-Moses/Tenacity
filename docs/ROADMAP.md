@@ -61,7 +61,7 @@ sources leaves `out/` with broken imports. The app then shows an empty window.
       (the service file is gone).
     - Keep `ITelemetryService` (interface) and the null implementation: hundreds of files inject it.
       Do NOT strip every `telemetryService.publicLog2(...)` call; they are no-ops on the null service.
-  - [ ] 1.4b (→ Codex C2) **Accounts.** `platform/defaultAccount` + `workbench/services/accounts` (the Copilot/GitHub
+  - [x] 1.4b (→ Codex C2) **Accounts.** `platform/defaultAccount` + `workbench/services/accounts` (the Copilot/GitHub
     "default account"; ~30 files use `IDefaultAccountService`). Delete both folders. In each caller,
     delete the code path that reads the default account (it only served Copilot, entitlements and
     sync). Keep `workbench/services/authentication` (extensions use `vscode.authentication`).

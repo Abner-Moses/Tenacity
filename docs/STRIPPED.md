@@ -52,7 +52,7 @@ then run `pnpm run typecheck-client` and work through the errors. Most of the co
 - [x] Settings Sync: `platform/userDataSync`, `workbench/services/userDataSync`, `workbench/contrib/userDataSync`.
 - [x] Cloud Changes: `workbench/contrib/editSessions`.
 - [x] Remote Tunnels: `platform/remoteTunnel`, `workbench/contrib/remoteTunnel`, `extensions/tunnel-forwarding`, and `/cli` (Microsoft's Rust tunnels CLI).
-- [ ] (non-src part done) Accounts: `extensions/microsoft-authentication`, `extensions/github`, `extensions/github-authentication`,
+- [x] (src part done 1.4b; extensions part earlier) Accounts: `extensions/microsoft-authentication`, `extensions/github`, `extensions/github-authentication`,
       `platform/defaultAccount`, `workbench/services/accounts`. **Keep** the core
       `workbench/services/authentication` (the extension API needs it).
 - [x] Telemetry and experiments: 1DS appenders (`platform/telemetry/common/1dsAppender.ts`,

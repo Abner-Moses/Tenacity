@@ -3,7 +3,6 @@
  *  Licensed under the MIT License. See License.txt in the project root for license information.
  *--------------------------------------------------------------------------------------------*/
 
-import { asGitHubAccount, IDefaultAccount } from '../../../../base/common/defaultAccount.js';
 import { CancellationToken } from '../../../../base/common/cancellation.js';
 import { getExpirationTime, isExpired } from '../../../../base/common/date.js';
 import { Emitter, Event } from '../../../../base/common/event.js';
@@ -12,7 +11,6 @@ import { fetchResourceMetadata, getClaimsFromJWT } from '../../../../base/common
 import { URI } from '../../../../base/common/uri.js';
 import { localize } from '../../../../nls.js';
 import { IConfigurationService } from '../../../../platform/configuration/common/configuration.js';
-import { IDefaultAccountService } from '../../../../platform/defaultAccount/common/defaultAccount.js';
 import { ExtensionGalleryAuthProviderConfigKey } from '../../../../platform/extensionManagement/common/extensionGalleryManifest.js';
 import { IInstantiationService } from '../../../../platform/instantiation/common/instantiation.js';
 import { InstantiationType, registerSingleton } from '../../../../platform/instantiation/common/extensions.js';
@@ -125,51 +123,6 @@ abstract class AbstractGalleryAccountProvider extends Disposable implements IExt
 			authProvider: this.authProviderId,
 			eligible
 		});
-	}
-}
-
-/** Entitlement from the default account's SKU or enterprise flag. No bearer is carried. */
-export class GitHubGalleryAccountProvider extends AbstractGalleryAccountProvider {
-
-	constructor(
-		@IDefaultAccountService private readonly defaultAccountService: IDefaultAccountService,
-		@IProductService private readonly productService: IProductService,
-		@ITelemetryService telemetryService: ITelemetryService,
-		@ILogService logService: ILogService,
-	) {
-		super('github', telemetryService, logService);
-		this._register(this.defaultAccountService.onDidChangeDefaultAccount(() => this._onDidChangeAccount.fire()));
-	}
-
-	protected override async doGetAccount(_serviceIndexUrl: string): Promise<IExtensionGalleryAccount | undefined> {
-		// Entitlement here is the account's SKU, and this path carries no bearer to scope.
-		const account = await this.defaultAccountService.getDefaultAccount();
-		if (!account) {
-			this.setAccountStatus(ExtensionGalleryAccountStatus.SignedOut);
-			return undefined;
-		}
-		const eligible = this.checkAccess(account);
-		this.reportEligibility(eligible);
-		this.setAccountStatus(eligible ? ExtensionGalleryAccountStatus.Eligible : ExtensionGalleryAccountStatus.Ineligible);
-		// A result is returned even when ineligible, so the caller can tell "signed in but denied"
-		// apart from "no account" — the two map to different statuses.
-		return {};
-	}
-
-	override async signIn(): Promise<void> {
-		await this.defaultAccountService.signIn();
-	}
-
-	private checkAccess(account: IDefaultAccount): boolean {
-		this.logService.debug('[Marketplace] Checking Account SKU access for configured gallery', account.entitlementsData?.access_type_sku);
-		if (account.entitlementsData?.access_type_sku
-			&& this.productService.extensionsGallery?.accessSKUs?.includes(account.entitlementsData.access_type_sku)) {
-			this.logService.debug('[Marketplace] Account has access to configured gallery');
-			return true;
-		}
-		const enterprise = asGitHubAccount(account)?.enterprise ?? false;
-		this.logService.debug('[Marketplace] Checking enterprise account access for configured gallery', enterprise);
-		return enterprise;
 	}
 }
 
@@ -543,11 +496,9 @@ export class ExtensionGalleryAccountProviderContribution extends Disposable impl
 		@IExtensionGalleryAccountService accountService: IExtensionGalleryAccountService,
 	) {
 		super();
-		const authProvider: ExtensionGalleryAccessProviderId = configurationService.getValue<string>(ExtensionGalleryAuthProviderConfigKey) === 'microsoft' ? 'microsoft' : 'github';
-		const provider = this._register(authProvider === 'microsoft'
-			? instantiationService.createInstance(MicrosoftGalleryAccountProvider)
-			: instantiationService.createInstance(GitHubGalleryAccountProvider));
-		accountService.setAccountProvider(provider);
+		if (configurationService.getValue<string>(ExtensionGalleryAuthProviderConfigKey) === 'microsoft') {
+			accountService.setAccountProvider(this._register(instantiationService.createInstance(MicrosoftGalleryAccountProvider)));
+		}
 	}
 }
 
