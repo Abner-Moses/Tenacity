@@ -6,9 +6,13 @@
 import * as performance from './vs/base/common/performance.js';
 import { removeGlobalNodeJsModuleLookupPaths, devInjectNodeModuleLookupPath } from './bootstrap-node.js';
 import { bootstrapESM } from './bootstrap-esm.js';
+import { installTenacityParentPort } from './vs/base/parts/ipc/node/ipc.tenacityPort.js';
 import { enableNodeCompileCache, getNodeCompileCacheKindForUtilityProcess } from './vs/base/node/nodeCompileCache.js';
 
 performance.mark('code/fork/start');
+
+// Under plain Node (no Electron utility process) the parent gives us a socket for process.parentPort
+installTenacityParentPort();
 
 const nodeCompileCacheKind = getNodeCompileCacheKindForUtilityProcess(process.env['VSCODE_CRASH_REPORTER_PROCESS_TYPE'] ?? '');
 const esmEntryPoint = process.env['VSCODE_ESM_ENTRYPOINT'];
