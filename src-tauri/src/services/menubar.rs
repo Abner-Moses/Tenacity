@@ -16,6 +16,9 @@ use vscode_ipc::{CallError, EventStream, ServerChannel, Value};
 /// Prefix of our menu item ids, so clicks on predefined items (About, Quit, ...) are ignored.
 const ID_PREFIX: &str = "cmd:";
 const KEYBINDING_PREFIX: &str = "kb:";
+/// Open Recent items: `open:<path>` is a folder or `.code-workspace`, `file:<path>` a file.
+const OPEN_PREFIX: &str = "open:";
+const FILE_PREFIX: &str = "file:";
 
 /// The event for a clicked item id: `cmd:<commandId>` runs the action, `kb:<userSettingsLabel>`
 /// (an item with a native accelerator) dispatches the keybinding in the focused part.
@@ -42,6 +45,23 @@ impl Menubar {
 
 	/// Called from `App::on_menu_event`.
 	pub fn on_click(&self, id: &str) {
+		// Upstream main opens recent entries itself; so do we.
+		if let Some(path) = id.strip_prefix(OPEN_PREFIX) {
+			let host = self.app.state::<Arc<crate::services::native_host::NativeHost>>().inner().clone();
+			let path = std::path::PathBuf::from(path);
+			// open_workspace can show a blocking message box: keep it off the main thread.
+			std::thread::spawn(move || {
+				if let Err(e) = host.open_workspace(path) {
+					eprintln!("Tenacity: cannot open the recent entry: {e:?}");
+				}
+			});
+			return;
+		}
+		if let Some(path) = id.strip_prefix(FILE_PREFIX) {
+			let files = [serde_json::json!({ "fileUri": crate::window_config::file_uri(std::path::Path::new(path)) })];
+			self.app.state::<crate::ipc::Renderer>().send(&serde_json::json!({ "channel": "vscode:openFiles", "args": [{ "filesToOpenOrCreate": files }] }));
+			return;
+		}
 		let Some(event) = click_event(id) else { return };
 		// shortcut: one window, so the click goes to it (upstream picks the focused window).
 		self.app.state::<crate::ipc::Renderer>().send(&event);
@@ -120,9 +140,14 @@ fn fill(app: &AppHandle, submenu: &Submenu<Wry>, items: &[Json], keybindings: &J
 			submenu.append(&child)?;
 			continue;
 		}
-		// shortcut: "Open Recent" entries (they carry a `uri`) are skipped; they need the
-		// workspaces channel and open-by-URI. Port them with the workspaces channel.
+		// "Open Recent" entries carry a `uri`; clicks are handled by `on_click`.
 		if !item["uri"].is_null() {
+			// shortcut: only local (`file:`) entries are listed; remote ones need remote support.
+			if item["uri"]["scheme"] == "file" {
+				let prefix = if id == "openRecentFile" { FILE_PREFIX } else { OPEN_PREFIX };
+				let menu_id = format!("{prefix}{}", item["uri"]["path"].as_str().unwrap_or_default());
+				submenu.append(&MenuItemBuilder::with_id(menu_id, &label).build(app)?)?;
+			}
 			continue;
 		}
 		// Role items keep cut/copy/paste working in native text fields (upstream does the same).
