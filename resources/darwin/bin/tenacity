@@ -1,0 +1,8 @@
+#!/bin/sh
+# Target of the /usr/local/bin/tenacity symlink. Runs the app binary with our arguments.
+# Bundle: <app>/Contents/Resources/app/bin/tenacity -> ../../../MacOS/tenacity.
+# shortcut: dev only, the repo copy (resources/darwin/bin) falls back to target/debug/tenacity.
+dir=$(dirname "$(readlink -f "$0")")
+bin="$dir/../../../MacOS/tenacity"
+[ -x "$bin" ] || bin="$dir/../../../target/debug/tenacity"
+exec "$bin" "$@"
