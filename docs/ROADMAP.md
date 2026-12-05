@@ -46,7 +46,7 @@ sources leaves `out/` with broken imports. The app then shows an empty window.
 - [ ] 1.4 Finish STRIPPED.md group 2. Do these sub-items **in this order, one commit each**
   (`strip: remove <sub-item>`), all four gates green before each commit. Each costs ~80k Sonnet tokens.
   Already done: Settings Sync, Cloud Changes, dataChannel/share/meteredConnection/emergencyAlert.
-  - [ ] 1.4a (→ Codex C1) **Telemetry and experiments.** Half-done on branch `wip/telemetry-strip`:
+  - [x] 1.4a (→ Codex C1) **Telemetry and experiments.** Half-done on branch `wip/telemetry-strip`:
     `git fetch origin wip/telemetry-strip && git stash apply FETCH_HEAD`, then `pnpm run typecheck-client`.
     ~10 errors remain; fix each one like this:
     - `cliProcessMain.ts`, `sharedProcessMain.ts`, `code/electron-main/app.ts`: delete the telemetry

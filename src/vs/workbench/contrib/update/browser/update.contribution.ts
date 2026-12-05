@@ -16,7 +16,6 @@ import { UpdateTitleBarContribution } from './updateTitleBarEntry.js';
 import { PostUpdateWidgetContribution } from './postUpdateWidget.js';
 import { OutdatedBuildReminderContribution } from './outdatedBuildReminder.js';
 import { WorkbenchUnattendedRestartParticipants } from './unattendedRestartParticipants.js';
-import { UpdateExperimentsContribution } from './updateExperiments.js';
 import { LifecyclePhase } from '../../../services/lifecycle/common/lifecycle.js';
 import product from '../../../../platform/product/common/product.js';
 import { IUpdateService, StateType } from '../../../../platform/update/common/update.js';
@@ -39,7 +38,6 @@ workbench.registerWorkbenchContribution(PostUpdateWidgetContribution, LifecycleP
 registerWorkbenchContribution2(WorkbenchUnattendedRestartParticipants.ID, WorkbenchUnattendedRestartParticipants, WorkbenchPhase.BlockRestore);
 
 if (!isWeb) {
-	registerWorkbenchContribution2(UpdateExperimentsContribution.ID, UpdateExperimentsContribution, WorkbenchPhase.AfterRestored);
 	registerWorkbenchContribution2(OutdatedBuildReminderContribution.ID, OutdatedBuildReminderContribution, WorkbenchPhase.Eventually);
 }
 

@@ -55,7 +55,7 @@ then run `pnpm run typecheck-client` and work through the errors. Most of the co
 - [ ] (non-src part done) Accounts: `extensions/microsoft-authentication`, `extensions/github`, `extensions/github-authentication`,
       `platform/defaultAccount`, `workbench/services/accounts`. **Keep** the core
       `workbench/services/authentication` (the extension API needs it).
-- [ ] Telemetry and experiments: 1DS appenders (`platform/telemetry/common/1dsAppender.ts`,
+- [x] Telemetry and experiments: 1DS appenders (`platform/telemetry/common/1dsAppender.ts`,
       `platform/telemetry/node/1dsAppender.ts` and friends), `platform/assignment`, `workbench/services/assignment`
       (tas-client), `workbench/contrib/{surveys,tags,editTelemetry,telemetry}`,
       `@microsoft/1ds-*` and `tas-client` dependencies. **Keep** the `ITelemetryService`
