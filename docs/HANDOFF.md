@@ -17,8 +17,12 @@ each). The plan itself lives in `docs/ROADMAP.md`; don't duplicate it here.
   mode (e8eea203) and its dead `when` clauses. Details: `docs/STRIPPED.md` log.
 - **Gate results:** typecheck 0; layers OK; compile OK; test-node 10,371 passing, 14 failing (known "Extension
   Gallery Service"); cargo test 26 passed; tracer 0 `NotImplemented`.
-- **Next task:** ROADMAP 2.9 (brief there). The owner will restart the terminal with Accessibility permission,
-  then the lead runs it with `osascript`. Then Level 3 (3.1 uses `tauri-plugin-dialog`).
+- **Next task:** ROADMAP 2.9 (brief there), best done by hand. 2026-12-05 night: Accessibility works, but the
+  scripted run failed. Even with `tenacity` frontmost, keystrokes did not reach the webview (Cmd+P opened no
+  Quick Open), and `System Events` `click at` failed with -25208. Possible real bug: the window may not take
+  keyboard focus when activated programmatically (unbundled binary). Check by hand whether typing works
+  without a click first. Scripts must check the frontmost app before every key (an unchecked run once typed
+  into another app). Gates on `63347bf7` that night: typecheck 0, layers OK, compile OK, test-node 10,371 / 14 known.
 - **Unreviewed `[codex]` commits:** none.
 - **Open questions for the owner:** none.
 - **Active work (claims):** none. **Blocked:** 2.9 waits for the Accessibility permission.
