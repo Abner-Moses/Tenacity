@@ -18,5 +18,8 @@
 | 2026-12-05 | Delete the Markdown rich-link cards and the `linkPresentation` proposed API completely (opening commit links in the local repo is kept). "Make it functional for what we need; add extension support as we proceed." |
 | 2026-12-05 | Native dialogs (ROADMAP 3.1) use **`tauri-plugin-dialog`**. |
 | 2026-12-05 | Keep dialogs simple: plugin only. A picker that may choose files *or* folders (File > Open…) picks files; folders open with File > Open Folder…. Message boxes: no checkbox, at most 3 buttons. |
+| 2026-12-05 | `tenacity <folder>` reaches a running app through a plain Unix socket in the user data folder (std only, no `tauri-plugin-single-instance`). |
+| 2026-12-05 | The `tenacity` shell command installs like VS Code: a symlink in `/usr/local/bin`, with the macOS admin prompt when needed. |
+| 2026-12-05 | `tenacity://` URLs (3.8) and Finder/Dock open-file events (3.9) are written now but tested by hand only once Level 8 packaging builds a real .app. |
 | 2026-12-05 | Add new built-in language extensions (Python, Rust, C/C++ and more) once the extension host runs (after Level 4). |
 | 2026-12-05 | Senior engineers (reviewers) run on Opus 5.5; agents work from self-contained task briefs (CLAUDE.md). |

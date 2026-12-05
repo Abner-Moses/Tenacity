@@ -190,8 +190,8 @@ terminal opens the folder. Tick each line there when it passes.
   Done when: a stored secret reads back after restart.
 - [ ] 3.7 `tenacity` shell command (`launch` channel). Done when: `tenacity .` in a terminal opens this folder
   in the running app.
-- [ ] 3.8 `tenacity://` URLs (`url` channel). Done when: `open "tenacity://..."` in a terminal reaches the app.
-- [ ] 3.9 Finder open-file events. Done when: a file dropped on the app icon opens in the app.
+- [ ] 3.8 `tenacity://` URLs (`url` channel). Done when: `open "tenacity://..."` in a terminal reaches the app. Test by hand after Level 8 packaging (owner, 2026-12-05).
+- [ ] 3.9 Finder open-file events. Done when: a file dropped on the app icon opens in the app. Test by hand after Level 8 packaging (owner, 2026-12-05).
 - [ ] 3.10 Multiple windows. Remove the "window id 1" shortcut (W24 in `docs/WORKAROUNDS.md`) and update the row.
   Done when: File > New Window opens a second window, and each window has its own folder.
 - [ ] 3.11 Gate: run the "Step 6 checklist" in `docs/AUDIT.md`. All items pass.
@@ -233,6 +233,7 @@ terminal opens the folder. Tick each line there when it passes.
 - [ ] 8.1 Write `scripts/stage-resources.mjs` (S3 in `docs/WORKAROUNDS.md`). Stage `out/`, built-in extensions, production `node_modules`,
   Node 24 and the Ruff/ty binaries.
 - [ ] 8.2 Run `cargo tauri build`. Done when: `Tenacity OSS.app` and a `.dmg` are produced.
+  Then run the 3.8 and 3.9 manual checks on the built .app (`open "tenacity://..."`, drop a file on the Dock icon).
 - [ ] 8.3 Gate: CI produces a `.dmg` that launches on a clean Mac and passes the Level 3 checklist. Code signing
   and notarization wait for the owner's Apple Developer ID.
 
