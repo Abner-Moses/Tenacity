@@ -200,7 +200,7 @@ impl NativeHost {
 	}
 
 	/// Replace the window's folder / workspace and reload it.
-	fn open_workspace(&self, path: PathBuf) -> Result<(), CallError> {
+	pub(crate) fn open_workspace(&self, path: PathBuf) -> Result<(), CallError> {
 		// shortcut: until quit/close veto (ROADMAP 3.5), switching folders refuses while files are dirty.
 		if self.dirty.load(Ordering::SeqCst) {
 			let warning = json!({ "type": "warning", "message": "You have unsaved changes. Save or revert them, then open the folder again.", "buttons": ["OK"] });

@@ -56,6 +56,11 @@ impl Channel {
 		Ok(())
 	}
 
+	/// Main-process add (upstream `windowsMainService` calls `addRecentlyOpened` for each opened path).
+	pub fn add_recent(&self, recent: Json) -> Result<(), CallError> {
+		self.handle("addRecentlyOpened", json!([1, [recent]])).map(drop)
+	}
+
 	fn handle(&self, command: &str, args: Json) -> Result<Json, CallError> {
 		Ok(match command {
 			"getRecentlyOpened" => to_wire(&self.load()?),
@@ -268,6 +273,17 @@ mod tests {
 	fn paths(channel: &Channel, field: &str, list: &str) -> Vec<String> {
 		let all = channel.handle("getRecentlyOpened", json!([1])).unwrap();
 		all[list].as_array().unwrap().iter().map(|e| e[field]["path"].as_str().unwrap().to_owned()).collect()
+	}
+
+	#[test]
+	fn main_adds_an_opened_folder() {
+		let dir = std::env::temp_dir().join(format!("tenacity-workspaces-{}", uuid::Uuid::new_v4()));
+		let storage = Arc::new(storage::Channel::new(&dir.join("data"), &dir.join("shared")));
+		let channel = Channel::new(storage, &dir.join("data"));
+		channel.add_recent(crate::window_config::recent(Path::new("/tmp/proj"))).unwrap();
+		assert_eq!(channel.load().unwrap(), [json!({ "folderUri": "file:///tmp/proj" })]);
+		assert_eq!(paths(&channel, "folderUri", "workspaces"), ["/tmp/proj"]);
+		let _ = std::fs::remove_dir_all(dir);
 	}
 
 	#[test]
