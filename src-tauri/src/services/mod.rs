@@ -5,6 +5,7 @@
 pub mod files;
 pub mod keyboard_layout;
 pub mod logger;
+pub mod menubar;
 pub mod native_host;
 pub mod profiles;
 pub mod storage;

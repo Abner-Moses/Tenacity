@@ -69,6 +69,8 @@ pub fn run() {
 		.on_window_event(|window, event| window.state::<std::sync::Arc<services::native_host::NativeHost>>().on_window_event(window, event))
 		.setup(move |app| {
 			app.manage(services::native_host::NativeHost::new(app.handle().clone()));
+			app.manage(services::menubar::Menubar::new(app.handle().clone()));
+			app.on_menu_event(|app, event| app.state::<std::sync::Arc<services::menubar::Menubar>>().on_click(event.id().as_ref()));
 			let builder = WebviewWindowBuilder::new(app, "main", WebviewUrl::CustomProtocol(url.parse()?))
 				.title("Tenacity OSS")
 				.inner_size(1200.0, 800.0)

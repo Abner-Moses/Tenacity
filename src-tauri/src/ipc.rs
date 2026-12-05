@@ -13,6 +13,7 @@ use tauri::ipc::{Channel, InvokeBody, InvokeResponseBody, Request};
 use tauri::{Manager, State, WebviewWindow};
 use vscode_ipc::ChannelServer;
 
+use crate::services::menubar::Menubar;
 use crate::services::native_host::NativeHost;
 use crate::window_config::Main;
 
@@ -20,11 +21,12 @@ use crate::window_config::Main;
 pub struct Servers(Mutex<HashMap<String, Arc<ChannelServer>>>);
 
 #[tauri::command]
-pub fn vscode_hello(window: WebviewWindow, servers: State<'_, Servers>, main: State<'_, Main>, native_host: State<'_, Arc<NativeHost>>, on_message: Channel<InvokeResponseBody>) {
+pub fn vscode_hello(window: WebviewWindow, servers: State<'_, Servers>, main: State<'_, Main>, native_host: State<'_, Arc<NativeHost>>, menubar: State<'_, Arc<Menubar>>, on_message: Channel<InvokeResponseBody>) {
 	let ctx = format!("window:{}", window.label());
 	let runtime = match tauri::async_runtime::handle() {
 		tauri::async_runtime::RuntimeHandle::Tokio(handle) => handle,
 	};
+	menubar.set_window(on_message.clone());
 	let server = ChannelServer::new(ctx, runtime, move |bytes| {
 		let _ = on_message.send(InvokeResponseBody::Raw(bytes));
 	});
@@ -36,6 +38,7 @@ pub fn vscode_hello(window: WebviewWindow, servers: State<'_, Servers>, main: St
 	server.register("localFilesystem", Arc::new(crate::services::files::Channel::default()));
 	server.register("userDataProfiles", Arc::new(crate::services::profiles::Channel::new(main.window_config(1, false)["profiles"]["profile"].clone())));
 	server.register("keyboardLayout", Arc::new(crate::services::keyboard_layout::Channel(window.app_handle().clone())));
+	server.register("menubar", Arc::new(crate::services::menubar::Channel(menubar.inner().clone())));
 	// A reload sends `vscode:hello` again; replacing the server drops the old subscriptions.
 	servers.0.lock().unwrap().insert(window.label().to_owned(), server);
 }
