@@ -40,6 +40,17 @@ Model IDs above are the expected Codex names; confirm with your Codex model pick
 `.codex/agents/*.toml` if a name differs. Subagents inherit your sandbox and approvals.
 
 Delegation rules:
+- **Progress reports (owner's rule, 2026-12-05).** Every subagent reports to the main session while
+  it works, not only at the end: a `SendMessage` to `main` (Codex: a line in its status output) at
+  each milestone: start, error count after each fix batch, **before** deleting any file outside the
+  item's own folders (name it and why), each gate result, the final sha. The main session reads each
+  report, checks the claim against `git diff`/`grep`, and stops or corrects an agent that drifts. This
+  catches hallucinated fixes and bad deletions early.
+- **Which model for which subtask (owner's rule, 2026-12-05).** One subagent per subtask. **Sonnet**
+  for anything that needs implementation or porting (strip deletions and their fallout, Rust
+  channels, tests of real behaviour). **Haiku** for generic, well-specified work given detailed
+  step-by-step instructions (a small self-contained algorithm or helper, grep-and-report scouts,
+  renames, doc ticks). Never give Haiku a task that needs judgement about what to keep.
 - **Many small subagents, not one big one (owner's rule, 2026-12-05).** Split each item into several
   subagents with one sub-task each (`scout` lists callers, `strip-fixer` deletes, another runs the
   gates, another updates docs) so every context stays small. The driver plans, reviews and commits.
