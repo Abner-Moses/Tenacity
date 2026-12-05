@@ -51,7 +51,8 @@ impl Main {
 			"tasksResource": file_uri(&user.join("tasks.json")),
 			"snippetsHome": file_uri(&user.join("snippets")),
 			"promptsHome": file_uri(&user.join("prompts")),
-			"extensionsResource": file_uri(&user.join("extensions.json")),
+			// Upstream (node/userDataProfile.ts): `<extensionsPath>/extensions.json`, extensionsPath = ~/<dataFolderName>/extensions.
+			"extensionsResource": file_uri(&dirs::home_dir().unwrap_or_default().join(self.product["dataFolderName"].as_str().unwrap_or_default()).join("extensions/extensions.json")),
 			"mcpResource": file_uri(&user.join("mcp.json")),
 			"languageModelsResource": file_uri(&user.join("chatLanguageModels.json")),
 			"agentPluginsHome": file_uri(&user.join("agent-plugins")),
