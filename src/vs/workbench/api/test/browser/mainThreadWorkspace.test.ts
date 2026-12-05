@@ -21,6 +21,7 @@ import { IWorkspaceContextService, IWorkspaceFoldersChangeEvent, WorkbenchMode, 
 import { testWorkspace } from '../../../../platform/workspace/test/common/testWorkspace.js';
 import { IFolderLocation, IFolderLocationChangeEvent, IWorkspaceFolderLocationService } from '../../../../platform/workspace/common/folderLocations.js';
 import { IWorkspaceFolderLocationsDto } from '../../common/extHost.protocol.js';
+import { IWorkspaceEditingService } from '../../../services/workspaces/common/workspaceEditing.js';
 
 suite('MainThreadWorkspace', () => {
 	const disposables = ensureNoDisposablesAreLeakedInTestSuite();
@@ -168,6 +169,28 @@ suite('MainThreadWorkspace', () => {
 		await new Promise<void>(resolve => setTimeout(resolve, 0));
 
 		assert.ok(pushed.length > 0);
+	});
+
+	test('applies extension folder updates', async () => {
+		instantiationService.stub(IWorkspaceContextService, new class {
+			getWorkspace() { return testWorkspace(URI.file('/work/repo')); }
+			hasWorkspaceData() { return true; }
+			getCompleteWorkspace() { return Promise.resolve(testWorkspace(URI.file('/work/repo'))); }
+			getWorkbenchState() { return WorkbenchState.FOLDER; }
+			onDidChangeWorkspaceFolders = Event.None;
+			onDidChangeWorkbenchState = Event.None;
+			getWorkbenchMode() { return WorkbenchMode.Editor; }
+			onDidChangeWorkbenchMode = Event.None;
+		} as unknown as IWorkspaceContextService);
+		const updates: string[][] = [];
+		instantiationService.stub(IWorkspaceEditingService, {
+			updateFolders: async (_index: number, _deleteCount: number, foldersToAdd?: { uri: URI }[]) => { updates.push((foldersToAdd ?? []).map(f => f.uri.path)); }
+		});
+		const mtw = disposables.add(instantiationService.createInstance(MainThreadWorkspace, SingleProxyRPCProtocol({ $initializeWorkspace: () => { }, $acceptWorkspaceData: () => { }, $acceptWorkspaceFolderLocations: () => { } })));
+
+		await mtw.$updateWorkspaceFolders('ext', 1, 0, [{ uri: URI.file('/work/other') }]);
+
+		assert.deepStrictEqual(updates, [['/work/other']]);
 	});
 
 	test('sends the workbench mode even when there is no workspace data', async () => {
