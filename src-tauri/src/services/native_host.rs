@@ -7,6 +7,8 @@
 //! macOS only for now (pbcopy/pbpaste, `open`).
 
 use std::collections::HashMap;
+use std::path::{Path, PathBuf};
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
 
 use futures::channel::mpsc::{UnboundedSender, unbounded};
@@ -14,6 +16,7 @@ use futures::future::{BoxFuture, FutureExt};
 use futures::stream::StreamExt;
 use serde_json::{Value as Json, json};
 use tauri::{AppHandle, Manager, WebviewWindow, WindowEvent};
+use tauri_plugin_dialog::{DialogExt, FileDialogBuilder, MessageDialogButtons, MessageDialogKind, MessageDialogResult};
 use vscode_ipc::{CallError, EventStream, ServerChannel, Value};
 
 /// shortcut: one window with id 1 (W24); route by window id when multi-window lands (step 6).
@@ -55,11 +58,13 @@ pub struct NativeHost {
 	/// shortcut: custom clipboard formats (e.g. the explorer's copied-files list) and the macOS
 	/// find pasteboard are kept in memory, so they don't reach other apps.
 	buffers: Mutex<HashMap<String, Vec<u8>>>,
+	/// The workbench's dirty state (`setDocumentEdited`), checked before a folder switch.
+	dirty: AtomicBool,
 }
 
 impl NativeHost {
 	pub fn new(app: AppHandle) -> Arc<Self> {
-		Arc::new(Self { app, listeners: Mutex::default(), state: Mutex::default(), buffers: Mutex::default() })
+		Arc::new(Self { app, listeners: Mutex::default(), state: Mutex::default(), buffers: Mutex::default(), dirty: AtomicBool::new(false) })
 	}
 
 	fn fire(&self, event: &str, payload: Json) {
@@ -96,6 +101,95 @@ impl NativeHost {
 
 	fn window(&self) -> Result<WebviewWindow, CallError> {
 		self.app.get_webview_window("main").ok_or_else(|| CallError::message("The window is gone"))
+	}
+
+	fn show_message_box(&self, options: &Json) -> Result<Json, CallError> {
+		let labels: Vec<String> = options["buttons"].as_array().into_iter().flatten().filter_map(|b| b.as_str().map(str::to_owned)).collect();
+		let (buttons, shown) = message_buttons(&labels);
+		let kind = match options["type"].as_str() {
+			Some("warning") => MessageDialogKind::Warning,
+			Some("error") => MessageDialogKind::Error,
+			_ => MessageDialogKind::Info,
+		};
+		let text = match options["detail"].as_str().filter(|d| !d.is_empty()) {
+			Some(detail) => format!("{}\n\n{detail}", options["message"].as_str().unwrap_or_default()),
+			None => options["message"].as_str().unwrap_or_default().to_owned(),
+		};
+		let mut dialog = self.app.dialog().message(text).kind(kind).buttons(buttons);
+		if let Some(title) = options["title"].as_str() {
+			dialog = dialog.title(title);
+		}
+		let result = dialog.parent(&self.window()?).blocking_show_with_result();
+		// shortcut: no checkbox in tauri-plugin-dialog; checkboxChecked is always false.
+		Ok(json!({ "response": answer_index(&shown, &result, options["cancelId"].as_u64().map(|i| i as usize)), "checkboxChecked": false }))
+	}
+
+	/// A configured file dialog from `defaultPath`, `title` and `filters` of the Electron options.
+	fn file_dialog(&self, options: &Json) -> Result<FileDialogBuilder<tauri::Wry>, CallError> {
+		let mut dialog = self.app.dialog().file().set_parent(&self.window()?);
+		if let Some(title) = options["title"].as_str() {
+			dialog = dialog.set_title(title);
+		}
+		if let Some(default) = options["defaultPath"].as_str().map(Path::new) {
+			if default.is_dir() {
+				dialog = dialog.set_directory(default);
+			} else {
+				if let Some(parent) = default.parent() {
+					dialog = dialog.set_directory(parent);
+				}
+				if let Some(name) = default.file_name() {
+					dialog = dialog.set_file_name(name.to_string_lossy());
+				}
+			}
+		}
+		for filter in options["filters"].as_array().into_iter().flatten() {
+			let extensions: Vec<&str> = filter["extensions"].as_array().into_iter().flatten().filter_map(Json::as_str).collect();
+			if !extensions.contains(&"*") {
+				dialog = dialog.add_filter(filter["name"].as_str().unwrap_or_default(), &extensions);
+			}
+		}
+		Ok(dialog)
+	}
+
+	fn pick(&self, options: &Json, folders: bool, multiple: bool) -> Result<Vec<PathBuf>, CallError> {
+		let dialog = self.file_dialog(options)?;
+		let picked = match (folders, multiple) {
+			(true, true) => dialog.blocking_pick_folders(),
+			(true, false) => dialog.blocking_pick_folder().map(|p| vec![p]),
+			(false, true) => dialog.blocking_pick_files(),
+			(false, false) => dialog.blocking_pick_file().map(|p| vec![p]),
+		};
+		Ok(picked.into_iter().flatten().filter_map(|p| p.into_path().ok()).collect())
+	}
+
+	/// `pick*AndOpen`: pick, then open what was picked in this window like `doOpenPicked`.
+	fn pick_and_open(&self, options: &Json, folders: bool, multiple: bool, extension: Option<&str>) -> Result<Json, CallError> {
+		let mut options = options.clone();
+		if let Some(ext) = extension {
+			options["filters"] = json!([{ "name": "Workspace", "extensions": [ext] }]);
+		}
+		let paths = self.pick(&options, folders, multiple)?;
+		if paths.is_empty() {
+			return Ok(Json::Null);
+		}
+		if folders || extension.is_some() {
+			self.open_workspace(paths.into_iter().next().unwrap())?;
+		} else {
+			let files: Vec<Json> = paths.iter().map(|p| json!({ "fileUri": crate::window_config::file_uri(p) })).collect();
+			self.app.state::<crate::ipc::Renderer>().send(&json!({ "channel": "vscode:openFiles", "args": [{ "filesToOpenOrCreate": files }] }));
+		}
+		Ok(Json::Null)
+	}
+
+	/// Replace the window's folder / workspace and reload it.
+	fn open_workspace(&self, path: PathBuf) -> Result<(), CallError> {
+		// shortcut: until quit/close veto (ROADMAP 3.5), switching folders refuses while files are dirty.
+		if self.dirty.load(Ordering::SeqCst) {
+			let warning = json!({ "type": "warning", "message": "You have unsaved changes. Save or revert them, then open the folder again.", "buttons": ["OK"] });
+			return self.show_message_box(&warning).map(drop);
+		}
+		*self.app.state::<crate::window_config::Main>().folder.lock().unwrap() = Some(path);
+		self.window()?.reload().map_err(|e| CallError::message(e.to_string()))
 	}
 
 	fn handle(&self, command: &str, args: &[Json]) -> Result<Json, CallError> {
@@ -158,7 +252,8 @@ impl NativeHost {
 			}
 			// shortcut: no-ops until the feature behind them is ported (custom title bar controls,
 			// macOS proxy icon / edited dot, splash cache, background throttling).
-			"notifyReady" | "updateWindowControls" | "setRepresentedFilename" | "setDocumentEdited" | "saveWindowSplash" | "setBackgroundThrottling" => Json::Null,
+			"setDocumentEdited" => none(self.dirty.store(arg(1).as_bool().unwrap_or(false), Ordering::SeqCst)),
+			"notifyReady" | "updateWindowControls" | "setRepresentedFilename" | "saveWindowSplash" | "setBackgroundThrottling" => Json::Null,
 
 			// shortcut: macOS only, WKWebView always composites on the GPU.
 			"isGPUCompositingEnabled" => json!(true),
@@ -189,6 +284,24 @@ impl NativeHost {
 				Json::Null
 			}
 
+			// Dialogs (tauri-plugin-dialog)
+			"showMessageBox" => self.show_message_box(&arg(1))?,
+			"showOpenDialog" => {
+				let options = arg(1);
+				let properties: Vec<&str> = options["properties"].as_array().into_iter().flatten().filter_map(Json::as_str).collect();
+				// shortcut: tauri-plugin-dialog can't pick files and folders in one panel; files win.
+				let folders = properties.contains(&"openDirectory") && !properties.contains(&"openFile");
+				let paths = self.pick(&options, folders, properties.contains(&"multiSelections"))?;
+				json!({ "canceled": paths.is_empty(), "filePaths": paths })
+			}
+			"showSaveDialog" => {
+				let path = self.file_dialog(&arg(1))?.blocking_save_file().and_then(|p| p.into_path().ok());
+				json!({ "canceled": path.is_none(), "filePath": path.unwrap_or_default() })
+			}
+			"pickFileFolderAndOpen" | "pickFileAndOpen" => self.pick_and_open(&arg(1), false, true, None)?,
+			"pickFolderAndOpen" => self.pick_and_open(&arg(1), true, false, None)?,
+			"pickWorkspaceAndOpen" => self.pick_and_open(&arg(1), false, false, Some("code-workspace"))?,
+
 			// Shell (macOS `open`)
 			"openExternal" => json!(std::process::Command::new("open").arg(str_arg(1)).status().is_ok_and(|s| s.success())),
 			"showItemInFolder" => none(drop(std::process::Command::new("open").arg("-R").arg(str_arg(1)).status())),
@@ -211,6 +324,33 @@ impl NativeHost {
 			_ => return Err(CallError::not_implemented("nativeHost", command)),
 		})
 	}
+}
+
+/// The plugin's button set for the labels, and the labels shown.
+/// shortcut: at most 3 buttons (the plugin's limit); further labels are dropped.
+fn message_buttons(labels: &[String]) -> (MessageDialogButtons, Vec<String>) {
+	let mut shown: Vec<String> = labels.iter().take(3).cloned().collect();
+	if shown.is_empty() {
+		shown.push("OK".into());
+	}
+	let buttons = match shown.as_slice() {
+		[a] => MessageDialogButtons::OkCustom(a.clone()),
+		[a, b] => MessageDialogButtons::OkCancelCustom(a.clone(), b.clone()),
+		[a, b, c, ..] => MessageDialogButtons::YesNoCancelCustom(a.clone(), b.clone(), c.clone()),
+		[] => unreachable!(),
+	};
+	(buttons, shown)
+}
+
+/// The index of the clicked button; a dismissed dialog gives `cancelId`, else the last button.
+fn answer_index(shown: &[String], result: &MessageDialogResult, cancel_id: Option<usize>) -> usize {
+	match result {
+		MessageDialogResult::Custom(label) => shown.iter().position(|s| s == label),
+		MessageDialogResult::Ok | MessageDialogResult::Yes => Some(0),
+		MessageDialogResult::No => Some(1),
+		MessageDialogResult::Cancel => None,
+	}
+	.unwrap_or_else(|| cancel_id.filter(|i| *i < shown.len()).unwrap_or(shown.len() - 1))
 }
 
 /// Key of the in-memory macOS find pasteboard in `buffers`.
@@ -303,6 +443,17 @@ mod tests {
 		let port = busy.local_addr().unwrap().port();
 		assert_ne!(find_free_port(port, 10, 1), port);
 		assert_eq!(find_free_port(port, 1, 1), 0, "gives up after the allowed tries");
+	}
+
+	#[test]
+	fn message_box_answers_map_to_button_indexes() {
+		let labels: Vec<String> = ["Save", "Don't Save", "Cancel", "Extra"].map(String::from).to_vec();
+		let (_, shown) = message_buttons(&labels);
+		assert_eq!(shown.len(), 3);
+		assert_eq!(answer_index(&shown, &MessageDialogResult::Custom("Don't Save".into()), None), 1);
+		assert_eq!(answer_index(&shown, &MessageDialogResult::Cancel, Some(1)), 1, "dismiss uses cancelId");
+		assert_eq!(answer_index(&shown, &MessageDialogResult::Cancel, None), 2, "else the last button");
+		assert_eq!(message_buttons(&[]).1, ["OK"]);
 	}
 
 }

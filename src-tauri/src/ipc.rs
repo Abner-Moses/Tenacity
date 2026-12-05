@@ -17,16 +17,29 @@ use crate::services::menubar::Menubar;
 use crate::services::native_host::NativeHost;
 use crate::window_config::Main;
 
+/// The window's event channel (set by each `vscode:hello`): how main sends named events to it.
+#[derive(Default)]
+pub struct Renderer(Mutex<Option<Channel<InvokeResponseBody>>>);
+
+impl Renderer {
+	/// shortcut: one window, so every event goes to it (upstream picks the window by id).
+	pub fn send(&self, event: &serde_json::Value) {
+		if let Some(window) = self.0.lock().unwrap().as_ref() {
+			let _ = window.send(InvokeResponseBody::Json(event.to_string()));
+		}
+	}
+}
+
 #[derive(Default)]
 pub struct Servers(Mutex<HashMap<String, Arc<ChannelServer>>>);
 
 #[tauri::command]
-pub fn vscode_hello(window: WebviewWindow, servers: State<'_, Servers>, main: State<'_, Main>, native_host: State<'_, Arc<NativeHost>>, menubar: State<'_, Arc<Menubar>>, on_message: Channel<InvokeResponseBody>) {
+pub fn vscode_hello(window: WebviewWindow, servers: State<'_, Servers>, main: State<'_, Main>, native_host: State<'_, Arc<NativeHost>>, menubar: State<'_, Arc<Menubar>>, renderer: State<'_, Renderer>, on_message: Channel<InvokeResponseBody>) {
 	let ctx = format!("window:{}", window.label());
 	let runtime = match tauri::async_runtime::handle() {
 		tauri::async_runtime::RuntimeHandle::Tokio(handle) => handle,
 	};
-	menubar.set_window(on_message.clone());
+	*renderer.0.lock().unwrap() = Some(on_message.clone());
 	let server = ChannelServer::new(ctx, runtime, move |bytes| {
 		let _ = on_message.send(InvokeResponseBody::Raw(bytes));
 	});

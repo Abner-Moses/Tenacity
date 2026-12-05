@@ -5,13 +5,12 @@
 // shortcut: macOS only, this is the app-wide macOS menu bar; Windows/Linux use the custom
 // title bar menu, so nothing to port there until Windows starts.
 
-use std::sync::{Arc, Mutex};
+use std::sync::Arc;
 
 use futures::future::{BoxFuture, FutureExt, ready};
 use serde_json::Value as Json;
-use tauri::ipc::{Channel as IpcChannel, InvokeResponseBody};
 use tauri::menu::{CheckMenuItemBuilder, Menu, MenuItemBuilder, PredefinedMenuItem, Submenu};
-use tauri::{AppHandle, Wry};
+use tauri::{AppHandle, Manager, Wry};
 use vscode_ipc::{CallError, EventStream, ServerChannel, Value};
 
 /// Prefix of our menu item ids, so clicks on predefined items (About, Quit, ...) are ignored.
@@ -31,28 +30,21 @@ fn click_event(id: &str) -> Option<Json> {
 	Some(serde_json::json!({ "channel": "vscode:runKeybinding", "args": [{ "userSettingsLabel": label }] }))
 }
 
-/// Shared state: the app, and the window's event channel (set by each `vscode:hello`).
+/// Shared state: the app (the window's event channel lives in `ipc::Renderer`).
 pub struct Menubar {
 	app: AppHandle,
-	window: Mutex<Option<IpcChannel<InvokeResponseBody>>>,
 }
 
 impl Menubar {
 	pub fn new(app: AppHandle) -> Arc<Self> {
-		Arc::new(Self { app, window: Mutex::default() })
-	}
-
-	pub fn set_window(&self, channel: IpcChannel<InvokeResponseBody>) {
-		*self.window.lock().unwrap() = Some(channel);
+		Arc::new(Self { app })
 	}
 
 	/// Called from `App::on_menu_event`.
 	pub fn on_click(&self, id: &str) {
 		let Some(event) = click_event(id) else { return };
 		// shortcut: one window, so the click goes to it (upstream picks the focused window).
-		if let Some(window) = self.window.lock().unwrap().as_ref() {
-			let _ = window.send(InvokeResponseBody::Json(event.to_string()));
-		}
+		self.app.state::<crate::ipc::Renderer>().send(&event);
 	}
 
 	fn update(&self, data: Json) {
