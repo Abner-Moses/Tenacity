@@ -47,6 +47,26 @@ fixing ~15–25 typecheck errors used 66–94k tokens; the whole remaining proje
   behaviour by mistake: check every deletion that isn't plainly AI/cloud), runs the final gates,
   commits. Don't do bulk edits in the main session.
 
+**Team model (owner's rule, 2026-12-05): run the project like a company, quality and speed**
+- The **lead** (the Opus main session) acts as the business owner: splits the work into small tasks,
+  hires one agent per task, reviews, merges and commits. The lead does no bulk edits itself.
+- **Roles** (one task per agent):
+  - **Senior engineer** (Sonnet): reviews every finished developer/junior branch against its ROADMAP
+    text and the strip conventions, reads every risky deletion, reports findings to the lead before
+    the merge; also takes cross-file work.
+  - **Developer / engineer** (Sonnet): implements one item: a strip item, a Rust channel port, tests.
+  - **Junior** (Haiku): one exactly specified task with step-by-step instructions (remove a
+    dependency, delete a field, rename, scout callers, tick docs).
+  - **Writer** (Haiku): docs changes with the exact text given by the lead.
+  - **Tester** (Sonnet): runs the four gates (plus `cargo test --workspace`) on the merged tree and
+    reports the first failure of each gate.
+- **Run 5–10 agents at once.** Each gets its own git worktree (`isolation: "worktree"`) so no two
+  agents edit the same tree; each commits on its worktree branch, never pushes. The lead merges the
+  branches one at a time into the item branch, then hires a tester for the merged tree.
+- Tasks that change `package.json` only edit `package.json` in their worktree; the lead runs
+  `pnpm install` once after merging, so `pnpm-lock.yaml` never conflicts.
+- Every agent sends progress reports (rule below); seniors review before anything is merged.
+
 **Discipline**
 - **Progress reports (owner's rule, 2026-12-05).** Every subagent reports to the main session while
   it works, not only at the end: a `SendMessage` to `main` (Codex: a line in its status output) at

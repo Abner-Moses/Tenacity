@@ -5,6 +5,10 @@ in order. Never start a level before the level above it passes its gate. Do one 
 In that same commit, tick the checkbox here and update `docs/PLAN.md`. Run each verify command
 and read its output before you tick a box.
 
+**How the work is staffed:** see CLAUDE.md "Team model": the lead hires 5–10 agents at once
+(developers, juniors, writers, testers, senior reviewers), each on its own task in its own git
+worktree, and merges each branch after a senior review.
+
 ## Level 0: Setup (once per machine)
 
 Do this on each new Mac. Commands are from CLAUDE.md "Setup on a new Mac".
