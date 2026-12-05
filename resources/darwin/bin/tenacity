@@ -2,7 +2,14 @@
 # Target of the /usr/local/bin/tenacity symlink. Runs the app binary with our arguments.
 # Bundle: <app>/Contents/Resources/app/bin/tenacity -> ../../../MacOS/tenacity.
 # shortcut: dev only, the repo copy (resources/darwin/bin) falls back to target/debug/tenacity.
-dir=$(dirname "$(readlink -f "$0")")
+# Resolve the symlink chain without readlink -f (needs macOS 12.3, our minimum is 12.0).
+src=$0
+while [ -L "$src" ]; do
+  link=$(readlink "$src")
+  case $link in /*) src=$link ;; *) src=$(dirname "$src")/$link ;; esac
+done
+dir=$(cd "$(dirname "$src")" && pwd -P)
 bin="$dir/../../../MacOS/tenacity"
 [ -x "$bin" ] || bin="$dir/../../../target/debug/tenacity"
-exec "$bin" "$@"
+# Return at once like `code`; keep the cwd so relative paths in "$@" still resolve.
+nohup "$bin" "$@" >/dev/null 2>&1 &
