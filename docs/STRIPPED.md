@@ -87,7 +87,7 @@ then run `pnpm run typecheck-client` and work through the errors. Most of the co
 - [x] Profiles: `workbench/contrib/userDataProfile` (UI, profile switcher, import/export). **Keep**
       `platform/userDataProfile` / `workbench/services/userDataProfile` reduced to the single default
       profile. Nearly every service is wired through it.
-- [ ] Update: reduce `platform/update` + `workbench/contrib/update` to "Check for Updates…" and the
+- [x] Update: reduce `platform/update` + `workbench/contrib/update` to "Check for Updates…" and the
       restart notification, backed by the Rust updater (PLAN step 10). Delete the Electron/Squirrel
       implementations (`updateService.darwin.ts`, `updateService.win32.ts`, …).
 
