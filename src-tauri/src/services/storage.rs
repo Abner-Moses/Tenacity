@@ -53,7 +53,7 @@ impl Channel {
 		Ok(if arg["profile"].is_null() && arg["applicationShared"] == true { self.application_shared.clone() } else { self.application.clone() })
 	}
 
-	fn handle(&self, command: &str, arg: Json) -> Result<Value, CallError> {
+	pub(super) fn handle(&self, command: &str, arg: Json) -> Result<Value, CallError> {
 		if command == "isUsed" {
 			// `isEqualOrParent(storage.path, path)` over the open databases.
 			let path = arg["payload"].as_str().map(Path::new);

@@ -9,6 +9,7 @@ pub mod menubar;
 pub mod native_host;
 pub mod profiles;
 pub mod storage;
+pub mod workspaces;
 
 use std::path::PathBuf;
 
