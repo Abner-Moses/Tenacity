@@ -2179,4 +2179,46 @@ suite('GitHub authenticated IPC clients', () => {
 		await assert.rejects(client.search.issues('public', cancellationToken()), { kind: 'authentication' });
 		assert.strictEqual(calls, 0);
 	});
+
+	for (const ending of ['dispose', 'disconnect', 'renewal'] as const) {
+		test(`cancels GraphQL mutations without replay on ${ending}`, async () => {
+			const response = new DeferredPromise<Response>();
+			const started = new DeferredPromise<CancellationToken>();
+			const queries: string[] = [];
+			const { connect } = setup(async (input, init, fetchToken) => {
+				if (new URL(String(input)).pathname === '/user') {
+					return Response.json({ id: 101 });
+				}
+				const body = parseGraphQLRequest(JSON.parse(String(init?.body)));
+				queries.push(body.query.split('(')[0]);
+				if (body.query.startsWith('mutation')) {
+					assert.ok(fetchToken);
+					void started.complete(fetchToken);
+					return response.p;
+				}
+				return Response.json({ data: { node: null } });
+			});
+			const { remote, connection, broker } = connect();
+			const client = store.add(await remote.acquireClient(authorization, cancellationToken()));
+			const rejected = assert.rejects(client.reviews.resolveThread('T_1', cancellationToken()), ending === 'renewal' ? { kind: 'unknown', message: 'GitHub credential generation was superseded' } : isCancellationError);
+			const fetchSignal = await started.p;
+			if (ending === 'dispose') {
+				client.dispose();
+				await connection.flush();
+			} else if (ending === 'disconnect') {
+				connection.dispose();
+			} else {
+				broker.token = 'renewed-token';
+				broker.tokens.fire(grantChange);
+			}
+			await rejected;
+			await response.complete(Response.json({ data: { result: { thread: { id: 'T_1', isResolved: true } } } }));
+			if (ending === 'renewal') {
+				assert.deepStrictEqual(await client.reviews.listThreads('PR_1', cancellationToken()), null);
+			}
+			assert.deepStrictEqual({ aborted: fetchSignal.isCancellationRequested, queries }, {
+				aborted: true, queries: ending === 'renewal' ? ['mutation ResolveReviewThread', 'query ListReviewThreads'] : ['mutation ResolveReviewThread'],
+			});
+		});
+	}
 });
