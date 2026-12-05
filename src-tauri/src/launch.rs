@@ -1,0 +1,91 @@
+//! Single instance: a second `tenacity <folder>` hands its folder to the running app and exits.
+//! Upstream does this over `main.sock` and the `launch` IPC channel (`launchMainService.ts`).
+//! shortcut: macOS only (Unix socket); a plain JSON line instead of upstream's IPC, no new crate.
+
+use std::io::{BufRead, BufReader, Write};
+use std::os::unix::net::{UnixListener, UnixStream};
+use std::path::{Path, PathBuf};
+
+pub enum Claim {
+	/// No app was running: this process owns the socket.
+	First(UnixListener),
+	/// An app answered: send it the folder.
+	Running(UnixStream),
+}
+
+pub fn claim(socket: &Path) -> std::io::Result<Claim> {
+	match UnixListener::bind(socket) {
+		Ok(listener) => Ok(Claim::First(listener)),
+		Err(e) if e.kind() == std::io::ErrorKind::AddrInUse => match UnixStream::connect(socket) {
+			Ok(stream) => Ok(Claim::Running(stream)),
+			// Stale file of a crashed app: take over.
+			Err(_) => {
+				std::fs::remove_file(socket)?;
+				UnixListener::bind(socket).map(Claim::First)
+			}
+		},
+		Err(e) => Err(e),
+	}
+}
+
+/// One JSON line: `{"folder": "<absolute path>"}`, or `{"folder": null}` to just focus the window.
+pub fn send(mut stream: UnixStream, folder: Option<&Path>) -> std::io::Result<()> {
+	writeln!(stream, "{}", serde_json::json!({ "folder": folder }))
+}
+
+fn parse(line: &str) -> Option<Option<PathBuf>> {
+	let message: serde_json::Value = serde_json::from_str(line).ok()?;
+	Some(message.get("folder").and_then(|f| f.as_str()).map(PathBuf::from))
+}
+
+/// Calls `on_message` for every well-formed message, on a background thread.
+pub fn serve(listener: UnixListener, on_message: impl Fn(Option<PathBuf>) + Send + 'static) {
+	std::thread::spawn(move || {
+		for stream in listener.incoming().flatten() {
+			let mut line = String::new();
+			if BufReader::new(stream).read_line(&mut line).is_ok() {
+				if let Some(folder) = parse(&line) {
+					on_message(folder);
+				}
+			}
+		}
+	});
+}
+
+#[cfg(test)]
+mod tests {
+	use super::*;
+
+	fn socket(name: &str) -> PathBuf {
+		let path = std::env::temp_dir().join(format!("tenacity-{name}-{}.sock", std::process::id()));
+		let _ = std::fs::remove_file(&path);
+		path
+	}
+
+	#[test]
+	fn message_round_trip() {
+		assert_eq!(parse(r#"{"folder":"/a/b"}"#), Some(Some(PathBuf::from("/a/b"))));
+		assert_eq!(parse("{}"), Some(None));
+		assert_eq!(parse("nope"), None);
+	}
+
+	#[test]
+	fn stale_socket_is_replaced() {
+		let path = socket("stale");
+		drop(UnixListener::bind(&path).unwrap()); // leaves the file behind, nobody listening
+		assert!(matches!(claim(&path), Ok(Claim::First(_))));
+		std::fs::remove_file(&path).unwrap();
+	}
+
+	#[test]
+	fn second_launch_reaches_first() {
+		let path = socket("second");
+		let Ok(Claim::First(listener)) = claim(&path) else { panic!("first claim") };
+		let (tx, rx) = std::sync::mpsc::channel();
+		serve(listener, move |folder| tx.send(folder).unwrap());
+		let Ok(Claim::Running(stream)) = claim(&path) else { panic!("second claim") };
+		send(stream, Some(Path::new("/x/y"))).unwrap();
+		assert_eq!(rx.recv_timeout(std::time::Duration::from_secs(5)).unwrap(), Some(PathBuf::from("/x/y")));
+		std::fs::remove_file(&path).unwrap();
+	}
+}
