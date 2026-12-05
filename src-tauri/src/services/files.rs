@@ -383,11 +383,13 @@ fn run(command: &str, args: &[Value], handles: &Handles, next_handle: &AtomicI32
 fn change_type(kind: &EventKind, path: &Path) -> Option<i32> {
 	match kind {
 		EventKind::Access(_) => None,
+		// FSEvents merges flags (created+removed): a file that is gone now is a delete, whatever
+		// kind notify reported, otherwise coalescing would cancel Create+Remove.
+		_ if !path.exists() => Some(2),
 		EventKind::Create(_) => Some(1),
-		EventKind::Remove(_) => Some(2),
 		EventKind::Modify(notify::event::ModifyKind::Data(_) | notify::event::ModifyKind::Metadata(_)) => Some(0),
-		// Renames and unknown kinds: decide by whether the path is there now.
-		_ => Some(if path.exists() { 1 } else { 2 }),
+		// Renames and unknown kinds: the path is there now.
+		_ => Some(1),
 	}
 }
 
@@ -396,8 +398,10 @@ const WATCH_DELAY: Duration = Duration::from_millis(75);
 
 /// Upstream `parseWatcherPatterns`: a pattern that is neither absolute nor starts with `**` is
 /// relative to the watched folder. Invalid patterns are dropped.
+/// shortcut: `{a,b}` brace patterns are not supported by the glob crate, and `includes` is ignored
+/// (upstream default is empty; the extension host filters again). Upgrade if either is needed.
 fn parse_excludes(root: &Path, excludes: &Json) -> Vec<glob::Pattern> {
-	let root = root.to_string_lossy();
+	let root = glob::Pattern::escape(&root.to_string_lossy());
 	excludes
 		.as_array()
 		.into_iter()
@@ -407,9 +411,11 @@ fn parse_excludes(root: &Path, excludes: &Json) -> Vec<glob::Pattern> {
 		.collect()
 }
 
+const EXCLUDE_MATCH: glob::MatchOptions = glob::MatchOptions { case_sensitive: false, require_literal_separator: true, require_literal_leading_dot: false };
+
 /// Upstream `isFiltered` plus the non-recursive subtree filter (FSEvents reports the whole subtree).
 fn is_filtered(path: &Path, root: &Path, recursive: bool, excludes: &[glob::Pattern]) -> bool {
-	(!recursive && path != root && path.parent() != Some(root)) || excludes.iter().any(|p| p.matches_path(path))
+	!path.starts_with(root) || (!recursive && path != root && path.parent() != Some(root)) || excludes.iter().any(|p| p.matches_path_with(path, EXCLUDE_MATCH))
 }
 
 /// Upstream `coalesceEvents`: ADDED then DELETED cancels, DELETED then ADDED is UPDATED, ADDED then
@@ -438,7 +444,18 @@ fn coalesce(changes: Vec<(PathBuf, i32)>) -> Vec<(PathBuf, i32)> {
 			*existing = kind;
 		}
 	}
-	out.into_iter().flatten().collect()
+	// Upstream's second step: a DELETE under an also-deleted folder is redundant. Shortest paths first.
+	let mut out: Vec<(PathBuf, i32)> = out.into_iter().flatten().collect();
+	let mut deleted: Vec<PathBuf> = out.iter().filter(|(_, k)| *k == 2).map(|(p, _)| p.clone()).collect();
+	deleted.sort_by_key(|p| p.components().count());
+	let mut kept: Vec<PathBuf> = Vec::new();
+	for p in deleted {
+		if !kept.iter().any(|k| p.starts_with(k)) {
+			kept.push(p);
+		}
+	}
+	out.retain(|(p, k)| *k != 2 || kept.contains(p));
+	out
 }
 
 impl Channel {
@@ -454,8 +471,13 @@ impl Channel {
 		let correlation = opts["correlationId"].clone();
 		let recursive = opts["recursive"] == true;
 		let excludes = parse_excludes(&path, &opts["excludes"]);
+		// A missing path is watched through its nearest existing ancestor (recursively); `root`
+		// stays the requested path so only events at or under it pass.
+		let watch_path = path.ancestors().find(|p| p.exists()).unwrap_or(&path).to_path_buf();
+		let recursive_watch = recursive || watch_path != path;
 		let (raw_sender, raw) = std::sync::mpsc::channel::<Result<Vec<(PathBuf, i32)>, String>>();
 		let root = path.clone();
+		let sender_err = sender.clone();
 		// Ends when the watcher (and with it `raw_sender`) is dropped by `unwatch`.
 		std::thread::spawn(move || {
 			while let Ok(first) = raw.recv() {
@@ -489,15 +511,25 @@ impl Channel {
 				}
 			}
 		});
-		let mut watcher = notify::recommended_watcher(move |event: notify::Result<notify::Event>| {
+		let watcher = notify::recommended_watcher(move |event: notify::Result<notify::Event>| {
 			let _ = raw_sender.send(match event {
 				Ok(event) => Ok(event.paths.iter().filter_map(|path| Some((path.clone(), change_type(&event.kind, path)?))).collect()),
 				Err(error) => Err(error.to_string()),
 			});
-		})
-		.map_err(|e| fs_error("Unknown", e.to_string()))?;
-		let mode = if recursive { RecursiveMode::Recursive } else { RecursiveMode::NonRecursive };
-		watcher.watch(&path, mode).map_err(|e| fs_error("Unknown", e.to_string()))?;
+		});
+		// Upstream reports watch failures as a string event on the session stream, not as an error.
+		let mut watcher = match watcher {
+			Ok(watcher) => watcher,
+			Err(e) => {
+				let _ = sender_err.unbounded_send(Value::String(e.to_string()));
+				return Ok(());
+			}
+		};
+		let mode = if recursive_watch { RecursiveMode::Recursive } else { RecursiveMode::NonRecursive };
+		if let Err(e) = watcher.watch(&watch_path, mode) {
+			let _ = sender_err.unbounded_send(Value::String(e.to_string()));
+			return Ok(());
+		}
 		self.watchers.lock().unwrap().insert(watch_key(args), watcher);
 		Ok(())
 	}
@@ -732,6 +764,18 @@ mod tests {
 	}
 
 	#[test]
+	fn watching_a_missing_path_reports_it_when_created() {
+		let dir = temp_dir();
+		let c = Channel::default();
+		let mut events = start_watch(&c, &dir.join("dir/x.txt"), json!({ "recursive": false, "excludes": [] }));
+		fs::create_dir(dir.join("dir")).unwrap();
+		fs::write(dir.join("dir/x.txt"), "x").unwrap();
+		let seen = collect(&mut events, 1500);
+		assert_eq!(seen, vec![("x.txt".to_string(), 1)], "{seen:?}");
+		fs::remove_dir_all(dir).unwrap();
+	}
+
+	#[test]
 	fn non_recursive_ignores_grandchildren_and_excludes_drop_matches() {
 		let dir = temp_dir();
 		fs::create_dir(dir.join("sub")).unwrap();
@@ -754,6 +798,8 @@ mod tests {
 		assert_eq!(coalesce(vec![(p("a"), 1), (p("a"), 0)]), vec![(p("a"), 1)]);
 		assert_eq!(coalesce(vec![(p("a"), 0), (p("a"), 2), (p("b"), 0)]), vec![(p("a"), 2), (p("b"), 0)]);
 		assert_eq!(coalesce(vec![(p("a"), 2), (p("A"), 1)]), vec![(p("a"), 2), (p("A"), 1)]);
+		// a delete under a deleted folder is dropped
+		assert_eq!(coalesce(vec![(p("d/f"), 2), (p("d"), 2), (p("e"), 2)]), vec![(p("d"), 2), (p("e"), 2)]);
 	}
 
 	#[test]
