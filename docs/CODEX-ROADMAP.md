@@ -16,29 +16,32 @@ runs; **delegate** = a subagent from `.codex/agents/`. Split each item over seve
 
 ## Part A: finish the strip (ROADMAP 1.4–1.5)
 
-- [ ] **C1 = ROADMAP 1.4a Telemetry and experiments.** Driver: gpt-6.2-sol. Delegate the ~10
+**Part A is done (by Claude, 2026-12-05).** Codex starts at the first unticked item: **C8** (`encryption`). If the
+`keyring` dependency has no answer in `docs/DECISIONS.md`, skip to **C9** (`keyboardLayout`), as C8 says.
+
+- [x] (done by Claude, 2026-12-05, 9b1cab4b) **C1 = ROADMAP 1.4a Telemetry and experiments.** Driver: gpt-6.2-sol. Delegate the ~10
   mechanical typecheck fixes to `strip-fixer` (gpt-6.1-terra), one file group per subagent.
   Start: `git fetch origin wip/telemetry-strip && git stash apply FETCH_HEAD`.
   Exact per-file fixes: ROADMAP 1.4a. Keep `ITelemetryService` + `NullTelemetryService`.
   Done when: four gates green; `grep -rn "1dsAppender\|customEndpointTelemetryService" src` empty.
-- [ ] **C2 = ROADMAP 1.4b Accounts.** Driver: gpt-6.2-sol. First run `scout` (gpt-6.1-sol, read-only):
+- [x] (done by Claude, 2026-12-05, 0c55ab98) **C2 = ROADMAP 1.4b Accounts.** Driver: gpt-6.2-sol. First run `scout` (gpt-6.1-sol, read-only):
   "list every file importing `platform/defaultAccount/` or using `IDefaultAccountService`, and for
   each, the lines that read the account and what kept feature (if any) they affect". Then delete per
   that list. Keep `workbench/services/authentication`.
   Done when: gates green; `grep -rln "IDefaultAccountService\|platform/defaultAccount/" src` empty.
-- [ ] **C3 = ROADMAP 1.4c Policy.** Driver: gpt-6.2-sol, delegate deletions to `strip-fixer`.
+- [x] (done by Claude, 2026-12-05, fce79080) **C3 = ROADMAP 1.4c Policy.** Driver: gpt-6.2-sol, delegate deletions to `strip-fixer`.
   Exact file list: ROADMAP 1.4c. Keep `platform/policy/common/policy.ts`.
   Done when: gates green; `ls src/vs/platform/policy/node` fails; `@vscode/policy-watcher` absent
   from `package.json`; `pnpm install` exits 0.
-- [ ] **C4 = ROADMAP 1.4d 1DS dependencies.** Delegate entirely to `strip-fixer`.
+- [x] (done by Claude, 2026-12-05, 90254167, c8ee972c) **C4 = ROADMAP 1.4d 1DS dependencies.** Delegate entirely to `strip-fixer`.
   Done when: `grep -rn "@microsoft/1ds" src package.json` empty; `pnpm install` exits 0; gates green.
-- [ ] **C5 = ROADMAP 1.5a Update UI.** Driver: gpt-6.2-sol. Exact steps: ROADMAP 1.5a (switch
+- [x] (done by Claude, 2026-12-05, 0f69af51, e906c0f2) **C5 = ROADMAP 1.5a Update UI.** Driver: gpt-6.2-sol. Exact steps: ROADMAP 1.5a (switch
   `workbench.desktop.main.ts:41` to the browser update service, delete the listed files). Add the
   WORKAROUNDS.md row. Done when: gates green; `src/vs/workbench/services/update/electron-browser` gone.
-- [ ] **C6 = ROADMAP 1.5b Remote UI.** Driver: gpt-6.2-sol after a `scout` pass on
+- [x] (done by Claude, 2026-12-05, 3e63c6aa) **C6 = ROADMAP 1.5b Remote UI.** Driver: gpt-6.2-sol after a `scout` pass on
   `workbench/contrib/remote`. Keep `IRemoteAgentService` returning "no remote".
   Done when: gates green; what was kept is listed in HANDOFF with the reason.
-- [ ] **C7 Review checkpoint.** Run `reviewer` (gpt-6.1-sol, high effort) over
+- [x] (not needed: Part A was done by Claude and reviewed by the lead, 2026-12-05) **C7 Review checkpoint.** Run `reviewer` (gpt-6.1-sol, high effort) over
   `git log codex/start/<first tag of Part A>..HEAD`: "for each commit, list behaviour of KEPT features
   that the diff removed or changed". Fix real findings in new commits. Done when: findings are fixed
   or written in HANDOFF "Open questions". Then ask the owner/Claude for a `safe/` tag.

@@ -56,6 +56,8 @@ Delegation rules:
   the merge; developers implement one item each; juniors and writers get exact step-by-step tasks;
   a tester runs the gates on the merged tree. Run 5–10 subagents at once, each in its own git
   worktree; only `package.json` is edited in worktrees and the lead runs `pnpm install` after merging.
+  Worktree agents start from `claude/great-johnson-yfcc6q`, not from the lead's branch: the lead merges
+  and pushes the item branch first, and agents never use the shared git stash (WIP commits instead).
   Full text: CLAUDE.md "Team model".
 - **Many small subagents, not one big one (owner's rule, 2026-12-05).** Split each item into several
   subagents with one sub-task each (`scout` lists callers, `strip-fixer` deletes, another runs the
