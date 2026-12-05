@@ -17,6 +17,8 @@ each). The plan itself lives in `docs/ROADMAP.md`; don't duplicate it here.
   - `90254167` 1.4d 1DS deps removed; `c8ee972c` lockfile.
   - `3e63c6aa` 1.5b remote UI (`contrib/remote`) deleted; `IRemoteAgentService`, `platform/remote`, `services/remote` kept.
   - `0f69af51` 1.5a update UI reduced to "Check for Updates..." (W30); `e906c0f2` orphaned update media.
+  - `31d2f9bf` `@microsoft/copilot-sdk` removed; `534eb304` leftover AI devDependencies removed
+    (1.6 had been ticked too early).
   - Step 4: `6ec114d9` user-visible strings say Tenacity OSS; `53ea66cb` Copilot versions out of About;
     `5ed94db9` Copilot product fields; `0fd597d8` dev user-data folder `code-oss-dev` -> `tenacity-oss-dev`
     (TS + Rust; also `.vscode-oss-dev` -> `.tenacity-oss-dev`); `f2aca31b`, `19714db2` review fixes
