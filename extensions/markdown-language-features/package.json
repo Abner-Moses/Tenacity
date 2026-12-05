@@ -14,7 +14,6 @@
     "documentDiff",
     "documentSyntaxHighlighting",
     "externalUriOpener",
-    "linkPresentation",
     "textDocumentReadonly",
     "textEditorDiffInformation",
     "workspaceEditUndoStops"
@@ -50,18 +49,6 @@
     }
   },
   "contributes": {
-    "linkPresentationProviders": [
-      {
-        "id": "markdown.gitCommitLinkPresentations",
-        "kind": "commit",
-        "uriPattern": "^(?:commit:[^?#]+|https?://[^\\s?#]+/(?:commit|-/commit)/[^/?#]+)(?:[?#].*)?$"
-      },
-      {
-        "id": "markdown.workspaceFileLinkPresentations",
-        "kind": "file",
-        "uriPattern": "^(?:(?:file|vscode-remote|vscode-vfs):[^?#]*|(?!(?:[a-z][a-z0-9+.-]*:|#))[^?#]+)(?:[?#].*)?$"
-      }
-    ],
     "notebookRenderer": [
       {
         "id": "vscode.markdown-it-renderer",
@@ -1627,16 +1614,6 @@
         "title": "%configuration.editor%",
         "order": 20,
         "properties": {
-          "markdown.experimental.richLinks.enabled": {
-            "type": "boolean",
-            "default": true,
-            "description": "%configuration.markdown.experimental.richLinks.enabled%",
-            "scope": "window",
-            "tags": [
-              "experimental",
-              "onExP"
-            ]
-          },
           "markdown.editor.highlightActiveBlock": {
             "type": "boolean",
             "default": true,

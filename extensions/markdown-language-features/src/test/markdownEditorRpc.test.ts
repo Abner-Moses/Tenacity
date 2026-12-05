@@ -36,7 +36,6 @@ suite('Markdown editor RPC', () => {
 			setReadonly: () => { },
 			editorFocusChanged: () => { },
 			selectionChanged: () => { },
-			richLinkSubscriptions: () => { },
 			resolveCodeBlockEditor: () => ({}),
 			createCodeBlockEditorHostTransport: () => { },
 			codeBlockEditorHostTransportMessage: () => { },
@@ -71,7 +70,6 @@ suite('Markdown editor RPC', () => {
 			restoreNavigationState: () => { },
 			command: () => { },
 			highlightThemeChanged: () => { },
-			richLinkPresentations: () => { },
 			...rendererOverrides,
 		});
 		disposables.push({ dispose: () => { host.close(); renderer.close(); } });
@@ -111,21 +109,17 @@ suite('Markdown editor RPC', () => {
 	test('sends presentation notifications without request IDs or acknowledgement messages', async () => {
 		const seen: unknown[] = [];
 		const { host, renderer, hostInbox, rendererInbox, errors } = pair({
-			richLinkSubscriptions: params => { seen.push(params); },
 			codeBlockEditorDiagnostic: params => { seen.push(params); },
 		}, {
 			comments: params => { seen.push(params); },
 			highlightThemeChanged: params => { seen.push(params); },
 		});
-		const subscriptions = { subscribe: [{ subscriptionId: 'first', href: 'target' }], unsubscribe: [] };
-		renderer.get(markdownEditorHost).richLinkSubscriptions(subscriptions);
 		renderer.get(markdownEditorHost).codeBlockEditorDiagnostic({ message: 'test' });
 		host.get(markdownEditorRenderer).comments({ version, comments: [], acceptsComments: true });
 		host.get(markdownEditorRenderer).highlightThemeChanged({});
 		await new Promise<void>(resolve => setImmediate(resolve));
-		assert.deepStrictEqual(seen, [subscriptions, { message: 'test' }, { version, comments: [], acceptsComments: true }, {}]);
+		assert.deepStrictEqual(seen, [{ message: 'test' }, { version, comments: [], acceptsComments: true }, {}]);
 		assert.deepStrictEqual([...hostInbox.messages, ...rendererInbox.messages], [
-			{ channel: 'markdownEditor', messageSecret: 'secret', message: { jsonrpc: '2.0', method: 'markdown.editor.host::richLinkSubscriptions', params: subscriptions } },
 			{ channel: 'markdownEditor', messageSecret: 'secret', message: { jsonrpc: '2.0', method: 'markdown.editor.host::codeBlockEditorDiagnostic', params: { message: 'test' } } },
 			{ channel: 'markdownEditor', messageSecret: 'secret', message: { jsonrpc: '2.0', method: 'markdown.editor.renderer::comments', params: { version, comments: [], acceptsComments: true } } },
 			{ channel: 'markdownEditor', messageSecret: 'secret', message: { jsonrpc: '2.0', method: 'markdown.editor.renderer::highlightThemeChanged', params: {} } },
@@ -134,19 +128,14 @@ suite('Markdown editor RPC', () => {
 	});
 
 	test('validates and authenticates notifications and reports handler failures locally', async () => {
-		let targets = 0;
 		const failure = new Error('Notification handler failed');
 		const { renderer, hostInbox, rendererInbox, errors } = pair({
-			richLinkSubscriptions: () => { targets++; },
 			codeBlockEditorDiagnostic: () => { throw failure; },
 		});
-		const message = { jsonrpc: '2.0', method: 'markdown.editor.host::richLinkSubscriptions', params: { subscribe: [{ subscriptionId: 'first', href: 'target' }], unsubscribe: [] } };
+		const message = { jsonrpc: '2.0', method: 'markdown.editor.host::codeBlockEditorDiagnostic', params: { message: 'target' } };
 		hostInbox.deliver({ channel: 'markdownEditor', messageSecret: 'old-secret', message });
-		await renderer.channel.sendNotification(message.method, { subscribe: [{ subscriptionId: 'first', href: 42 }], unsubscribe: [] });
-		assert.strictEqual(targets, 0);
-		renderer.get(markdownEditorHost).richLinkSubscriptions({ subscribe: [{ subscriptionId: 'first', href: 'valid' }], unsubscribe: [] });
+		await renderer.channel.sendNotification(message.method, { message: 42 });
 		renderer.get(markdownEditorHost).codeBlockEditorDiagnostic({ message: 'test' });
-		assert.strictEqual(targets, 1);
 		assert.deepStrictEqual(errors, [{ operation: 'Handle notification markdown.editor.host::codeBlockEditorDiagnostic', error: failure }]);
 		assert.deepStrictEqual(rendererInbox.messages, [], 'even failed notifications have no response');
 	});

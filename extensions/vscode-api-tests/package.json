@@ -58,7 +58,6 @@
     "devDeviceId",
     "languageModelProxy",
     "agentSessionsWorkspace",
-    "linkPresentation",
     "workbenchMode"
   ],
   "private": true,

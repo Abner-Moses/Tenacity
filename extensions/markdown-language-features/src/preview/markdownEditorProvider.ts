@@ -22,7 +22,6 @@ import {
 	type MarkdownContributionProvider,
 } from '../markdownExtensions';
 import { generateUuid } from '../util/uuid';
-import { MarkdownEditorRichLinkController } from './markdownEditorRichLinks';
 import { clampMarkdownEditorZoomPercent, codeBlockEditorPresentation, DEFAULT_MARKDOWN_EDITOR_ZOOM_PERCENT, MARKDOWN_EDITOR_ZOOM_STEP_PERCENT, markdownEditorHost, markdownEditorRenderer, mergeCodeBlockEditorPresentation, stepMarkdownEditorZoomDelta, type CodeBlockEditorProviderDefinition, type MarkdownEditorConfiguration, type ResolvedCodeBlockEditor } from './markdownEditorProtocol';
 import { createMarkdownEditorRpcConnection, MarkdownEditorRpcTransport } from './markdownEditorRpc';
 import { MarkdownEditorRename, renameApi } from './markdownEditorRename';
@@ -276,7 +275,6 @@ export class MarkdownEditorProvider extends Disposable implements vscode.CustomT
 	readonly #linkOpener: MdLinkOpener;
 	readonly #contributions: MarkdownContributionProvider;
 	readonly #logger: ILogger;
-	readonly #tryOpenLink: (href: string, fromResource: vscode.Uri) => Promise<boolean>;
 	readonly #telemetryReporter: TelemetryReporter;
 	readonly #telemetrySessions = new Set<MarkdownEditorSessionTelemetry>();
 	readonly #webviewPanels = new Map<vscode.WebviewPanel, AuthenticatedWebview>();
@@ -296,7 +294,6 @@ export class MarkdownEditorProvider extends Disposable implements vscode.CustomT
 		linkOpener: MdLinkOpener,
 		contributions: MarkdownContributionProvider,
 		logger: ILogger,
-		tryOpenLink: (href: string, fromResource: vscode.Uri) => Promise<boolean>,
 		telemetryReporter: TelemetryReporter,
 	) {
 		super();
@@ -305,7 +302,6 @@ export class MarkdownEditorProvider extends Disposable implements vscode.CustomT
 		this.#linkOpener = linkOpener;
 		this.#contributions = contributions;
 		this.#logger = logger;
-		this.#tryOpenLink = tryOpenLink;
 		this.#telemetryReporter = telemetryReporter;
 		this.#mediaRoot = vscode.Uri.joinPath(this.#extensionUri, 'markdown-editor-out');
 		// Editors still open when the extension deactivates (window closed or reloaded) end here.
@@ -565,12 +561,6 @@ export class MarkdownEditorProvider extends Disposable implements vscode.CustomT
 				disposeHostTransport(runtimeId, state);
 			});
 		};
-		const richLinks = new MarkdownEditorRichLinkController(
-			document,
-			this.#linkOpener,
-			this.#logger,
-			params => editorWebview.renderer.richLinkPresentations(params),
-		);
 		const postConfiguration = (): void => {
 			editorWebview.report('Update configuration', editorWebview.renderer.configurationChanged(getMarkdownEditorConfiguration(document, documentReadonly, this.#zoomDelta)));
 		};
@@ -652,7 +642,6 @@ export class MarkdownEditorProvider extends Disposable implements vscode.CustomT
 			rename: message => rename.rename(message),
 			cancelRename: message => rename.cancel(message.requestId),
 			ready: async (_message, _context, { signal }) => {
-				richLinks.clear();
 				webviewReady = true;
 				editorWebview.acceptReady();
 				signal.throwIfAborted();
@@ -685,10 +674,6 @@ export class MarkdownEditorProvider extends Disposable implements vscode.CustomT
 
 			codeBlockEditorDiagnostic: message => {
 				this.#logger.trace('Markdown code block editor', message.message);
-			},
-
-			richLinkSubscriptions: message => {
-				richLinks.updateSubscriptions(message);
 			},
 
 			editorFocusChanged: async message => {
@@ -731,10 +716,6 @@ export class MarkdownEditorProvider extends Disposable implements vscode.CustomT
 				// changes first so the resolved line/column matches the editor text.
 				await sync.drain();
 				signal.throwIfAborted();
-				if (await this.#tryOpenLink(message.href, document.uri)) {
-					return;
-				}
-				signal.throwIfAborted();
 				const target = await this.#linkOpener.resolveDocumentLink(message.href, document.uri);
 				signal.throwIfAborted();
 				if (message.href.includes('#')) {
@@ -775,7 +756,6 @@ export class MarkdownEditorProvider extends Disposable implements vscode.CustomT
 		const reloadWebview = (): void => {
 			undoGrouper.reset(true);
 			navigation.reset();
-			richLinks.clear();
 			imagePaste.dispose();
 			rename.cancel();
 			languageFeatures.cancel();
@@ -841,15 +821,9 @@ export class MarkdownEditorProvider extends Disposable implements vscode.CustomT
 		});
 		const onDidChangeViewState = webviewPanel.onDidChangeViewState(() => this.#updateEditorFocusContext());
 		const onDidChangeConfiguration = vscode.workspace.onDidChangeConfiguration(event => {
-			if (event.affectsConfiguration('markdown.experimental.richLinks.enabled', document.uri)) {
-				reloadWebview();
-			}
 			if (editorWebview.ready && markdownEditorConfigurationSettings.some(setting => event.affectsConfiguration(setting, document.uri))) {
 				postConfiguration();
 			}
-		});
-		const onDidChangeLinkPresentationRules = vscode.window.onDidChangeLinkPresentationRules(() => {
-			reloadWebview();
 		});
 
 		this.#configureWebview(document, editorWebview, sync.text, userReadonly, documentReadonly);
@@ -887,8 +861,6 @@ export class MarkdownEditorProvider extends Disposable implements vscode.CustomT
 			onDidChangeReadonly.dispose();
 			onDidChangeViewState.dispose();
 			onDidChangeConfiguration.dispose();
-			onDidChangeLinkPresentationRules.dispose();
-			richLinks.dispose();
 		});
 	}
 
@@ -1360,13 +1332,6 @@ export class MarkdownEditorProvider extends Disposable implements vscode.CustomT
 			content: text,
 			readonly,
 			readonlyMessage: vscode.l10n.t("Cannot edit in read-only editor"),
-			richLinksEnabled: vscode.workspace.getConfiguration('markdown').get<boolean>('experimental.richLinks.enabled', true),
-			linkPresentationRules: vscode.window.linkPresentationRules.map(rule => ({
-				id: rule.id,
-				source: rule.uriPattern.source,
-				flags: rule.uriPattern.flags,
-				kind: rule.kind === 'chat' ? 'session' : rule.kind,
-			})),
 		});
 
 		const body = /* html */ `

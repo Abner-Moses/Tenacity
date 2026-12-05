@@ -183,14 +183,12 @@ suite('Markdown editor initial state', () => {
 			},
 			content: '</meta><script>globalThis.modified = true</script><!--\n# Heading "quoted"',
 			readonly: true,
-			richLinksEnabled: true,
 			highlightActiveBlock: false,
 			renderWhitespace: true,
 			lineBreak: '\r\n' as const,
 			zoomPercent: 120,
 			documentReadonly: false,
 			readonlyMessage: 'Cannot edit in read-only editor',
-			linkPresentationRules: [],
 		};
 		const encoded = encodeWebviewInitialState(state);
 
