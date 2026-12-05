@@ -250,7 +250,7 @@ Status as of 2026-12-05 (details per step in `docs/PLAN.md`):
   `NotImplemented` lines. Gates at the last run: typecheck 0, layers OK, compile OK, test-node only the 14
   known "Extension Gallery Service" failures, cargo test 26 passed.
 - **Level 2 done:** ROADMAP 2.9 gate passed 2026-12-05 (owner by hand: edit, save, quit, reopen).
-- **Next task: Level 3.** The "Step 6 checklist" is in `docs/AUDIT.md`; 3.1 (dialogs) is done; next 3.2-3.10. Manual GUI gates go to the owner: scripted keystrokes don't
+- **Level 3 progress (2026-12-06):** 3.1-3.9 code done and reviewed (3.6 is Codex's); owner checks pending in the AUDIT "Step 6 checklist"; 3.8/3.9 are tested after Level 8 packaging. **Next task: 3.10 multiple windows**, then 3.11. Manual GUI gates go to the owner: scripted keystrokes don't
   reach the webview.
 - **Dead-code cleanup done (2026-12-05, owner's request):** Settings Sync leftovers, 13 built-in extensions,
   Markdown rich-link cards + `linkPresentation` API, policy plumbing + `PolicyConfiguration`, Copilot mission
