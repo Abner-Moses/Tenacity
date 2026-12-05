@@ -3,6 +3,7 @@
 //! and answers the workbench's IPC.
 
 mod ipc;
+mod launch;
 mod protocol;
 mod services;
 mod shell_env;
@@ -57,6 +58,16 @@ pub fn run() {
 	}
 	let root = app_root();
 	let main = window_config::Main::new(root.clone()).expect("user data folder is writable");
+	// shortcut: macOS only (Unix socket). A second launch hands its folder to the running app.
+	let socket = main.user_data_dir.join("tenacity.sock");
+	let listener = match launch::claim(&socket).expect("single-instance socket is usable") {
+		launch::Claim::First(listener) => listener,
+		launch::Claim::Running(stream) => {
+			let folder = main.folder.lock().unwrap().clone();
+			launch::send(stream, folder.as_deref()).expect("running app accepts the folder");
+			std::process::exit(0);
+		}
+	};
 	let url = format!("vscode-file://vscode-app{}", main.workbench_html().display());
 	let roots = vec![root.clone()];
 	let preload = PRELOAD.replace("__TENACITY_BOOT__", &boot_info(&root).to_string());
@@ -87,6 +98,20 @@ pub fn run() {
 			#[cfg(target_os = "macos")]
 			let builder = builder.title_bar_style(tauri::TitleBarStyle::Overlay).hidden_title(true);
 			builder.build()?;
+			let handle = app.handle().clone();
+			launch::serve(listener, move |folder| {
+				let handle = handle.clone();
+				// open_workspace may show a dialog: keep it off the socket thread and the main thread.
+				std::thread::spawn(move || {
+					if let Some(folder) = folder {
+						let _ = handle.state::<std::sync::Arc<services::native_host::NativeHost>>().open_workspace(folder);
+					}
+					if let Some(window) = handle.get_webview_window("main") {
+						let _ = window.unminimize();
+						let _ = window.set_focus();
+					}
+				});
+			});
 			Ok(())
 		})
 		.build(tauri::generate_context!())
