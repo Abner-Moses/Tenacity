@@ -68,7 +68,13 @@ pub fn run() {
 		.manage(main)
 		.register_uri_scheme_protocol("vscode-file", move |_ctx, request| protocol::handle(request, &roots))
 		.invoke_handler(tauri::generate_handler![ipc::vscode_hello, ipc::vscode_message, ipc::vscode_invoke, ipc::vscode_send])
-		.on_window_event(|window, event| window.state::<std::sync::Arc<services::native_host::NativeHost>>().on_window_event(window, event))
+		.manage(services::lifecycle::Lifecycle::default())
+		.on_window_event(|window, event| {
+			if let tauri::WindowEvent::CloseRequested { api, .. } = event {
+				services::lifecycle::on_close_requested(window.app_handle(), api);
+			}
+			window.state::<std::sync::Arc<services::native_host::NativeHost>>().on_window_event(window, event)
+		})
 		.setup(move |app| {
 			app.manage(services::native_host::NativeHost::new(app.handle().clone()));
 			app.manage(services::menubar::Menubar::new(app.handle().clone()));
@@ -83,6 +89,11 @@ pub fn run() {
 			builder.build()?;
 			Ok(())
 		})
-		.run(tauri::generate_context!())
-		.expect("error while running Tenacity OSS");
+		.build(tauri::generate_context!())
+		.expect("error while building Tenacity OSS")
+		.run(|app, event| {
+			if let tauri::RunEvent::ExitRequested { api, .. } = event {
+				services::lifecycle::on_exit_requested(app, &api);
+			}
+		});
 }

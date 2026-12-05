@@ -88,8 +88,10 @@ pub async fn vscode_invoke(window: WebviewWindow, main: State<'_, Main>, channel
 }
 
 #[tauri::command]
-pub fn vscode_send(channel: String, args: Vec<serde_json::Value>) {
+pub fn vscode_send(app: tauri::AppHandle, channel: String, args: Vec<serde_json::Value>) {
 	match channel.as_str() {
+		// Answers to the quit / close veto (services/lifecycle.rs); only resolves a oneshot, never blocks.
+		c if c.starts_with("vscode:ok") || c.starts_with("vscode:cancel") || c.starts_with("vscode:reply") => app.state::<crate::services::lifecycle::Lifecycle>().resolve(c),
 		// Debug builds only: the preload forwards console errors here (W28).
 		"vscode:rendererLog" => eprintln!("[renderer] {}", args.iter().map(|a| a.as_str().map_or_else(|| a.to_string(), str::to_owned)).collect::<Vec<_>>().join(" ")),
 		_ => eprintln!("Tenacity: ignoring IPC message on unported channel '{channel}' {args:?}"),
