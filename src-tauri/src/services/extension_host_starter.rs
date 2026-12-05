@@ -9,6 +9,7 @@ use std::os::unix::process::ExitStatusExt;
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
 use std::sync::atomic::{AtomicBool, AtomicU32, Ordering};
+use std::sync::mpsc;
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
@@ -18,12 +19,9 @@ use futures::stream::StreamExt;
 use serde_json::json;
 use vscode_ipc::{CallError, EventStream, ServerChannel, Value};
 
-const EVENTS: [&str; 4] = ["onDynamicStdout", "onDynamicStderr", "onDynamicMessage", "onDynamicExit"];
+use super::node::{DANGEROUS_ENV, node_path};
 
-/// shortcut: dev Node path; packaging bundles Node 24 (ROADMAP 8.1). `TENACITY_NODE` overrides it.
-fn node_path() -> PathBuf {
-	std::env::var_os("TENACITY_NODE").map(PathBuf::from).unwrap_or_else(|| "/opt/homebrew/opt/node@24/bin/node".into())
-}
+const EVENTS: [&str; 4] = ["onDynamicStdout", "onDynamicStderr", "onDynamicMessage", "onDynamicExit"];
 
 /// Event subscribers by (event, extension host id).
 #[derive(Default)]
@@ -45,7 +43,8 @@ struct Host {
 #[derive(Default)]
 struct Inner {
 	listeners: Arc<Listeners>,
-	hosts: Mutex<HashMap<String, Host>>,
+	/// `None`: created, not started yet. An exited host is removed, like upstream.
+	hosts: Arc<Mutex<HashMap<String, Option<Host>>>>,
 	last_id: AtomicU32,
 }
 
@@ -54,6 +53,7 @@ impl Inner {
 	fn spawn(&self, id: &str, node: &Path, args: &[String], env: &[(String, String)]) -> std::io::Result<u32> {
 		let mut child = Command::new(node)
 			.args(args)
+			.env_clear()
 			.envs(env.iter().cloned())
 			.stdin(Stdio::null())
 			.stdout(Stdio::piped())
@@ -61,10 +61,11 @@ impl Inner {
 			.spawn()?;
 		let pid = child.id();
 		let exited = Arc::new(AtomicBool::new(false));
-		self.hosts.lock().unwrap().insert(id.to_string(), Host { pid, exited: exited.clone() });
+		self.hosts.lock().unwrap().insert(id.to_string(), Some(Host { pid, exited: exited.clone() }));
 
+		let (done_tx, done_rx) = mpsc::channel::<()>();
 		let pump = |mut pipe: Box<dyn Read + Send>, event: &'static str| {
-			let (listeners, id) = (self.listeners.clone(), id.to_string());
+			let (listeners, id, done) = (self.listeners.clone(), id.to_string(), done_tx.clone());
 			std::thread::spawn(move || {
 				let mut buf = [0u8; 8192];
 				// shortcut: a multi-byte character split across reads becomes U+FFFD (upstream decodes per chunk too).
@@ -74,58 +75,90 @@ impl Inner {
 					}
 					listeners.emit(event, &id, Value::String(String::from_utf8_lossy(&buf[..n]).into_owned()));
 				}
-			})
+				let _ = done.send(());
+			});
 		};
-		let out = pump(Box::new(child.stdout.take().unwrap()), "onDynamicStdout");
-		let err = pump(Box::new(child.stderr.take().unwrap()), "onDynamicStderr");
-		let (listeners, id) = (self.listeners.clone(), id.to_string());
+		pump(Box::new(child.stdout.take().unwrap()), "onDynamicStdout");
+		pump(Box::new(child.stderr.take().unwrap()), "onDynamicStderr");
+		drop(done_tx);
+		let (listeners, id, hosts) = (self.listeners.clone(), id.to_string(), self.hosts.clone());
 		std::thread::spawn(move || {
 			let status = child.wait();
-			// Deliver all output before the exit.
-			let _ = (out.join(), err.join());
 			exited.store(true, Ordering::SeqCst);
+			// Deliver the output before the exit, but a grandchild holding a pipe open must not delay it past ~1 s.
+			let deadline = std::time::Instant::now() + Duration::from_secs(1);
+			for _ in 0..2 {
+				let _ = done_rx.recv_timeout(deadline.saturating_duration_since(std::time::Instant::now()));
+			}
 			let (code, signal) = match status {
 				Ok(s) => (s.code(), s.signal().map(signal_name)),
 				Err(_) => (None, None),
 			};
 			listeners.emit("onDynamicExit", &id, Value::Object(json!({ "code": code, "signal": signal })));
+			hosts.lock().unwrap().remove(&id);
 		});
 		Ok(pid)
 	}
 
-	fn host(&self, id: &str) -> Result<(u32, Arc<AtomicBool>), CallError> {
+	/// The running host, if any. Unknown, unstarted and exited ids are all `None` (upstream: "already gone!").
+	fn host(&self, id: &str) -> Option<(u32, Arc<AtomicBool>)> {
 		let hosts = self.hosts.lock().unwrap();
-		let host = hosts.get(id).ok_or_else(|| CallError::message("Unknown extension host!"))?;
-		Ok((host.pid, host.exited.clone()))
+		hosts.get(id)?.as_ref().map(|h| (h.pid, h.exited.clone()))
 	}
 
-	fn kill(&self, id: &str) -> Result<(), CallError> {
-		let (pid, exited) = self.host(id)?;
-		if !exited.load(Ordering::SeqCst) {
-			unsafe { libc::kill(pid as i32, libc::SIGTERM) };
+	fn kill(&self, id: &str) {
+		if let Some((pid, exited)) = self.host(id) {
+			if !exited.load(Ordering::SeqCst) {
+				unsafe { libc::kill(pid as i32, libc::SIGTERM) };
+			}
 		}
-		Ok(())
 	}
 }
 
 fn signal_name(s: i32) -> &'static str {
+	// shortcut: macOS signal numbers only (libc constants); Windows has no signals anyway.
 	match s {
-		libc::SIGKILL => "SIGKILL",
-		libc::SIGTERM => "SIGTERM",
-		libc::SIGINT => "SIGINT",
-		libc::SIGABRT => "SIGABRT",
-		libc::SIGSEGV => "SIGSEGV",
 		libc::SIGHUP => "SIGHUP",
+		libc::SIGINT => "SIGINT",
+		libc::SIGQUIT => "SIGQUIT",
+		libc::SIGILL => "SIGILL",
+		libc::SIGTRAP => "SIGTRAP",
+		libc::SIGABRT => "SIGABRT",
+		libc::SIGEMT => "SIGEMT",
+		libc::SIGFPE => "SIGFPE",
+		libc::SIGKILL => "SIGKILL",
+		libc::SIGBUS => "SIGBUS",
+		libc::SIGSEGV => "SIGSEGV",
+		libc::SIGSYS => "SIGSYS",
+		libc::SIGPIPE => "SIGPIPE",
+		libc::SIGALRM => "SIGALRM",
+		libc::SIGTERM => "SIGTERM",
+		libc::SIGURG => "SIGURG",
+		libc::SIGSTOP => "SIGSTOP",
+		libc::SIGTSTP => "SIGTSTP",
+		libc::SIGCONT => "SIGCONT",
+		libc::SIGCHLD => "SIGCHLD",
+		libc::SIGTTIN => "SIGTTIN",
+		libc::SIGTTOU => "SIGTTOU",
+		libc::SIGIO => "SIGIO",
+		libc::SIGXCPU => "SIGXCPU",
+		libc::SIGXFSZ => "SIGXFSZ",
+		libc::SIGVTALRM => "SIGVTALRM",
+		libc::SIGPROF => "SIGPROF",
+		libc::SIGWINCH => "SIGWINCH",
+		libc::SIGINFO => "SIGINFO",
+		libc::SIGUSR1 => "SIGUSR1",
+		libc::SIGUSR2 => "SIGUSR2",
 		_ => "SIGUNKNOWN",
 	}
 }
 
 // Upstream `dispose` does not kill hosts, but quitting the app must not orphan them.
-// shortcut: this runs only if the channel is dropped; a hard process exit leaves hosts running
-// (4.2b: they exit when their socket closes). Kill from `lifecycle` at quit if that proves false.
+// shortcut: this runs only if the channel is dropped. After a hard exit `VSCODE_PARENT_PID`
+// makes bootstrap-fork end the host within 5 s. Kill from `lifecycle` at quit if that is too slow.
 impl Drop for Inner {
 	fn drop(&mut self) {
-		for host in self.hosts.lock().unwrap().values() {
+		for host in self.hosts.lock().unwrap().values().flatten() {
 			if !host.exited.load(Ordering::SeqCst) {
 				unsafe { libc::kill(host.pid as i32, libc::SIGTERM) };
 			}
@@ -144,11 +177,16 @@ impl Channel {
 	}
 
 	fn start(&self, id: &str, opts: &serde_json::Value) -> Result<Value, CallError> {
-		if self.inner.host(id).is_ok() {
-			return Err(CallError::message("Extension host already started"));
+		match self.inner.hosts.lock().unwrap().get(id) {
+			None => return Err(CallError::message("Unknown extension host!")),
+			Some(Some(_)) => return Err(CallError::message("Extension host already started")),
+			Some(None) => {}
 		}
-		let mut env: Vec<(String, String)> = std::env::vars().collect();
-		env.extend(opts["env"].as_object().into_iter().flatten().filter_map(|(k, v)| Some((k.clone(), v.as_str()?.to_string()))));
+		// Only what the workbench passes (null/undefined = not set); never our own environment.
+		let mut env: Vec<(String, String)> =
+			opts["env"].as_object().into_iter().flatten().filter_map(|(k, v)| Some((k.clone(), v.as_str()?.to_string()))).collect();
+		env.retain(|(k, _)| !DANGEROUS_ENV.contains(&k.as_str()));
+		env.push(("VSCODE_PARENT_PID".into(), std::process::id().to_string()));
 		env.push(("VSCODE_ESM_ENTRYPOINT".into(), "vs/workbench/api/node/extensionHostProcess".into()));
 		env.push(("VSCODE_HANDLES_UNCAUGHT_ERRORS".into(), "true".into()));
 		let mut args: Vec<String> = opts["execArgv"].as_array().into_iter().flatten().filter_map(|v| v.as_str().map(String::from)).collect();
@@ -169,17 +207,21 @@ impl ServerChannel for Channel {
 		let result = match command {
 			"createExtensionHost" => {
 				let id = (self.inner.last_id.fetch_add(1, Ordering::SeqCst) + 1).to_string();
+				self.inner.hosts.lock().unwrap().insert(id.clone(), None);
 				Ok(Value::Object(json!({ "id": id })))
 			}
 			"start" => self.start(&id, &arg[1]),
 			// shortcut: no inspect port (ROADMAP 4.2); like a host started without one.
 			"enableInspectPort" => Ok(Value::Object(json!(false))),
-			"kill" => self.inner.kill(&id).map(|()| Value::Undefined),
+			"kill" => {
+				self.inner.kill(&id);
+				Ok(Value::Undefined)
+			}
 			"waitForExit" => {
 				let waited = self.inner.host(&id);
 				let max = arg[1].as_u64().unwrap_or(0);
 				return async move {
-					let (_, exited) = waited?;
+					let Some((_, exited)) = waited else { return Ok(Value::Undefined) };
 					let mut left = max;
 					while !exited.load(Ordering::SeqCst) && left > 0 {
 						tokio::time::sleep(Duration::from_millis(20)).await;
@@ -237,9 +279,22 @@ mod tests {
 		let inner = Inner::default();
 		let mut exit = subscribe(&inner, "onDynamicExit", "1");
 		run(&inner, "1", "setInterval(() => {}, 1000)");
-		inner.kill("1").unwrap();
+		inner.kill("1");
 		assert_eq!(exit.next().await, Some(Value::Object(json!({ "code": null, "signal": "SIGTERM" }))));
-		assert!(inner.kill("nope").is_err());
+		inner.kill("nope");
+	}
+
+	#[tokio::test]
+	async fn env_is_cleared_and_unknown_ids_behave_like_upstream() {
+		let channel = Channel::new(PathBuf::new());
+		let mut out = channel.listen("", "onDynamicStdout", Value::String("7".into())).unwrap();
+		run(&channel.inner, "7", "console.log(process.env.NODE_OPTIONS ?? 'none')");
+		assert_eq!(next(&mut out).await, Value::String("none\n".into()));
+		let unknown = Value::Array(vec![Value::String("99".into())]);
+		channel.call("", "kill", unknown).await.unwrap();
+		channel.call("", "waitForExit", Value::Array(vec![Value::String("99".into()), Value::Int(10)])).await.unwrap();
+		let started = channel.call("", "start", Value::Array(vec![Value::String("99".into()), Value::Object(json!({}))])).await;
+		assert!(started.is_err());
 	}
 
 	#[tokio::test]

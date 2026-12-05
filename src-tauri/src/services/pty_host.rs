@@ -4,8 +4,6 @@
 //! `NODE_CHANNEL_SERIALIZATION_MODE=json`), which is what `child_process.fork` sets up.
 //! The `localPty` channel bridge is slice 4.4b.
 
-#![allow(dead_code)] // nothing calls it until 4.4b registers the channel; remove then
-
 use std::io::{BufRead, BufReader, Read, Write};
 use std::os::fd::AsRawFd;
 use std::os::unix::net::UnixStream;
@@ -17,8 +15,7 @@ use std::sync::mpsc::{self, Receiver};
 
 use serde_json::Value;
 
-/// shortcut: dev Node path; packaging bundles Node 24 (ROADMAP 8.1). `TENACITY_NODE` overrides.
-const NODE: &str = "/opt/homebrew/opt/node@24/bin/node";
+use super::node::{DANGEROUS_ENV, node_path};
 
 pub struct PtyHost {
 	child: Child,
@@ -44,6 +41,7 @@ impl Drop for PtyHost {
 }
 
 /// Run `out/bootstrap-fork.js --type=ptyHost` under Node, as `nodePtyHostStarter.ts` does.
+#[cfg_attr(test, allow(dead_code))] // only 4.4b calls it
 pub fn spawn(app_root: &Path) -> std::io::Result<PtyHost> {
 	// shortcut: logs go to a temp folder until the window's logsHome is plumbed through (4.4b).
 	let logs = std::env::temp_dir().join("tenacity-ptyhost-logs");
@@ -76,10 +74,9 @@ fn forward(name: &'static str, pipe: impl Read + Send + 'static) {
 }
 
 fn spawn_node(args: &[String], env: &[(&str, &str)]) -> std::io::Result<PtyHost> {
-	let node = std::env::var("TENACITY_NODE").unwrap_or_else(|_| NODE.into());
 	let (parent, child_end) = UnixStream::pair()?;
 	let child_fd = child_end.as_raw_fd();
-	let mut cmd = Command::new(node);
+	let mut cmd = Command::new(node_path());
 	cmd.args(args)
 		.envs(env.iter().copied())
 		.env("VSCODE_PARENT_PID", std::process::id().to_string())
@@ -88,6 +85,9 @@ fn spawn_node(args: &[String], env: &[(&str, &str)]) -> std::io::Result<PtyHost>
 		.stdin(Stdio::null())
 		.stdout(Stdio::piped())
 		.stderr(Stdio::piped());
+	for k in DANGEROUS_ENV {
+		cmd.env_remove(k);
+	}
 	// SAFETY: only async-signal-safe calls (dup2, fcntl) between fork and exec.
 	unsafe {
 		cmd.pre_exec(move || {
