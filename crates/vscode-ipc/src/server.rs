@@ -16,7 +16,7 @@ use tokio::runtime::Handle;
 use tokio::task::AbortHandle;
 
 use crate::message::{ErrorData, Request, Response};
-use crate::value::{DecodeError, Value};
+use crate::value::{DecodeError, Reader, Value};
 
 /// Event payloads for one `listen` subscription. Dropping the stream unsubscribes.
 pub type EventStream = BoxStream<'static, Value>;
@@ -92,8 +92,15 @@ impl ChannelServer {
 		self.channels.lock().unwrap().get(name).cloned()
 	}
 
-	/// Feeds one incoming message from the client.
+	/// Feeds one incoming message from the client. The renderer's `IPCClient` also sends its
+	/// context string first and its own `ChannelServer`'s `Initialize`; neither needs an answer
+	/// (upstream's main reads the first and hands the second to a client Rust doesn't have).
 	pub fn handle(self: &Arc<Self>, bytes: &[u8]) -> Result<(), DecodeError> {
+		match Value::decode(&mut Reader::new(bytes))? {
+			Value::String(_) => return Ok(()),
+			Value::Array(header) if header.first().and_then(Value::as_int) == Some(200) => return Ok(()),
+			_ => {}
+		}
 		match Request::decode(bytes)? {
 			Request::Promise { id, channel, name, arg } => self.on_promise(id, &channel, &name, arg),
 			Request::EventListen { id, channel, name, arg } => self.on_listen(id, &channel, &name, arg),
@@ -211,6 +218,12 @@ mod tests {
 		assert_eq!(rx.recv().await.unwrap(), Response::Initialize);
 
 		let req = |id, channel: &str, name: &str| Request::Promise { id, channel: channel.into(), name: name.into(), arg: Value::Int(id) }.encode();
+
+		// The client's context string and its own Initialize are accepted without a reply.
+		let mut hello = Vec::new();
+		Value::String("window:1".into()).encode(&mut hello);
+		server.handle(&hello).unwrap();
+		server.handle(&Response::Initialize.encode()).unwrap();
 
 		server.handle(&req(1, "echo", "echo")).unwrap();
 		assert_eq!(rx.recv().await.unwrap(), Response::PromiseSuccess { id: 1, data: Value::Int(1) });

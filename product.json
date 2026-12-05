@@ -23,6 +23,7 @@
 	"licenseFileName": "LICENSE.txt",
 	"reportIssueUrl": "https://github.com/Abner-Moses/Tenacity/issues/new",
 	"urlProtocol": "tenacity",
+	"builtInExtensionsEnabledWithAutoUpdates": [],
 	"builtInExtensions": [
 		{
 			"name": "ms-vscode.js-debug",
