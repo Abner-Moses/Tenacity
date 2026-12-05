@@ -152,13 +152,13 @@ suite('KeybindingsEditing', () => {
 	test('add a keybinding preserves command arguments and the system-wide flag', async () => {
 		const expected: IUserFriendlyKeybinding[] = [{
 			key: 'ctrl+cmd+a',
-			command: 'workbench.action.openAgentsWindow',
+			command: 'workbench.action.toggleSidebarVisibility',
 			args: { source: 'keyboardShortcut' },
 			systemWide: true,
 		}];
 		const keybinding = new ResolvedKeybindingItem(
 			undefined,
-			'workbench.action.openAgentsWindow',
+			'workbench.action.toggleSidebarVisibility',
 			{ source: 'keyboardShortcut' },
 			undefined,
 			false,

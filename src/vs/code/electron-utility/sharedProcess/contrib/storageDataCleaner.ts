@@ -56,10 +56,6 @@ export class UnusedWorkspaceStorageDataCleaner extends Disposable {
 					return; // keep workspace storage for empty extension development workspaces
 				}
 
-				if (workspaceStorageFolder === getWorkspaceIdentifier(this.environmentService.agentSessionsWorkspace).id) {
-					return; // keep workspace storage for the agents window (permanent built-in surface)
-				}
-
 				const windows = await this.nativeHostService.getWindows({ includeAuxiliaryWindows: false });
 				if (windows.some(window => window.workspace?.id === workspaceStorageFolder)) {
 					return; // keep workspace storage for empty workspaces opened as window

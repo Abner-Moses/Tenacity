@@ -268,24 +268,6 @@ export abstract class AbstractNativeEnvironmentService implements INativeEnviron
 	@memoize
 	get useInMemorySecretStorage(): boolean { return !!this.args['use-inmemory-secretstorage']; }
 
-	@memoize
-	get policyFile(): URI | undefined {
-		if (this.args['__enable-file-policy']) {
-			const vscodePortable = env['VSCODE_PORTABLE'];
-			if (vscodePortable) {
-				return URI.file(join(vscodePortable, 'policy.json'));
-			}
-
-			return joinPath(this.userHome, this.productService.dataFolderName, 'policy.json');
-		}
-		return undefined;
-	}
-
-	@memoize
-	get agentSessionsWorkspace(): URI {
-		return joinPath(this.appSettingsHome, 'agent-sessions.code-workspace');
-	}
-
 	get editSessionId(): string | undefined { return this.args['editSessionId']; }
 
 	get exportPolicyData(): string | undefined {

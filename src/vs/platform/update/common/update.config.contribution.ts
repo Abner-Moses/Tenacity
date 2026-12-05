@@ -106,7 +106,6 @@ configurationRegistry.registerConfiguration({
 			scope: ConfigurationScope.APPLICATION,
 			description: localize('showReleaseNotes', "Show Release Notes after an update. The Release Notes are fetched from a Microsoft online service."),
 			tags: ['usesOnlineServices'],
-			agentsWindow: { default: false, readOnly: true },
 		},
 		'update.showReleaseHighlightsVideo': {
 			type: 'boolean',
@@ -116,7 +115,6 @@ configurationRegistry.registerConfiguration({
 			included: !isWeb,
 			description: localize('showReleaseHighlightsVideo', "Include an available highlights video when opening release notes. The video does not play automatically. Videos are fetched from a Microsoft online service."),
 			tags: ['usesOnlineServices'],
-			agentsWindow: { default: false, readOnly: true },
 		},
 		'update.showPostInstallInfo': {
 			type: 'boolean',
