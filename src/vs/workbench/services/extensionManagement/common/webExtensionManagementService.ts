@@ -179,9 +179,6 @@ export class WebExtensionManagementService extends AbstractExtensionManagementSe
 
 	async updateMetadata(local: ILocalExtension, metadata: Partial<Metadata>, profileLocation: URI): Promise<ILocalExtension> {
 		// unset if false
-		if (metadata.isMachineScoped === false) {
-			metadata.isMachineScoped = undefined;
-		}
 		if (metadata.isBuiltin === false) {
 			metadata.isBuiltin = undefined;
 		}
@@ -250,7 +247,6 @@ function toLocalExtension(extension: IExtension): ILocalExtension {
 	return {
 		...extension,
 		identifier: { id: extension.identifier.id, uuid: metadata.id ?? extension.identifier.uuid },
-		isMachineScoped: !!metadata.isMachineScoped,
 		isApplicationScoped: !!metadata.isApplicationScoped,
 		publisherId: metadata.publisherId || null,
 		publisherDisplayName: metadata.publisherDisplayName,
@@ -271,7 +267,6 @@ function toLocalExtension(extension: IExtension): ILocalExtension {
 
 function getMetadata(options?: InstallOptions, existingExtension?: IExtension): Metadata {
 	const metadata: Metadata = { ...((<IScannedExtension>existingExtension)?.metadata || {}) };
-	metadata.isMachineScoped = options?.isMachineScoped || metadata.isMachineScoped;
 	return metadata;
 }
 
