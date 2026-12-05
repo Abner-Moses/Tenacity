@@ -67,6 +67,11 @@ impl NativeHost {
 		Arc::new(Self { app, listeners: Mutex::default(), state: Mutex::default(), buffers: Mutex::default(), dirty: AtomicBool::new(false) })
 	}
 
+	/// A reload starts a clean renderer that only reports changes.
+	pub fn reset_dirty(&self) {
+		self.dirty.store(false, Ordering::SeqCst);
+	}
+
 	fn fire(&self, event: &str, payload: Json) {
 		if let Some(senders) = self.listeners.lock().unwrap().get_mut(event) {
 			senders.retain(|tx| tx.unbounded_send(Value::from_json(payload.clone())).is_ok());
@@ -105,7 +110,8 @@ impl NativeHost {
 
 	fn show_message_box(&self, options: &Json) -> Result<Json, CallError> {
 		let labels: Vec<String> = options["buttons"].as_array().into_iter().flatten().filter_map(|b| b.as_str().map(str::to_owned)).collect();
-		let (buttons, shown) = message_buttons(&labels);
+		let cancel_id = options["cancelId"].as_u64().map(|i| i as usize);
+		let (buttons, shown, picked) = message_buttons(&labels, cancel_id);
 		let kind = match options["type"].as_str() {
 			Some("warning") => MessageDialogKind::Warning,
 			Some("error") => MessageDialogKind::Error,
@@ -121,7 +127,7 @@ impl NativeHost {
 		}
 		let result = dialog.parent(&self.window()?).blocking_show_with_result();
 		// shortcut: no checkbox in tauri-plugin-dialog; checkboxChecked is always false.
-		Ok(json!({ "response": answer_index(&shown, &result, options["cancelId"].as_u64().map(|i| i as usize)), "checkboxChecked": false }))
+		Ok(json!({ "response": answer_index(&shown, &picked, &result, cancel_id), "checkboxChecked": false }))
 	}
 
 	/// A configured file dialog from `defaultPath`, `title` and `filters` of the Electron options.
@@ -142,10 +148,13 @@ impl NativeHost {
 				}
 			}
 		}
-		for filter in options["filters"].as_array().into_iter().flatten() {
-			let extensions: Vec<&str> = filter["extensions"].as_array().into_iter().flatten().filter_map(Json::as_str).collect();
-			if !extensions.contains(&"*") {
-				dialog = dialog.add_filter(filter["name"].as_str().unwrap_or_default(), &extensions);
+		let filters: Vec<(&str, Vec<&str>)> = options["filters"].as_array().into_iter().flatten()
+			.map(|f| (f["name"].as_str().unwrap_or_default(), f["extensions"].as_array().into_iter().flatten().filter_map(Json::as_str).collect()))
+			.collect();
+		// Electron treats `*` as "any type"; the plugin has no such filter, so none means any.
+		if !filters.iter().any(|(_, exts)| exts.contains(&"*")) {
+			for (name, extensions) in &filters {
+				dialog = dialog.add_filter(*name, extensions);
 			}
 		}
 		Ok(dialog)
@@ -165,6 +174,14 @@ impl NativeHost {
 	/// `pick*AndOpen`: pick, then open what was picked in this window like `doOpenPicked`.
 	fn pick_and_open(&self, options: &Json, folders: bool, multiple: bool, extension: Option<&str>) -> Result<Json, CallError> {
 		let mut options = options.clone();
+		if options["title"].as_str().is_none() {
+			options["title"] = json!(match (folders, extension, multiple) {
+				(_, Some(_), _) => "Open Workspace from File",
+				(true, ..) => "Open Folder",
+				(_, _, true) => "Open",
+				_ => "Open File",
+			});
+		}
 		if let Some(ext) = extension {
 			options["filters"] = json!([{ "name": "Workspace", "extensions": [ext] }]);
 		}
@@ -172,6 +189,7 @@ impl NativeHost {
 		if paths.is_empty() {
 			return Ok(Json::Null);
 		}
+		// shortcut: one window, so forceNewWindow is ignored and only the first picked folder opens.
 		if folders || extension.is_some() {
 			self.open_workspace(paths.into_iter().next().unwrap())?;
 		} else {
@@ -326,31 +344,54 @@ impl NativeHost {
 	}
 }
 
-/// The plugin's button set for the labels, and the labels shown.
-/// shortcut: at most 3 buttons (the plugin's limit); further labels are dropped.
-fn message_buttons(labels: &[String]) -> (MessageDialogButtons, Vec<String>) {
-	let mut shown: Vec<String> = labels.iter().take(3).cloned().collect();
+/// Upstream's macOS `mnemonicButtonLabel`: drops `&&` and `(&&X)`.
+fn strip_mnemonics(label: &str) -> String {
+	let mut out = String::new();
+	let mut rest = label;
+	while !rest.is_empty() {
+		let bytes = rest.as_bytes();
+		if bytes.starts_with(b"(&&") && bytes.len() >= 5 && bytes[4] == b')' && (bytes[3].is_ascii_alphanumeric() || bytes[3] == b'_') {
+			rest = &rest[5..];
+		} else if bytes.starts_with(b"&&") {
+			rest = &rest[2..];
+		} else {
+			let c = rest.chars().next().unwrap();
+			out.push(c);
+			rest = &rest[c.len_utf8()..];
+		}
+	}
+	out
+}
+
+/// The plugin's button set for the labels, the labels shown, and each shown button's original index.
+/// shortcut: at most 3 buttons (tauri-plugin-dialog); extra middle buttons are dropped.
+fn message_buttons(labels: &[String], cancel_id: Option<usize>) -> (MessageDialogButtons, Vec<String>, Vec<usize>) {
+	let mut picked: Vec<usize> = (0..labels.len()).collect();
+	if labels.len() > 3 {
+		let cancel = cancel_id.filter(|c| (2..labels.len()).contains(c)).unwrap_or(labels.len() - 1);
+		picked = vec![0, 1, cancel];
+	}
+	let mut shown: Vec<String> = picked.iter().map(|&i| strip_mnemonics(&labels[i])).collect();
 	if shown.is_empty() {
 		shown.push("OK".into());
+		picked.push(0);
 	}
 	let buttons = match shown.as_slice() {
 		[a] => MessageDialogButtons::OkCustom(a.clone()),
 		[a, b] => MessageDialogButtons::OkCancelCustom(a.clone(), b.clone()),
-		[a, b, c, ..] => MessageDialogButtons::YesNoCancelCustom(a.clone(), b.clone(), c.clone()),
-		[] => unreachable!(),
+		[a, b, c] => MessageDialogButtons::YesNoCancelCustom(a.clone(), b.clone(), c.clone()),
+		_ => unreachable!(),
 	};
-	(buttons, shown)
+	(buttons, shown, picked)
 }
 
-/// The index of the clicked button; a dismissed dialog gives `cancelId`, else the last button.
-fn answer_index(shown: &[String], result: &MessageDialogResult, cancel_id: Option<usize>) -> usize {
+/// The original index of the clicked button; a dismissed dialog gives `cancelId`, else the last button.
+fn answer_index(shown: &[String], picked: &[usize], result: &MessageDialogResult, cancel_id: Option<usize>) -> usize {
 	match result {
-		MessageDialogResult::Custom(label) => shown.iter().position(|s| s == label),
-		MessageDialogResult::Ok | MessageDialogResult::Yes => Some(0),
-		MessageDialogResult::No => Some(1),
-		MessageDialogResult::Cancel => None,
+		MessageDialogResult::Custom(label) => shown.iter().position(|s| s == label).map(|i| picked[i]),
+		_ => None,
 	}
-	.unwrap_or_else(|| cancel_id.filter(|i| *i < shown.len()).unwrap_or(shown.len() - 1))
+	.unwrap_or_else(|| cancel_id.filter(|i| picked.contains(i)).unwrap_or(picked[picked.len() - 1]))
 }
 
 /// Key of the in-memory macOS find pasteboard in `buffers`.
@@ -447,13 +488,27 @@ mod tests {
 
 	#[test]
 	fn message_box_answers_map_to_button_indexes() {
-		let labels: Vec<String> = ["Save", "Don't Save", "Cancel", "Extra"].map(String::from).to_vec();
-		let (_, shown) = message_buttons(&labels);
-		assert_eq!(shown.len(), 3);
-		assert_eq!(answer_index(&shown, &MessageDialogResult::Custom("Don't Save".into()), None), 1);
-		assert_eq!(answer_index(&shown, &MessageDialogResult::Cancel, Some(1)), 1, "dismiss uses cancelId");
-		assert_eq!(answer_index(&shown, &MessageDialogResult::Cancel, None), 2, "else the last button");
-		assert_eq!(message_buttons(&[]).1, ["OK"]);
+		let labels: Vec<String> = ["Save", "Don't Save", "Cancel"].map(String::from).to_vec();
+		let (_, shown, picked) = message_buttons(&labels, None);
+		let custom = |l: &str| MessageDialogResult::Custom(l.into());
+		assert_eq!(answer_index(&shown, &picked, &custom("Don't Save"), None), 1);
+		assert_eq!(answer_index(&shown, &picked, &MessageDialogResult::Cancel, Some(1)), 1, "dismiss uses cancelId");
+		assert_eq!(answer_index(&shown, &picked, &MessageDialogResult::Cancel, None), 2, "else the last button");
+		assert_eq!(message_buttons(&[], None).1, ["OK"]);
 	}
 
+	#[test]
+	fn more_than_three_buttons_keep_the_cancel_button() {
+		let labels: Vec<String> = ["A", "B", "C", "Cancel"].map(String::from).to_vec();
+		let (_, shown, picked) = message_buttons(&labels, Some(3));
+		assert_eq!(shown, ["A", "B", "Cancel"]);
+		assert_eq!(answer_index(&shown, &picked, &MessageDialogResult::Custom("Cancel".into()), Some(3)), 3);
+	}
+
+	#[test]
+	fn mnemonics_are_stripped() {
+		assert_eq!(strip_mnemonics("Do&&n't Save"), "Don't Save");
+		assert_eq!(strip_mnemonics("保存(&&S)"), "保存");
+		assert_eq!(strip_mnemonics("&&Yes"), "Yes");
+	}
 }

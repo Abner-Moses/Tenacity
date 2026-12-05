@@ -50,7 +50,8 @@ pub fn vscode_hello(window: WebviewWindow, servers: State<'_, Servers>, main: St
 	let storage = Arc::new(crate::services::storage::Channel::new(&main.user_data_dir, &shared_data_dir));
 	server.register("storage", storage.clone());
 	server.register("workspaces", Arc::new(crate::services::workspaces::Channel::new(storage, &main.user_data_dir)));
-	server.register("nativeHost", Arc::new(crate::services::native_host::Channel(native_host.inner().clone())));
+	native_host.reset_dirty();
+	server.register("nativeHost",Arc::new(crate::services::native_host::Channel(native_host.inner().clone())));
 	server.register("localFilesystem", Arc::new(crate::services::files::Channel::default()));
 	server.register("userDataProfiles", Arc::new(crate::services::profiles::Channel::new(main.window_config(1, false)["profiles"]["profile"].clone())));
 	server.register("keyboardLayout", Arc::new(crate::services::keyboard_layout::Channel(window.app_handle().clone())));
