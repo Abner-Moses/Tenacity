@@ -3,26 +3,21 @@
  *  Licensed under the MIT License. See License.txt in the project root for license information.
  *--------------------------------------------------------------------------------------------*/
 
-import { localize } from '../../../../nls.js';
+import { ILogService } from '../../../../platform/log/common/log.js';
 import { Event } from '../../../../base/common/event.js';
 import { isLinux } from '../../../../base/common/platform.js';
-import { FileSystemProviderCapabilities, IFileDeleteOptions, IStat, FileType, IFileReadStreamOptions, IFileWriteOptions, IFileOpenOptions, IFileOverwriteOptions, IFileSystemProviderWithFileReadWriteCapability, IFileSystemProviderWithOpenReadWriteCloseCapability, IFileSystemProviderWithFileReadStreamCapability, IFileSystemProviderWithFileFolderCopyCapability, IFileSystemProviderWithFileAtomicReadCapability, IFileAtomicReadOptions, IFileSystemProviderWithFileCloneCapability, IFileChange, IFileSystemProviderWithFileAtomicRenameCapability, IFileRealpathOptions } from '../../../../platform/files/common/files.js';
+import { FileSystemProviderCapabilities, IFileDeleteOptions, IStat, FileType, IFileReadStreamOptions, IFileWriteOptions, IFileOpenOptions, IFileOverwriteOptions, IFileSystemProviderWithFileReadWriteCapability, IFileSystemProviderWithOpenReadWriteCloseCapability, IFileSystemProviderWithFileReadStreamCapability, IFileSystemProviderWithFileFolderCopyCapability, IFileSystemProviderWithFileAtomicReadCapability, IFileAtomicReadOptions, IFileSystemProviderWithFileCloneCapability, IFileSystemProviderWithFileAtomicRenameCapability, IFileRealpathOptions, IWatchOptions } from '../../../../platform/files/common/files.js';
 import { AbstractDiskFileSystemProvider } from '../../../../platform/files/common/diskFileSystemProvider.js';
 import { IMainProcessService } from '../../../../platform/ipc/common/mainProcessService.js';
 import { CancellationToken } from '../../../../base/common/cancellation.js';
 import { ReadableStreamEvents } from '../../../../base/common/stream.js';
+import { IDisposable } from '../../../../base/common/lifecycle.js';
 import { URI } from '../../../../base/common/uri.js';
 import { DiskFileSystemProviderClient, LOCAL_FILE_SYSTEM_CHANNEL_NAME } from '../../../../platform/files/common/diskFileSystemProviderClient.js';
-import { ILogMessage, AbstractUniversalWatcherClient } from '../../../../platform/files/common/watcher.js';
-import { UniversalWatcherClient } from './watcherClient.js';
-import { ILoggerService, ILogService } from '../../../../platform/log/common/log.js';
-import { IUtilityProcessWorkerWorkbenchService } from '../../utilityProcess/electron-browser/utilityProcessWorkerWorkbenchService.js';
-import { LogService } from '../../../../platform/log/common/logService.js';
 
 /**
  * A sandbox ready disk file system provider that delegates almost all calls
- * to the main process via `DiskFileSystemProviderServer` except for recursive
- * file watching that is done via shared process workers due to CPU intensity.
+ * to the main process via `DiskFileSystemProviderServer`, file watching included.
  */
 export class DiskFileSystemProvider extends AbstractDiskFileSystemProvider implements
 	IFileSystemProviderWithFileReadWriteCapability,
@@ -37,11 +32,9 @@ export class DiskFileSystemProvider extends AbstractDiskFileSystemProvider imple
 
 	constructor(
 		mainProcessService: IMainProcessService,
-		private readonly utilityProcessWorkerWorkbenchService: IUtilityProcessWorkerWorkbenchService,
-		logService: ILogService,
-		private readonly loggerService: ILoggerService
+		logService: ILogService
 	) {
-		super(logService, { watcher: { forceUniversal: true /* send all requests to universal watcher process */ } });
+		super(logService);
 
 		this.provider = this._register(new DiskFileSystemProviderClient(mainProcessService.getChannel(LOCAL_FILE_SYSTEM_CHANNEL_NAME), { pathCaseSensitive: isLinux, trash: true }));
 
@@ -145,33 +138,17 @@ export class DiskFileSystemProvider extends AbstractDiskFileSystemProvider imple
 
 	//#region File Watching
 
-	protected createUniversalWatcher(
-		onChange: (changes: IFileChange[]) => void,
-		onLogMessage: (msg: ILogMessage) => void,
-		verboseLogging: boolean
-	): AbstractUniversalWatcherClient {
-		return new UniversalWatcherClient(changes => onChange(changes), msg => onLogMessage(msg), verboseLogging, this.utilityProcessWorkerWorkbenchService);
+	// Watches go to the Rust `localFilesystem` channel (notify), not to a watcher process.
+	override watch(resource: URI, opts: IWatchOptions): IDisposable {
+		return this.provider.watch(resource, opts);
+	}
+
+	protected createUniversalWatcher(): never {
+		throw new Error('Not used: watch() is served by the main process.');
 	}
 
 	protected createNonRecursiveWatcher(): never {
-		throw new Error('Method not implemented in sandbox.'); // we never expect this to be called given we set `forceUniversal: true`
-	}
-
-	private _watcherLogService: ILogService | undefined = undefined;
-	private get watcherLogService(): ILogService {
-		if (!this._watcherLogService) {
-			this._watcherLogService = new LogService(this.loggerService.createLogger('fileWatcher', { name: localize('fileWatcher', "File Watcher") }));
-		}
-
-		return this._watcherLogService;
-	}
-
-	protected override logWatcherMessage(msg: ILogMessage): void {
-		this.watcherLogService[msg.type](msg.message);
-
-		if (msg.type !== 'trace' && msg.type !== 'debug') {
-			super.logWatcherMessage(msg); // allow non-verbose log messages in window log
-		}
+		throw new Error('Not used: watch() is served by the main process.');
 	}
 
 	//#endregion

@@ -10,7 +10,8 @@
 //! Differences from upstream, on purpose:
 //! - No resource locks around atomic reads/writes and no named-pipe support.
 //! - Recursive watches are served too (upstream's main process refuses them because it has a
-//!   separate watcher process; `notify` makes them cheap here).
+//!   separate watcher process; `notify` makes them cheap here). Watches are what upstream's
+//!   watcher utility process does: collect 75 ms, filter `excludes`, coalesce.
 
 use std::collections::HashMap;
 use std::fs::{self, File};
@@ -18,6 +19,7 @@ use std::io::{self, ErrorKind};
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicI32, Ordering};
 use std::sync::{Arc, Mutex};
+use std::time::{Duration, Instant};
 
 use futures::channel::mpsc::{UnboundedSender, unbounded};
 use futures::future::{BoxFuture, FutureExt, ready};
@@ -43,7 +45,7 @@ pub struct Channel {
 	/// `fileChange` listeners by session id.
 	sessions: Arc<Mutex<HashMap<String, UnboundedSender<Value>>>>,
 	/// Watchers by session id + request id.
-	watchers: Mutex<HashMap<String, notify::RecommendedWatcher>>,
+	watchers: Mutex<HashMap<(String, String), notify::RecommendedWatcher>>,
 }
 
 /// `createFileSystemProviderError(message, code)`.
@@ -389,46 +391,121 @@ fn change_type(kind: &EventKind, path: &Path) -> Option<i32> {
 	}
 }
 
+/// Upstream `FILE_CHANGES_HANDLER_DELAY`: events are collected this long, then coalesced and sent.
+const WATCH_DELAY: Duration = Duration::from_millis(75);
+
+/// Upstream `parseWatcherPatterns`: a pattern that is neither absolute nor starts with `**` is
+/// relative to the watched folder. Invalid patterns are dropped.
+fn parse_excludes(root: &Path, excludes: &Json) -> Vec<glob::Pattern> {
+	let root = root.to_string_lossy();
+	excludes
+		.as_array()
+		.into_iter()
+		.flatten()
+		.filter_map(Json::as_str)
+		.filter_map(|p| glob::Pattern::new(&if p.starts_with("**") || p.starts_with('/') { p.to_owned() } else { format!("{}/{p}", root.trim_end_matches('/')) }).ok())
+		.collect()
+}
+
+/// Upstream `isFiltered` plus the non-recursive subtree filter (FSEvents reports the whole subtree).
+fn is_filtered(path: &Path, root: &Path, recursive: bool, excludes: &[glob::Pattern]) -> bool {
+	(!recursive && path != root && path.parent() != Some(root)) || excludes.iter().any(|p| p.matches_path(path))
+}
+
+/// Upstream `coalesceEvents`: ADDED then DELETED cancels, DELETED then ADDED is UPDATED, ADDED then
+/// UPDATED stays ADDED, otherwise the latest type wins. Keys ignore case (macOS); a rename that
+/// only changes case keeps both events.
+fn coalesce(changes: Vec<(PathBuf, i32)>) -> Vec<(PathBuf, i32)> {
+	let mut out: Vec<Option<(PathBuf, i32)>> = Vec::new();
+	let mut by_key: HashMap<String, usize> = HashMap::new();
+	for (path, kind) in changes {
+		let key = path.to_string_lossy().to_lowercase();
+		let Some(&index) = by_key.get(&key) else {
+			by_key.insert(key, out.len());
+			out.push(Some((path, kind)));
+			continue;
+		};
+		let (existing_path, existing) = out[index].as_mut().unwrap();
+		if *existing_path != path && (kind == 1 || kind == 2) {
+			by_key.insert(key, out.len());
+			out.push(Some((path, kind)));
+		} else if *existing == 1 && kind == 2 {
+			out[index] = None;
+			by_key.remove(&key);
+		} else if *existing == 2 && kind == 1 {
+			*existing = 0;
+		} else if !(*existing == 1 && kind == 0) {
+			*existing = kind;
+		}
+	}
+	out.into_iter().flatten().collect()
+}
+
 impl Channel {
 	/// `watch(sessionId, req, resource, opts)`: a no-op when the session has no `fileChange`
-	/// listener, like upstream.
-	/// shortcut: `excludes` / `includes` are ignored (the client filters events again); honour them
-	/// if event volume becomes a problem.
+	/// listener, like upstream. Events are collected for `WATCH_DELAY`, filtered and coalesced.
+	/// shortcut: no `ThrottledWorker` chunking (upstream sends 500 changes per 200 ms at most);
+	/// add it if a huge change burst floods the renderer.
 	fn watch(&self, args: &[Value]) -> Result<(), CallError> {
 		let session = arg_json(args, 0).as_str().unwrap_or_default().to_owned();
 		let Some(sender) = self.sessions.lock().unwrap().get(&session).cloned() else { return Ok(()) };
 		let path = arg_path(args, 2)?;
 		let opts = arg_json(args, 3);
 		let correlation = opts["correlationId"].clone();
-		let mut watcher = notify::recommended_watcher(move |event: notify::Result<notify::Event>| {
-			let message = match event {
-				Ok(event) => {
-					let changes: Vec<Json> = event
-						.paths
-						.iter()
-						.filter_map(|path| {
-							let mut change = json!({ "resource": crate::window_config::file_uri(path), "type": change_type(&event.kind, path)? });
-							if !correlation.is_null() {
-								change["cId"] = correlation.clone();
-							}
-							Some(change)
-						})
-						.collect();
-					if changes.is_empty() {
-						return;
+		let recursive = opts["recursive"] == true;
+		let excludes = parse_excludes(&path, &opts["excludes"]);
+		let (raw_sender, raw) = std::sync::mpsc::channel::<Result<Vec<(PathBuf, i32)>, String>>();
+		let root = path.clone();
+		// Ends when the watcher (and with it `raw_sender`) is dropped by `unwatch`.
+		std::thread::spawn(move || {
+			while let Ok(first) = raw.recv() {
+				let mut batch = Vec::new();
+				let mut errors = Vec::new();
+				let deadline = Instant::now() + WATCH_DELAY;
+				let mut next = Some(first);
+				while let Some(item) = next {
+					match item {
+						Ok(changes) => batch.extend(changes),
+						Err(error) => errors.push(error),
 					}
-					Value::from_json(Json::Array(changes))
+					next = raw.recv_timeout(deadline.saturating_duration_since(Instant::now())).ok();
 				}
-				Err(error) => Value::String(error.to_string()),
-			};
-			let _ = sender.unbounded_send(message);
+				batch.retain(|(path, _)| !is_filtered(path, &root, recursive, &excludes));
+				let changes: Vec<Json> = coalesce(batch)
+					.into_iter()
+					.map(|(path, kind)| {
+						let mut change = json!({ "resource": crate::window_config::file_uri(&path), "type": kind });
+						if !correlation.is_null() {
+							change["cId"] = correlation.clone();
+						}
+						change
+					})
+					.collect();
+				if !changes.is_empty() && sender.unbounded_send(Value::from_json(Json::Array(changes))).is_err() {
+					return;
+				}
+				for error in errors {
+					let _ = sender.unbounded_send(Value::String(error));
+				}
+			}
+		});
+		let mut watcher = notify::recommended_watcher(move |event: notify::Result<notify::Event>| {
+			let _ = raw_sender.send(match event {
+				Ok(event) => Ok(event.paths.iter().filter_map(|path| Some((path.clone(), change_type(&event.kind, path)?))).collect()),
+				Err(error) => Err(error.to_string()),
+			});
 		})
 		.map_err(|e| fs_error("Unknown", e.to_string()))?;
-		let mode = if opts["recursive"] == true { RecursiveMode::Recursive } else { RecursiveMode::NonRecursive };
+		let mode = if recursive { RecursiveMode::Recursive } else { RecursiveMode::NonRecursive };
 		watcher.watch(&path, mode).map_err(|e| fs_error("Unknown", e.to_string()))?;
-		self.watchers.lock().unwrap().insert(format!("{session}{}", arg_json(args, 1)), watcher);
+		self.watchers.lock().unwrap().insert(watch_key(args), watcher);
 		Ok(())
 	}
+}
+
+/// Session id and request id; a tuple so "s1"+"12" can never equal "s11"+"2".
+fn watch_key(args: &[Value]) -> (String, String) {
+	(arg_json(args, 0).as_str().unwrap_or_default().to_owned(), arg_json(args, 1).to_string())
 }
 
 impl ServerChannel for Channel {
@@ -440,8 +517,7 @@ impl ServerChannel for Channel {
 		match command {
 			"watch" => ready(self.watch(&args).map(|()| Value::Undefined)).boxed(),
 			"unwatch" => {
-				let key = format!("{}{}", arg_json(&args, 0).as_str().unwrap_or_default(), arg_json(&args, 1));
-				self.watchers.lock().unwrap().remove(&key);
+				self.watchers.lock().unwrap().remove(&watch_key(&args));
 				ready(Ok(Value::Undefined)).boxed()
 			}
 			_ => {
@@ -605,28 +681,88 @@ mod tests {
 		fs::remove_dir_all(dir).unwrap();
 	}
 
-	#[test]
-	fn watch_reports_added_files() {
-		let dir = temp_dir();
-		let c = Channel::default();
-		let mut events = c.listen("w", "fileChange", Value::Array(vec![Value::String("s1".into())])).unwrap();
-		call(&c, "watch", vec![Value::String("s1".into()), Value::String("r1".into()), uri(&dir), Value::Object(json!({ "recursive": false, "excludes": [] }))]).unwrap();
-		std::thread::sleep(Duration::from_millis(200)); // FSEvents needs a moment to start
-		fs::write(dir.join("new.txt"), "x").unwrap();
-		let added = tauri::async_runtime::block_on(async {
-			loop {
-				let Value::Array(changes) = events.next().await.unwrap() else { continue };
+	type Events = EventStream;
+
+	fn start_watch(c: &Channel, dir: &Path, opts: Json) -> Events {
+		let events = c.listen("w", "fileChange", Value::Array(vec![Value::String("s1".into())])).unwrap();
+		call(c, "watch", vec![Value::String("s1".into()), Value::String("r1".into()), uri(dir), Value::Object(opts)]).unwrap();
+		std::thread::sleep(Duration::from_millis(300)); // FSEvents needs a moment to start
+		events
+	}
+
+	/// Every `(file name, type)` reported within `ms`.
+	fn collect(events: &mut Events, ms: u64) -> Vec<(String, i64)> {
+		tauri::async_runtime::block_on(async {
+			let mut seen = Vec::new();
+			let deadline = tokio::time::Instant::now() + Duration::from_millis(ms);
+			while let Ok(Some(Value::Array(changes))) = tokio::time::timeout_at(deadline, events.next()).await {
 				for change in changes {
 					let Value::Object(change) = change else { continue };
-					if change["resource"]["path"].as_str().is_some_and(|p| p.ends_with("new.txt")) {
-						return change["type"].clone();
-					}
+					let path = change["resource"]["path"].as_str().unwrap_or_default();
+					seen.push((path.rsplit('/').next().unwrap().to_owned(), change["type"].as_i64().unwrap()));
 				}
 			}
-		});
-		assert!(added == json!(1) || added == json!(0), "{added}");
+			seen
+		})
+	}
+
+	#[test]
+	fn watch_reports_added_modified_deleted_files() {
+		let dir = temp_dir();
+		let c = Channel::default();
+		let mut events = start_watch(&c, &dir, json!({ "recursive": false, "excludes": [] }));
+		fs::write(dir.join("new.txt"), "x").unwrap();
+		let seen = collect(&mut events, 1500);
+		assert!(seen.iter().any(|(n, t)| n == "new.txt" && (*t == 1 || *t == 0)), "{seen:?}");
+		assert_eq!(seen.iter().filter(|(n, _)| n == "new.txt").count(), 1, "coalesced: {seen:?}");
+
+		fs::write(dir.join("new.txt"), "changed").unwrap();
+		let seen = collect(&mut events, 1500);
+		assert!(seen.contains(&("new.txt".into(), 0)) || seen.contains(&("new.txt".into(), 1)), "{seen:?}");
+
+		fs::remove_file(dir.join("new.txt")).unwrap();
+		let seen = collect(&mut events, 1500);
+		assert!(seen.contains(&("new.txt".into(), 2)), "{seen:?}");
+
 		call(&c, "unwatch", vec![Value::String("s1".into()), Value::String("r1".into())]).unwrap();
 		assert!(c.watchers.lock().unwrap().is_empty());
+		fs::write(dir.join("after.txt"), "x").unwrap();
+		assert!(collect(&mut events, 700).is_empty());
 		fs::remove_dir_all(dir).unwrap();
+	}
+
+	#[test]
+	fn non_recursive_ignores_grandchildren_and_excludes_drop_matches() {
+		let dir = temp_dir();
+		fs::create_dir(dir.join("sub")).unwrap();
+		let c = Channel::default();
+		let mut events = start_watch(&c, &dir, json!({ "recursive": false, "excludes": ["*.log"] }));
+		fs::write(dir.join("sub/x.txt"), "x").unwrap();
+		fs::write(dir.join("a.log"), "x").unwrap();
+		fs::write(dir.join("b.txt"), "x").unwrap();
+		let seen = collect(&mut events, 1500);
+		assert!(seen.iter().any(|(n, _)| n == "b.txt"), "{seen:?}");
+		assert!(!seen.iter().any(|(n, _)| n == "x.txt" || n == "a.log"), "{seen:?}");
+		fs::remove_dir_all(dir).unwrap();
+	}
+
+	#[test]
+	fn coalesce_follows_upstream_rules() {
+		let p = |n: &str| PathBuf::from(format!("/t/{n}"));
+		assert_eq!(coalesce(vec![(p("a"), 1), (p("a"), 2)]), vec![]);
+		assert_eq!(coalesce(vec![(p("a"), 2), (p("a"), 1)]), vec![(p("a"), 0)]);
+		assert_eq!(coalesce(vec![(p("a"), 1), (p("a"), 0)]), vec![(p("a"), 1)]);
+		assert_eq!(coalesce(vec![(p("a"), 0), (p("a"), 2), (p("b"), 0)]), vec![(p("a"), 2), (p("b"), 0)]);
+		assert_eq!(coalesce(vec![(p("a"), 2), (p("A"), 1)]), vec![(p("a"), 2), (p("A"), 1)]);
+	}
+
+	#[test]
+	fn excludes_are_relative_to_the_watched_folder() {
+		let root = Path::new("/w");
+		let ex = parse_excludes(root, &json!(["node_modules/**", "**/.git/**"]));
+		assert!(is_filtered(Path::new("/w/node_modules/x/y.js"), root, true, &ex));
+		assert!(is_filtered(Path::new("/w/a/.git/HEAD"), root, true, &ex));
+		assert!(!is_filtered(Path::new("/w/src/a.rs"), root, true, &ex));
+		assert!(is_filtered(Path::new("/w/src/a.rs"), root, false, &[]));
 	}
 }
