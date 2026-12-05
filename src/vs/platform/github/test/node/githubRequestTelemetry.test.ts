@@ -259,7 +259,7 @@ suite('GitHubRequestTelemetry', () => {
 			{ domain: 'content', resource: 'core' },
 			{ domain: 'search', resource: 'search' },
 			{ domain: 'reviews', resource: 'graphql' },
-			{ domain: 'tasks', resource: 'agents:sandbox' },
+			{ domain: 'issues', resource: 'core' },
 		] as const;
 		for (const request of requests) {
 			telemetry.startQueue(context(request))?.finish('success');

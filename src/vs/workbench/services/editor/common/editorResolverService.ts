@@ -8,16 +8,15 @@ import { Event } from '../../../../base/common/event.js';
 import { IDisposable } from '../../../../base/common/lifecycle.js';
 import { Schemas } from '../../../../base/common/network.js';
 import { posix } from '../../../../base/common/path.js';
-import { isWeb } from '../../../../base/common/platform.js';
 import { basename } from '../../../../base/common/resources.js';
 import { URI } from '../../../../base/common/uri.js';
 import { localize } from '../../../../nls.js';
-import { workbenchConfigurationNodeBase, Extensions as WorkbenchExtensions, IConfigurationMigrationRegistry } from '../../../common/configuration.js';
+import { workbenchConfigurationNodeBase } from '../../../common/configuration.js';
 import { Extensions as ConfigurationExtensions, IConfigurationNode, IConfigurationRegistry } from '../../../../platform/configuration/common/configurationRegistry.js';
 import { IResourceEditorInput, ITextResourceEditorInput } from '../../../../platform/editor/common/editor.js';
 import { createDecorator } from '../../../../platform/instantiation/common/instantiation.js';
 import { Registry } from '../../../../platform/registry/common/platform.js';
-import { DEFAULT_EDITOR_ASSOCIATION, EditorInputWithOptions, EditorInputWithOptionsAndGroup, IResourceDiffEditorInput, IResourceMultiDiffEditorInput, IResourceMergeEditorInput, IUntitledTextResourceEditorInput, IUntypedEditorInput } from '../../../common/editor.js';
+import { EditorInputWithOptions, EditorInputWithOptionsAndGroup, IResourceDiffEditorInput, IResourceMultiDiffEditorInput, IResourceMergeEditorInput, IUntitledTextResourceEditorInput, IUntypedEditorInput } from '../../../common/editor.js';
 import { IEditorGroup } from './editorGroupsService.js';
 import { PreferredGroup } from './editorService.js';
 import { AtLeastOne } from '../../../../base/common/types.js';
@@ -39,66 +38,16 @@ export const editorsAssociationsSettingId = 'workbench.editorAssociations';
 export const diffEditorsAssociationsSettingId = 'workbench.diffEditorAssociations';
 export const hiddenEditorTypesSettingId = 'workbench.editor.hiddenEditorTypes';
 
-/**
- * Controls the default Markdown editor in the Agents window, using the text editor
- * in screen-reader mode when set to `auto`.
- */
-export const markdownDefaultEditorAgentsWindowSettingId = 'workbench.editor.markdownDefaultEditorInAgentsWindow';
-
-export type MarkdownDefaultEditorMode = 'auto' | 'on' | 'off';
-
-function markdownEditorAgentsWindowDefault(markdownDefaultEditor: MarkdownDefaultEditorMode = 'auto', screenReaderOptimized = false): string {
-	if (markdownDefaultEditor === 'off') {
-		return 'vscode.markdown.preview.editor';
-	}
-	return markdownDefaultEditor === 'auto' && screenReaderOptimized ? DEFAULT_EDITOR_ASSOCIATION.id : 'vscode.markdown.editor';
-}
-
-/**
- * Builds the default value for `workbench.editorAssociations` in the Agents window.
- * Shared so that dynamic re-registrations of the setting preserve the override.
- */
-export function editorsAssociationsAgentsWindowDefault(options?: { markdownDefaultEditor?: MarkdownDefaultEditorMode; screenReaderOptimized?: boolean; integratedBrowserAvailable?: boolean }): Record<string, string> {
-	const associations: Record<string, string> = {};
-	if (options?.integratedBrowserAvailable ?? !isWeb) {
-		associations['*.html'] = 'workbench.editor.browser';
-	}
-	associations['*.md'] = markdownEditorAgentsWindowDefault(options?.markdownDefaultEditor, options?.screenReaderOptimized);
-	return associations;
-}
-
-export function diffEditorsAssociationsAgentsWindowDefault(options?: { markdownDefaultEditor?: MarkdownDefaultEditorMode; screenReaderOptimized?: boolean }): Record<string, string> {
-	return {
-		'*.md': markdownEditorAgentsWindowDefault(options?.markdownDefaultEditor, options?.screenReaderOptimized)
-	};
-}
-
 const configurationRegistry = Registry.as<IConfigurationRegistry>(ConfigurationExtensions.Configuration);
 
 const editorAssociationsConfigurationNode: IConfigurationNode = {
 	...workbenchConfigurationNodeBase,
 	properties: {
-		[markdownDefaultEditorAgentsWindowSettingId]: {
-			type: 'string',
-			enum: ['auto', 'on', 'off'],
-			enumDescriptions: [
-				localize('editor.markdownDefaultEditorInAgentsWindow.auto', "Use the Markdown editor unless screen-reader mode is enabled, in which case use the text editor."),
-				localize('editor.markdownDefaultEditorInAgentsWindow.on', "Always use the Markdown editor."),
-				localize('editor.markdownDefaultEditorInAgentsWindow.off', "Use Markdown Preview."),
-			],
-			default: 'auto',
-			tags: ['experimental', 'accessibility'],
-			experiment: { mode: 'startup' },
-			markdownDescription: localize('editor.markdownDefaultEditorInAgentsWindow', "Controls the default editor for Markdown files and diffs in the Agents window. Explicit `#workbench.editorAssociations#` and `#workbench.diffEditorAssociations#` take precedence."),
-		},
 		[editorsAssociationsSettingId]: {
 			type: 'object',
 			markdownDescription: localize('editor.editorAssociations', "Configure [glob patterns](https://aka.ms/vscode-glob-patterns) to editors (for example `\"*.hex\": \"hexEditor.hexedit\"`). These have precedence over the default behavior."),
 			additionalProperties: {
 				type: 'string'
-			},
-			agentsWindow: {
-				default: editorsAssociationsAgentsWindowDefault()
 			}
 		},
 		[diffEditorsAssociationsSettingId]: {
@@ -106,9 +55,6 @@ const editorAssociationsConfigurationNode: IConfigurationNode = {
 			markdownDescription: localize('editor.diffEditorAssociations', "Configure [glob patterns](https://aka.ms/vscode-glob-patterns) to editors for diff views (for example `\"*.md\": \"vscode.markdown.preview.editor\"`). These override `workbench.editorAssociations` for diffs."),
 			additionalProperties: {
 				type: 'string'
-			},
-			agentsWindow: {
-				default: diffEditorsAssociationsAgentsWindowDefault()
 			}
 		},
 		[hiddenEditorTypesSettingId]: {
@@ -117,19 +63,10 @@ const editorAssociationsConfigurationNode: IConfigurationNode = {
 			items: {
 				type: 'string'
 			},
-			markdownDescription: localize('editor.hiddenEditorTypes', "Configure editor types that are hidden from the editor type picker. The active editor type remains visible."),
-			agentsWindow: {
-				default: ['vscode.markdown.preview.editor']
-			}
+			markdownDescription: localize('editor.hiddenEditorTypes', "Configure editor types that are hidden from the editor type picker. The active editor type remains visible.")
 		}
 	}
 };
-
-Registry.as<IConfigurationMigrationRegistry>(WorkbenchExtensions.ConfigurationMigration).registerConfigurationMigrations([{
-	key: markdownDefaultEditorAgentsWindowSettingId,
-	includeApplication: true,
-	migrateFn: (value: unknown) => typeof value === 'boolean' ? { value: value ? 'on' : 'off' } : []
-}]);
 
 export interface IEditorType {
 	readonly id: string;

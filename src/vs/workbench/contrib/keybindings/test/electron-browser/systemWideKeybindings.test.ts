@@ -42,7 +42,7 @@ suite('SystemWideKeybindings selection', () => {
 
 		const selection = selectSystemWideKeybindings([
 			// eligible: user, system-wide, single combo, with args + when
-			item(acceleratorBinding, 'workbench.action.openAgentsWindow', { commandArgs: { foo: 1 }, when: 'editorFocus', systemWide: true }),
+			item(acceleratorBinding, 'workbench.action.toggleSidebarVisibility', { commandArgs: { foo: 1 }, when: 'editorFocus', systemWide: true }),
 			// ignored: not system-wide
 			item(resolve(KeyMod.CtrlCmd | KeyCode.KeyB), 'noop.notSystemWide'),
 			// ignored: default keybinding even if flagged, without the context of a window
@@ -54,7 +54,7 @@ suite('SystemWideKeybindings selection', () => {
 		assert.deepStrictEqual(selection, {
 			candidates: [{
 				accelerator: 'Ctrl+Cmd+A',
-				commandId: 'workbench.action.openAgentsWindow',
+				commandId: 'workbench.action.toggleSidebarVisibility',
 				args: { foo: 1 },
 				userSettingsLabel: 'ctrl+cmd+a',
 				hasWhen: true,

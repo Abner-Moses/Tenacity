@@ -69,12 +69,6 @@ suite('Size Registry', () => {
 			additionalProperties: false,
 			names: [
 				'activityBar.cornerRadius',
-				'agentsWindow.chatPanels.cornerRadius',
-				'agentsWindow.editorArea.cornerRadius',
-				'agentsWindow.panels.cornerRadius',
-				'agentsWindow.panels.spacing',
-				'agentsWindow.secondarySideBar.cornerRadius',
-				'agentsWindow.toolsPanel.cornerRadius',
 				'editorArea.cornerRadius',
 				'panels.cornerRadius',
 				'panels.spacing',

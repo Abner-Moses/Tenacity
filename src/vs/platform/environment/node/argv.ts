@@ -188,7 +188,6 @@ export const OPTIONS: OptionDescriptions<Required<NativeParsedArgs>> = {
 	'open-devtools': { type: 'boolean' },
 	'disable-gpu-sandbox': { type: 'boolean' },
 	'logsPath': { type: 'string' },
-	'__enable-file-policy': { type: 'boolean' },
 	'editSessionId': { type: 'string' },
 	'continueOn': { type: 'string' },
 	'enable-coi': { type: 'boolean' },

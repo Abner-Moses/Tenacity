@@ -117,7 +117,7 @@ export class WorkspacesHistoryMainService extends Disposable implements IWorkspa
 		}
 
 		const mergedEntries = await this.mergeEntriesFromStorage({ workspaces, files });
-		workspaces = this.canonicalizeAgentSessionsWorkspaces(mergedEntries.workspaces);
+		workspaces = mergedEntries.workspaces;
 		files = mergedEntries.files;
 
 		if (workspaces.length > WorkspacesHistoryMainService.MAX_TOTAL_RECENT_ENTRIES) {
@@ -199,41 +199,9 @@ export class WorkspacesHistoryMainService extends Disposable implements IWorkspa
 		const recentlyOpened = await this.mergeEntriesFromStorage();
 
 		return {
-			workspaces: this.canonicalizeAgentSessionsWorkspaces(recentlyOpened.workspaces),
+			workspaces: recentlyOpened.workspaces,
 			files: recentlyOpened.files
 		};
-	}
-
-	private canonicalizeAgentSessionsWorkspaces(workspaces: Array<IRecentWorkspace | IRecentFolder>): Array<IRecentWorkspace | IRecentFolder> {
-		const result: Array<IRecentWorkspace | IRecentFolder> = [];
-		let agentsWindowAdded = false;
-
-		for (const recent of workspaces) {
-			if (isRecentWorkspace(recent) && this.isAgentSessionsWorkspace(recent.workspace)) {
-				if (!agentsWindowAdded) {
-					agentsWindowAdded = true;
-					result.push({
-						workspace: getWorkspaceIdentifier(this.environmentMainService.agentSessionsWorkspace),
-						label: localize('agentsWindowRecentWorkspace', "Agents Window")
-					});
-				}
-			} else {
-				result.push(recent);
-			}
-		}
-
-		return result;
-	}
-
-	private isAgentSessionsWorkspace(workspace: IWorkspaceIdentifier): boolean {
-		if (isEqual(workspace.configPath, this.environmentMainService.agentSessionsWorkspace)) {
-			return true;
-		}
-
-		// Recents can retain Agents workspaces from other profile and worktree user-data directories.
-		const agentSessionsWorkspace = this.environmentMainService.agentSessionsWorkspace;
-		return basename(workspace.configPath) === basename(agentSessionsWorkspace)
-			&& basename(dirname(workspace.configPath)) === basename(dirname(agentSessionsWorkspace));
 	}
 
 	private async mergeEntriesFromStorage(existingEntries?: IRecentlyOpened): Promise<IRecentlyOpened> {

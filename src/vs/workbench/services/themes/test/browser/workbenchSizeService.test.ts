@@ -16,7 +16,7 @@ import { TestConfigurationService } from '../../../../../platform/configuration/
 import { Extensions as ConfigurationExtensions, IConfigurationRegistry } from '../../../../../platform/configuration/common/configurationRegistry.js';
 import { Registry } from '../../../../../platform/registry/common/platform.js';
 import { NullLogService } from '../../../../../platform/log/common/log.js';
-import { agentsPanelsCornerRadius, agentsPanelsSpacing, agentsToolsPanelCornerRadius, getSizeRegistry, panelsSpacing, primarySideBarCornerRadius, toolsPanelCornerRadius, editorAreaCornerRadius, agentsChatPanelsCornerRadius } from '../../../../../platform/theme/common/sizeRegistry.js';
+import { getSizeRegistry, panelsSpacing, primarySideBarCornerRadius, toolsPanelCornerRadius, editorAreaCornerRadius } from '../../../../../platform/theme/common/sizeRegistry.js';
 import { SIZE_CUSTOMIZATIONS_SETTING } from '../../../../../platform/theme/common/sizeService.js';
 import { TestColorTheme, TestThemeService } from '../../../../../platform/theme/test/common/testThemeService.js';
 import { PartOverlayCorners } from '../../../../browser/part.js';
@@ -71,7 +71,6 @@ suite('WorkbenchSizeService', () => {
 			'primarySideBar.cornerRadius': -1,
 			'secondarySideBar.cornerRadius': 9,
 			'editorArea.cornerRadius': 1.5,
-			'agentsWindow.chatPanels.cornerRadius': '2px',
 			'activityBar.cornerRadius': NaN,
 			'cornerRadius.large': 0,
 			'default.cornerRadius': 0,
@@ -79,11 +78,11 @@ suite('WorkbenchSizeService', () => {
 			'unknown.size': 1,
 		});
 		assert.deepStrictEqual({
-			values: [toolsPanelCornerRadius, primarySideBarCornerRadius, editorAreaCornerRadius, agentsChatPanelsCornerRadius].map(id => service.getSize(id, theme)?.value),
+			values: [toolsPanelCornerRadius, primarySideBarCornerRadius, editorAreaCornerRadius].map(id => service.getSize(id, theme)?.value),
 			warnings: log.warnings.length,
 			attribution: log.warnings.every(message => message.includes(SIZE_CUSTOMIZATIONS_SETTING)),
 		}, {
-			values: [0, 5, 5, 5], warnings: 9, attribution: true,
+			values: [0, 5, 5], warnings: 8, attribution: true,
 		});
 	});
 
@@ -136,28 +135,6 @@ suite('WorkbenchSizeService', () => {
 			warnings: 8, stillRegistered: [], panels: 0,
 			widgets: [['4px', '4px', '8px', '8px'], ['4px', '4px', '12px', '12px']],
 		});
-	});
-
-	test('Agents window controls inherit shared defaults without changing editor-window overrides', () => {
-		const { service } = createService({
-			'panels.cornerRadius': 6,
-			'toolsPanel.cornerRadius': 0,
-			'agentsWindow.panels.cornerRadius': 2,
-			'agentsWindow.toolsPanel.cornerRadius': 3,
-			'panels.spacing': 8,
-			'agentsWindow.panels.spacing': 12,
-		});
-		assert.deepStrictEqual([
-			toolsPanelCornerRadius, agentsPanelsCornerRadius, agentsToolsPanelCornerRadius, agentsChatPanelsCornerRadius, panelsSpacing, agentsPanelsSpacing,
-		].map(id => service.getSize(id, theme)?.value), [0, 2, 3, 2, 8, 12]);
-	});
-
-	test('rejects invalid spacing overrides without changing valid shared spacing', () => {
-		const results = [-1, 17, 1.5, '8px', NaN].map(value => {
-			const { service, log } = createService({ 'panels.spacing': 8, 'agentsWindow.panels.spacing': value });
-			return { spacing: service.getSize(agentsPanelsSpacing, theme)?.value, warnings: log.warnings.length };
-		});
-		assert.deepStrictEqual(results, Array.from({ length: 5 }, () => ({ spacing: 8, warnings: 1 })));
 	});
 
 	for (const spacing of [0, 1, 4, 8, 16]) {

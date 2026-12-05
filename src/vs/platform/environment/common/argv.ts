@@ -126,7 +126,6 @@ export interface NativeParsedArgs {
 	'force-disable-user-env'?: boolean;
 	'sync'?: 'on' | 'off';
 	'logsPath'?: string;
-	'__enable-file-policy'?: boolean;
 	editSessionId?: string;
 	continueOn?: string;
 	'locate-shell-integration-path'?: string;

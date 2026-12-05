@@ -15,7 +15,7 @@ A user adds `"systemWide": true` to a keybinding entry in **`keybindings.json`**
 ```jsonc
 {
   "key": "ctrl+cmd+a",
-  "command": "workbench.action.openAgentsWindow",
+  "command": "workbench.action.toggleSidebarVisibility",
   "systemWide": true
 }
 ```
@@ -106,7 +106,7 @@ owns the standard desktop workbench synchronization. Registered as a workbench c
 
 **`src/vs/sessions/contrib/openAgentsWindow/electron-browser/openAgentsWindow.contribution.ts`**
 is the narrow Agents Window owner. It runs the shared selection over the complete resolved
-keybinding list before retaining only direct `workbench.action.openAgentsWindow`,
+keybinding list before retaining only direct `workbench.action.toggleSidebarVisibility`,
 `workbench.action.agentsLauncher` and `workbench.action.chat.attachAppWindowScreenshot` candidates. This preserves global first-binding-wins semantics when another command claims the same accelerator.
 It synchronizes immediately after `WorkbenchPhase.AfterRestored`, debounces later keybinding
 updates, and skips unchanged payloads. The Agents owner suppresses duplicate ignored-`when`
@@ -167,7 +167,7 @@ registrations. Wired up in `src/vs/code/electron-main/app.ts` with the real Elec
   `vscode:runAction` via `target.sendWhenReady(...)`. It deliberately does **not** force-focus the
   routing window — a system-wide keybinding fires while VS Code is typically unfocused, and pulling
   the routing window forward would flicker when the command opens/reveals a *different* window
-  (e.g. `workbench.action.openAgentsWindow`). This matches every other `vscode:runAction` sender.
+  (e.g. `workbench.action.toggleSidebarVisibility`). This matches every other `vscode:runAction` sender.
 - Lifecycle: on `ILifecycleMainService.onBeforeCloseWindow` (a normal close) and
   `IWindowsMainService.onDidDestroyWindow` (destroying a crashed or unresponsive window) it drops the
   window's entry and reconciles, so accelerators that no open window wants are unregistered. Each
