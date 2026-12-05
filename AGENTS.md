@@ -52,13 +52,18 @@ Delegation rules:
   step-by-step instructions (a small self-contained algorithm or helper, grep-and-report scouts,
   renames, doc ticks). Never give Haiku a task that needs judgement about what to keep.
 - **Team model (owner's rule, 2026-12-05).** Run the work like a company: the driver is the lead
-  (plans, hires one subagent per task, reviews, merges, commits); seniors review every branch before
-  the merge; developers implement one item each; juniors and writers get exact step-by-step tasks;
+  (plans, hires one subagent per task, reviews, merges, commits); senior engineers (Opus 5.5) review
+  every branch before the merge; developers implement one item each; juniors and writers get exact
+  step-by-step tasks;
   a tester runs the gates on the merged tree. Run 5–10 subagents at once, each in its own git
   worktree; only `package.json` is edited in worktrees and the lead runs `pnpm install` after merging.
   Worktree agents start from `claude/great-johnson-yfcc6q`, not from the lead's branch: the lead merges
   and pushes the item branch first, and agents never use the shared git stash (WIP commits instead).
   Full text: CLAUDE.md "Team model".
+- **Self-contained task briefs (owner's rule, 2026-12-05).** Work only from your brief and the files it
+  names; don't read the whole repo. When you finish an item, rewrite the next item's text in
+  `docs/ROADMAP.md` (or `docs/CODEX-ROADMAP.md`) and the HANDOFF "Next task" as a brief: goal, files to
+  read (with line ranges), files to edit, commands, "done when", gotchas, what to report.
 - **Many small subagents, not one big one (owner's rule, 2026-12-05).** Split each item into several
   subagents with one sub-task each (`scout` lists callers, `strip-fixer` deletes, another runs the
   gates, another updates docs) so every context stays small. The driver plans, reviews and commits.
