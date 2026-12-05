@@ -59,9 +59,9 @@ mod tests {
 	use super::*;
 
 	fn socket(name: &str) -> PathBuf {
-		let path = std::env::temp_dir().join(format!("tenacity-{name}-{}.sock", std::process::id()));
-		let _ = std::fs::remove_file(&path);
-		path
+		// Unique per call: another test run on the machine (same pid after reuse) must not share the path.
+		let nanos = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).unwrap().as_nanos();
+		std::env::temp_dir().join(format!("tenacity-{name}-{}-{nanos}.sock", std::process::id()))
 	}
 
 	#[test]
