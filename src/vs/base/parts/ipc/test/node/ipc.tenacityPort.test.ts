@@ -91,6 +91,44 @@ suite('Tenacity MessagePort shim', () => {
 		assert.strictEqual(seen, 1);
 	});
 
+	test('parentPort keeps a message that arrives before any listener', async () => {
+		const { path, peer } = await bind();
+		const pp = new ParentPort(path);
+		opened.push(pp);
+		(await peer).write(frame(Buffer.from(JSON.stringify({ data: 'early' }))));
+		await new Promise(r => setTimeout(r, 30));
+		const e = await new Promise<{ data: unknown }>(resolve => pp.once('message', resolve));
+		assert.strictEqual(e.data, 'early');
+	});
+
+	test('a once listener takes one message, the next waits for the next listener', async () => {
+		const { path, peer } = await bind();
+		const pp = new ParentPort(path);
+		opened.push(pp);
+		(await peer).write(Buffer.concat([frame(Buffer.from('{"data":1}')), frame(Buffer.from('{"data":2}'))]));
+		const first = await new Promise<{ data: unknown }>(resolve => pp.once('message', resolve));
+		assert.strictEqual(first.data, 1);
+		await new Promise(r => setTimeout(r, 30));
+		const second = await new Promise<{ data: unknown }>(resolve => pp.once('message', resolve));
+		assert.strictEqual(second.data, 2);
+	});
+
+	test('a 5 MB message in 64 KB chunks arrives intact', async () => {
+		const { path, peer } = await bind();
+		const port = plain(path);
+		const result = collect(port, 1);
+		port.start();
+		const big = Buffer.alloc(5 * 1024 * 1024, 7);
+		big.writeUInt32BE(0xdeadbeef, big.length - 4);
+		const all = frame(big);
+		const sock = await peer;
+		for (let i = 0; i < all.length; i += 65536) {
+			sock.write(all.subarray(i, i + 65536));
+		}
+		const got = (await result)[0] as Buffer;
+		assert.ok(got.equals(big));
+	});
+
 	test('close from the server emits close', async () => {
 		const { path, peer } = await bind();
 		const port = plain(path);
