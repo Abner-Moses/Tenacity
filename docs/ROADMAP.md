@@ -158,7 +158,7 @@ what the log names, repeat. Read the first `[renderer] ...` line first.
 - [ ] 2.8 Port `extensionHostStarter` (this is PLAN step 7 work, so only start it after Level 4 is planned).
   Upstream: `src/vs/platform/extensions/electron-main/extensionHostStarter.ts`. Rust target:
   `src-tauri/src/services/ext_host.rs`. Done when: the extension host starts (see Level 4).
-- [ ] 2.9 Gate for Level 2 (manual: needs a person, or Accessibility permission for the terminal so
+- [x] 2.9 Gate for Level 2 (passed 2026-12-05, owner by hand: save on disk, reopen restores `a.py`) (manual: needs a person, or Accessibility permission for the terminal so
   `osascript` may send keystrokes; without it osascript fails with error 1002).
   Goal: prove the window keeps its state across a restart.
   Commands: `pnpm run compile` (only if `src/` changed), `cargo build -p tenacity`,

@@ -52,14 +52,15 @@ sources `resources/tenacity/logo-{day,night}.svg`; 2026-12-02: both logos cleane
 2026-12-05: user-visible `localize()` strings, the editor playground and the trusted-domains file now say "Tenacity OSS" instead of "VS Code" / "Visual Studio Code" (the About dialog already shows `nameLong`; it has no copyright line). Left on purpose: extension-author schema descriptions (`extensionsRegistry.ts`), theme IDs, telemetry/debug/test strings, `Code - OSS Dev` dev-product fallback.
 Dev user-data folder renamed to `tenacity-oss-dev` (TS + Rust, 2026-12-05); the dev extensions control file `.vscode-oss-dev` is now `.tenacity-oss-dev`. Copilot versions and product fields removed. Step 4 is done; `scripts/code-oss-launcher` still mentions code-oss-dev.
 
-## ◐ Step 5: Rust main, tracer bullet (one window you can edit files in)
+## ✅ Step 5: Rust main, tracer bullet (one window you can edit files in)
 Done: IPC protocol (`crates/vscode-ipc`), `vscode_hello`/`vscode_message` bridge, `vscode-file://`, preload,
 **5.1** (`window_config.rs`, `shell_env.rs`), **5.2** (`services/{logger,storage,files}.rs`) and, on
 2026-12-05 (ROADMAP 2.1-2.7), `nativeHost` (the methods startup calls; dialogs are 3.1),
 `userDataProfiles` (default profile only), `workspaces` (recently opened), `keyboardLayout` (macOS TIS)
 and `menubar` (native macOS menu). Verified on the stripped workbench: the window opens a folder, restores
 the editor, shows the native menu bar, and the tracer log has 0 `NotImplemented` lines.
-**Next: ROADMAP 2.9, the Level 2 gate (edit, save, quit, reopen; manual).** Then Level 3.
+**Gate passed 2026-12-05 (ROADMAP 2.9, by the owner by hand):** edited `/tmp/t/a.py`, saved (the line is on disk),
+quit with Cmd+Q, relaunched: `/tmp/t` reopened with `a.py`. **Next: Level 3.**
 The original plan, in order. After each one, reload the window and see how far the workbench gets.
 1. `vscode:windowConfig`: build `INativeWindowConfiguration` in Rust (see the upstream
    construction in `platform/windows/electron-main/windowImpl.ts` and `windowsMainService.ts`).

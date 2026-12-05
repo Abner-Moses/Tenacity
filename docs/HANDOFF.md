@@ -8,7 +8,7 @@ each). The plan itself lives in `docs/ROADMAP.md`; don't duplicate it here.
 
 - **Updated:** 2026-12-05 (evening) by Claude (Opus 5.5 lead; Sonnet developers, Opus 5.5 seniors, Haiku writer).
 - **Branch / last green commit:** `claude/great-johnson-yfcc6q`, code at `c8b6c781` + follow-ups, plus this docs commit.
-- **Current item:** owner-requested dead-code cleanup: done. ROADMAP 2.9 (Level 2 gate) is next.
+- **Current item:** ROADMAP 2.9 done (owner ran it by hand 2026-12-05: save on disk, reopen restores `a.py`). Level 3 next.
 - **What I did:** owner answered all open questions (`docs/DECISIONS.md`, 2026-12-05 rows). Deleted, each
   reviewed by an Opus senior: Settings Sync leftovers (23e98cd6); 13 built-in extensions (62d5b03a, lockfile
   after `pnpm install`); Markdown rich-link cards + `linkPresentation` API (d7683bd1) with commit-link opening
@@ -17,15 +17,13 @@ each). The plan itself lives in `docs/ROADMAP.md`; don't duplicate it here.
   mode (e8eea203) and its dead `when` clauses. Details: `docs/STRIPPED.md` log.
 - **Gate results:** typecheck 0; layers OK; compile OK; test-node 10,371 passing, 14 failing (known "Extension
   Gallery Service"); cargo test 26 passed; tracer 0 `NotImplemented`.
-- **Next task:** ROADMAP 2.9 (brief there), best done by hand. 2026-12-05 night: Accessibility works, but the
-  scripted run failed. Even with `tenacity` frontmost, keystrokes did not reach the webview (Cmd+P opened no
-  Quick Open), and `System Events` `click at` failed with -25208. Possible real bug: the window may not take
-  keyboard focus when activated programmatically (unbundled binary). Check by hand whether typing works
-  without a click first. Scripts must check the frontmost app before every key (an unchecked run once typed
-  into another app). Gates on `63347bf7` that night: typecheck 0, layers OK, compile OK, test-node 10,371 / 14 known.
+- **Next task:** Level 3. First add the "Step 6 checklist" section to `docs/AUDIT.md` (ROADMAP Level 3 intro),
+  then 3.1 (`nativeHost` dialogs via `tauri-plugin-dialog`). Scripted GUI tests: `System Events` keystrokes did
+  not reach the webview even with `tenacity` frontmost, and `click at` failed (-25208); use the owner for manual
+  gates. Any script must check the frontmost app before every key.
 - **Unreviewed `[codex]` commits:** none.
 - **Open questions for the owner:** none.
-- **Active work (claims):** none. **Blocked:** 2.9 waits for the Accessibility permission.
+- **Active work (claims):** none. **Blocked:** none.
 - **Last safe tag:** `safe/2026-12-05-opus`. Recovery: `docs/RECOVERY.md`.
 - **Lessons:** in agent worktrees the shared `node_modules` symlink gives ~212 baseline typecheck errors (missing
   `electron` types). Agents must diff against a baseline (`comm -13 before after`), never filter by the word

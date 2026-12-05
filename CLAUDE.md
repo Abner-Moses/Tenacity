@@ -242,16 +242,17 @@ deleted feature leaves a win32/linux-only branch behind, delete that branch too.
 How to add a Rust channel in detail: `src-tauri/src/services/README.md`.
 
 Status as of 2026-12-05 (details per step in `docs/PLAN.md`):
-- **Done:** steps 1 and 2; **step 3 (strip)** and **step 4 (branding)**; all of ROADMAP Level 1;
+- **Done:** steps 1, 2 and 5 (gate 2.9); **step 3 (strip)** and **step 4 (branding)**; all of ROADMAP Level 1;
   step 5.1 (`vscode:windowConfig`, `vscode:fetchShellEnv`); step 5.2 (`logger`, `storage`, `localFilesystem`);
   ROADMAP 2.1-2.7 (2026-12-05): tracer on the stripped workbench, `nativeHost` startup methods
   (**dialogs not yet**, 3.1), `userDataProfiles`, `workspaces`, `keyboardLayout`, `menubar`; logo and app icon.
   The window opens a folder, restores the editor and shows the native menu bar; the tracer log has 0
   `NotImplemented` lines. Gates at the last run: typecheck 0, layers OK, compile OK, test-node only the 14
   known "Extension Gallery Service" failures, cargo test 26 passed.
-- **Next task: ROADMAP 2.9, the Level 2 gate** (edit, save, quit, reopen). It needs a person, or
-  Accessibility permission for the terminal so `osascript` can send keystrokes. The brief is in ROADMAP 2.9.
-  After it: Level 3 (3.1 dialogs use `tauri-plugin-dialog`, owner 2026-12-05).
+- **Level 2 done:** ROADMAP 2.9 gate passed 2026-12-05 (owner by hand: edit, save, quit, reopen).
+- **Next task: Level 3.** First the "Step 6 checklist" in `docs/AUDIT.md`, then 3.1 (dialogs use
+  `tauri-plugin-dialog`, owner 2026-12-05). Manual GUI gates go to the owner: scripted keystrokes don't
+  reach the webview.
 - **Dead-code cleanup done (2026-12-05, owner's request):** Settings Sync leftovers, 13 built-in extensions,
   Markdown rich-link cards + `linkPresentation` API, policy plumbing + `PolicyConfiguration`, Copilot mission
   control, agents window, sessions-window mode. Gates after it: typecheck 0, layers OK, compile OK, test-node
@@ -314,7 +315,7 @@ Read the log:
   port it if the workbench needs it.
 - To see the window yourself, Safari → Develop → (this Mac) → Tenacity opens the Web Inspector.
 
-**Next up:** ROADMAP 2.9 (the Level 2 gate), then Level 3. Channels now in Rust: `logger`, `storage`,
+**Next up:** Level 3 (step 5 is done). Channels now in Rust: `logger`, `storage`,
 `localFilesystem`, `nativeHost`, `userDataProfiles`, `workspaces`, `keyboardLayout`, `menubar`
 (registered in `src-tauri/src/ipc.rs` -> `vscode_hello`). Add a missing method when the tracer names it.
 
