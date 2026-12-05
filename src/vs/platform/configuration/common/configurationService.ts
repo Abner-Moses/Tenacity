@@ -19,10 +19,10 @@ import { URI } from '../../../base/common/uri.js';
 import { ConfigurationTarget, IConfigurationChange, IConfigurationChangeEvent, IConfigurationData, IConfigurationOverrides, IConfigurationService, IConfigurationUpdateOptions, IConfigurationUpdateOverrides, IConfigurationValue, isConfigurationOverrides, isConfigurationUpdateOverrides } from './configuration.js';
 import { Configuration, ConfigurationChangeEvent, ConfigurationModel, UserSettings } from './configurationModels.js';
 import { keyFromOverrideIdentifiers } from './configurationRegistry.js';
-import { DefaultConfiguration, IPolicyConfiguration, NullPolicyConfiguration, PolicyConfiguration } from './configurations.js';
+import { DefaultConfiguration, IPolicyConfiguration, NullPolicyConfiguration } from './configurations.js';
 import { FileOperationError, FileOperationResult, IFileService } from '../../files/common/files.js';
 import { ILogService } from '../../log/common/log.js';
-import { IPolicyService, NullPolicyService } from '../../policy/common/policy.js';
+import { IPolicyService } from '../../policy/common/policy.js';
 
 export class ConfigurationService extends Disposable implements IConfigurationService, IDisposable {
 
@@ -47,7 +47,7 @@ export class ConfigurationService extends Disposable implements IConfigurationSe
 	) {
 		super();
 		this.defaultConfiguration = this._register(new DefaultConfiguration(logService));
-		this.policyConfiguration = policyService instanceof NullPolicyService ? new NullPolicyConfiguration() : this._register(new PolicyConfiguration(this.defaultConfiguration, policyService, logService));
+		this.policyConfiguration = new NullPolicyConfiguration();
 		this.userConfiguration = this._register(new UserSettings(this.settingsResource, {}, extUriBiasedIgnorePathCase, fileService, logService));
 		this.configuration = new Configuration(
 			this.defaultConfiguration.configurationModel,
