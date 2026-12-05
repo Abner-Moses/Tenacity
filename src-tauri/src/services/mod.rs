@@ -8,6 +8,7 @@ pub mod lifecycle;
 pub mod logger;
 pub mod menubar;
 pub mod native_host;
+pub mod open_files;
 pub mod profiles;
 pub mod storage;
 pub mod workspaces;

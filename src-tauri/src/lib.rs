@@ -92,6 +92,10 @@ pub fn run() {
 		.build(tauri::generate_context!())
 		.expect("error while building Tenacity OSS")
 		.run(|app, event| {
+			#[cfg(target_os = "macos")] // shortcut: macOS only, Finder/Dock open events
+			if let tauri::RunEvent::Opened { urls } = &event {
+				services::open_files::open_urls(app, urls);
+			}
 			if let tauri::RunEvent::ExitRequested { api, .. } = event {
 				services::lifecycle::on_exit_requested(app, &api);
 			}
