@@ -30,6 +30,8 @@ pub fn claim(socket: &Path) -> std::io::Result<Claim> {
 
 /// One JSON line: `{"folder": "<absolute path>"}`, or `{"folder": null}` to just focus the window.
 pub fn send(mut stream: UnixStream, folder: Option<&Path>) -> std::io::Result<()> {
+	// A non-UTF-8 path can't be put in JSON.
+	let folder = folder.map(|f| f.to_str().ok_or_else(|| std::io::Error::new(std::io::ErrorKind::InvalidInput, "folder path is not valid UTF-8"))).transpose()?;
 	writeln!(stream, "{}", serde_json::json!({ "folder": folder }))
 }
 
@@ -67,6 +69,14 @@ mod tests {
 		assert_eq!(parse(r#"{"folder":"/a/b"}"#), Some(Some(PathBuf::from("/a/b"))));
 		assert_eq!(parse("{}"), Some(None));
 		assert_eq!(parse("nope"), None);
+	}
+
+	#[test]
+	fn non_utf8_folder_is_an_error() {
+		use std::os::unix::ffi::OsStrExt;
+		let (a, _b) = UnixStream::pair().unwrap();
+		let bad = Path::new(std::ffi::OsStr::from_bytes(b"/a/\xff"));
+		assert!(send(a, Some(bad)).is_err());
 	}
 
 	#[test]

@@ -60,12 +60,20 @@ pub fn run() {
 	let main = window_config::Main::new(root.clone()).expect("user data folder is writable");
 	// shortcut: macOS only (Unix socket). A second launch hands its folder to the running app.
 	let socket = main.user_data_dir.join("tenacity.sock");
-	let listener = match launch::claim(&socket).expect("single-instance socket is usable") {
-		launch::Claim::First(listener) => listener,
-		launch::Claim::Running(stream) => {
+	// If the socket can't be bound (e.g. path over the 104-byte sun_path limit), run without single-instance.
+	let listener = match launch::claim(&socket) {
+		Ok(launch::Claim::First(listener)) => Some(listener),
+		Ok(launch::Claim::Running(stream)) => {
 			let folder = main.folder.lock().unwrap().clone();
-			launch::send(stream, folder.as_deref()).expect("running app accepts the folder");
+			if let Err(e) = launch::send(stream, folder.as_deref()) {
+				eprintln!("tenacity: cannot hand the folder to the running app: {e}");
+				std::process::exit(1);
+			}
 			std::process::exit(0);
+		}
+		Err(e) => {
+			eprintln!("tenacity: single-instance disabled, cannot use {}: {e}", socket.display());
+			None
 		}
 	};
 	let url = format!("vscode-file://vscode-app{}", main.workbench_html().display());
@@ -100,11 +108,14 @@ pub fn run() {
 			let builder = builder.title_bar_style(tauri::TitleBarStyle::Overlay).hidden_title(true);
 			builder.build()?;
 			let handle = app.handle().clone();
+			if let Some(listener) = listener {
 			launch::serve(listener, move |folder| {
 				let handle = handle.clone();
 				// open_workspace may show a dialog: keep it off the socket thread and the main thread.
 				std::thread::spawn(move || {
-					if let Some(folder) = folder {
+					// The same folder again only focuses the window; reopening it would reload it.
+					let current = handle.state::<window_config::Main>().folder.lock().unwrap().clone();
+					if let Some(folder) = folder.filter(|f| current.as_ref() != Some(f)) {
 						let _ = handle.state::<std::sync::Arc<services::native_host::NativeHost>>().open_workspace(folder);
 					}
 					if let Some(window) = handle.get_webview_window("main") {
@@ -113,6 +124,7 @@ pub fn run() {
 					}
 				});
 			});
+			}
 			Ok(())
 		})
 		.build(tauri::generate_context!())
