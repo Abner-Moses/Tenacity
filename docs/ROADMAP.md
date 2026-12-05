@@ -6,8 +6,12 @@ In that same commit, tick the checkbox here and update `docs/PLAN.md`. Run each 
 and read its output before you tick a box.
 
 **How the work is staffed:** see CLAUDE.md "Team model": the lead hires 5–10 agents at once
-(developers, juniors, writers, testers, senior reviewers), each on its own task in its own git
-worktree, and merges each branch after a senior review.
+(developers, juniors, writers, testers, senior reviewers on Opus 5.5), each on its own task in its own
+git worktree, and merges each branch after a senior review.
+
+**Each item is a brief.** An agent reads only its item text and the files the item names. When you
+finish an item, rewrite the next one so it holds: goal, files to read (with line ranges), files to edit,
+commands, "done when", gotchas, what to report (CLAUDE.md "Self-contained task briefs").
 
 ## Level 0: Setup (once per machine)
 

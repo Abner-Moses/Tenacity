@@ -46,12 +46,14 @@ fixing ~15–25 typecheck errors used 66–94k tokens; the whole remaining proje
 - **Opus (the main session):** plans, splits work, reviews agent diffs (agents do delete real
   behaviour by mistake: check every deletion that isn't plainly AI/cloud), runs the final gates,
   commits. Don't do bulk edits in the main session.
+- **Opus 5.5 (senior engineer subagents):** review every developer/junior branch before the merge
+  and take cross-file work. Hire them with `model: "opus"` (owner's rule, 2026-12-05).
 
 **Team model (owner's rule, 2026-12-05): run the project like a company, quality and speed**
 - The **lead** (the Opus main session) acts as the business owner: splits the work into small tasks,
   hires one agent per task, reviews, merges and commits. The lead does no bulk edits itself.
 - **Roles** (one task per agent):
-  - **Senior engineer** (Sonnet): reviews every finished developer/junior branch against its ROADMAP
+  - **Senior engineer** (Opus 5.5, `model: "opus"`; owner's rule, 2026-12-05): reviews every finished developer/junior branch against its ROADMAP
     text and the strip conventions, reads every risky deletion, reports findings to the lead before
     the merge; also takes cross-file work.
   - **Developer / engineer** (Sonnet): implements one item: a strip item, a Rust channel port, tests.
@@ -89,6 +91,16 @@ fixing ~15–25 typecheck errors used 66–94k tokens; the whole remaining proje
   gate runner, a docs updater), so each agent's context stays small. The main session only plans,
   reviews and commits. Run them in parallel when the files are disjoint or each agent has its own
   git worktree (`isolation: "worktree"`); strip deletions in the shared tree still run one at a time.
+- **Self-contained task briefs (owner's rule, 2026-12-05).** An agent must never need to read the
+  whole repo. It reads only (1) the brief it was given and (2) the files the brief names. So:
+  - Every brief (a subagent prompt, a ROADMAP item, the HANDOFF "Next task") contains: the goal in
+    one line; the exact files to read, with line ranges where they are long; the exact files to
+    edit or create; the commands to run; the "done when"; the gotchas that apply (copied in, not
+    "see CLAUDE.md"); and what to report.
+  - When you finish an item, rewrite the NEXT item's ROADMAP text and the HANDOFF "Next task" as such a
+    brief, with what you learned (file paths, method names, traps). The next agent starts from it.
+  - Docs say each fact once (DRY): a brief may copy a short rule it needs, but long reference material
+    stays in one place and the brief names the file and section to read.
 - One task per agent, a narrow prompt with exact file paths, and an explicit "done when".
   Parallel agents only on **disjoint files**; strip deletions run one at a time (their typecheck
   errors overlap).
