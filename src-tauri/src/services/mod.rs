@@ -3,6 +3,7 @@
 //! names, argument and return shapes, and error names.
 
 pub mod files;
+pub mod keyboard_layout;
 pub mod logger;
 pub mod native_host;
 pub mod profiles;
