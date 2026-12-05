@@ -188,10 +188,10 @@ terminal opens the folder. Tick each line there when it passes.
 - [x] 3.5 (code done 2026-12-05, W42; owner check pending in AUDIT Step 6 checklist) Quit and close veto (upstream `lifecycleMainService.ts`). Done when: quitting with unsaved changes asks first.
 - [ ] 3.6 (→ Codex C8) Keychain: `encryption` channel with the `keyring` crate (`src-tauri/src/services/encryption.rs`).
   Done when: a stored secret reads back after restart.
-- [ ] 3.7 `tenacity` shell command (`launch` channel). Done when: `tenacity .` in a terminal opens this folder
+- [x] 3.7 (code done 2026-12-06, W43, W44; owner check pending) `tenacity` shell command (`launch` channel). Done when: `tenacity .` in a terminal opens this folder
   in the running app.
-- [ ] 3.8 `tenacity://` URLs (`url` channel). Done when: `open "tenacity://..."` in a terminal reaches the app. Test by hand after Level 8 packaging (owner, 2026-12-05).
-- [ ] 3.9 Finder open-file events. Done when: a file dropped on the app icon opens in the app. Test by hand after Level 8 packaging (owner, 2026-12-05).
+- [x] 3.8 (code done 2026-12-06, W46, W47; test after Level 8) `tenacity://` URLs (`url` channel). Done when: `open "tenacity://..."` in a terminal reaches the app. Test by hand after Level 8 packaging (owner, 2026-12-05).
+- [x] 3.9 (code done 2026-12-06, W45; test after Level 8) Finder open-file events. Done when: a file dropped on the app icon opens in the app. Test by hand after Level 8 packaging (owner, 2026-12-05).
 - [ ] 3.10 Multiple windows. Remove the "window id 1" shortcut (W24 in `docs/WORKAROUNDS.md`) and update the row.
   Done when: File > New Window opens a second window, and each window has its own folder.
 - [ ] 3.11 Gate: run the "Step 6 checklist" in `docs/AUDIT.md`. All items pass.
