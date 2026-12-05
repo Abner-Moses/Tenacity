@@ -4,15 +4,16 @@
 //! `ipc.rs`; until then only the tests call it.
 //!
 //! Framing: 4-byte big-endian length, then the payload (opaque). The payload is whatever the port
-//! carries; the broker never looks inside.
+//! carries; the broker never looks inside. The Node side will be our own shim (4.3), so we don't
+//! mimic any upstream framing.
 //! shortcut: one peer per port and no reconnect; a second connection is never accepted.
 
 use std::io::{self, Read, Write};
-use std::os::unix::fs::DirBuilderExt;
+use std::os::unix::fs::{DirBuilderExt, PermissionsExt};
 use std::os::unix::net::{UnixListener, UnixStream};
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, Ordering};
-use std::sync::mpsc::{self, RecvTimeoutError, Sender};
+use std::sync::mpsc::{self, Sender};
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
@@ -24,6 +25,8 @@ const POLL: Duration = Duration::from_millis(20);
 
 struct Shared {
 	closed: AtomicBool,
+	/// Dropped by `close`, which wakes the writer thread blocked on `recv`.
+	to_peer: Mutex<Option<Sender<Vec<u8>>>>,
 	stream: Mutex<Option<UnixStream>>,
 	path: PathBuf,
 }
@@ -31,41 +34,47 @@ struct Shared {
 impl Shared {
 	/// Ends both directions: the reader gets EOF, the writer sees the flag, the accept loop stops.
 	fn close(&self) {
-		self.closed.store(true, Ordering::SeqCst);
+		let first = !self.closed.swap(true, Ordering::SeqCst);
+		self.to_peer.lock().unwrap().take();
 		if let Some(stream) = self.stream.lock().unwrap().take() {
 			let _ = stream.shutdown(std::net::Shutdown::Both);
 		}
-		let _ = std::fs::remove_file(&self.path);
+		// Only the first close: a later one must not unlink a socket another port bound there.
+		if first {
+			let _ = std::fs::remove_file(&self.path);
+		}
 	}
 }
 
 pub struct Port {
-	to_peer: Sender<Vec<u8>>,
 	shared: Arc<Shared>,
 }
 
-/// A private directory for the socket: `<user_data>/ports`, or a short temp dir when that would
-/// push the socket path past `sun_path`.
+/// A private directory for the socket: `<user_data>/ports`, or one fixed per-user temp dir when
+/// that would push the socket path past `sun_path`.
 fn socket_dir(user_data: &Path, name: &str) -> io::Result<PathBuf> {
 	let mut dir = user_data.join("ports");
 	if dir.join(name).as_os_str().len() > MAX_SOCKET_PATH {
-		dir = std::env::temp_dir().join(format!("tenacity-{}", &uuid::Uuid::new_v4().simple().to_string()[..8]));
+		// SAFETY: getuid has no preconditions.
+		dir = std::env::temp_dir().join(format!("tenacity-ports-{}", unsafe { libc::getuid() }));
 	}
 	std::fs::DirBuilder::new().recursive(true).mode(0o700).create(&dir)?;
+	// `create` leaves an existing dir as it is.
+	std::fs::set_permissions(&dir, std::fs::Permissions::from_mode(0o700))?;
 	Ok(dir)
 }
 
-/// Binds the socket for port `id` and returns right away. A background thread accepts one peer;
+/// Binds a socket with a random name (see `Port::path`) and returns right away. A background thread accepts one peer;
 /// frames it sends go to `to_renderer`, which disconnects when the port closes. Bytes passed to
 /// `Port::send` before the peer connects are queued.
-pub fn open(user_data: &Path, id: u32, to_renderer: Sender<Vec<u8>>) -> io::Result<Port> {
-	let name = format!("{id}.sock");
+pub fn open(user_data: &Path, to_renderer: Sender<Vec<u8>>) -> io::Result<Port> {
+	let name = format!("{}.sock", &uuid::Uuid::new_v4().simple().to_string()[..12]);
+	// No remove_file before bind: a name collision must fail, not replace a live socket.
 	let path = socket_dir(user_data, &name)?.join(name);
-	let _ = std::fs::remove_file(&path);
 	let listener = UnixListener::bind(&path)?;
 	listener.set_nonblocking(true)?;
-	let shared = Arc::new(Shared { closed: AtomicBool::new(false), stream: Mutex::new(None), path });
 	let (to_peer, from_renderer) = mpsc::channel::<Vec<u8>>();
+	let shared = Arc::new(Shared { closed: AtomicBool::new(false), to_peer: Mutex::new(Some(to_peer)), stream: Mutex::new(None), path });
 	let broker = shared.clone();
 	std::thread::spawn(move || {
 		let stream = loop {
@@ -74,7 +83,7 @@ pub fn open(user_data: &Path, id: u32, to_renderer: Sender<Vec<u8>>) -> io::Resu
 			}
 			match listener.accept() {
 				Ok((stream, _)) => break stream,
-				Err(e) if e.kind() == io::ErrorKind::WouldBlock => std::thread::sleep(POLL),
+				Err(e) if matches!(e.kind(), io::ErrorKind::WouldBlock | io::ErrorKind::Interrupted) => std::thread::sleep(POLL),
 				Err(_) => return broker.close(),
 			}
 		};
@@ -94,20 +103,15 @@ pub fn open(user_data: &Path, id: u32, to_renderer: Sender<Vec<u8>>) -> io::Resu
 			}
 			reading.close();
 		});
-		loop {
-			match from_renderer.recv_timeout(POLL) {
-				Ok(frame) => {
-					if write_frame(&mut writer, &frame).is_err() {
-						break;
-					}
-				}
-				Err(RecvTimeoutError::Timeout) if !broker.closed.load(Ordering::SeqCst) => {}
-				Err(_) => break,
+		// `recv` fails once `close` drops the sender.
+		while let Ok(frame) = from_renderer.recv() {
+			if write_frame(&mut writer, &frame).is_err() {
+				break;
 			}
 		}
 		broker.close();
 	});
-	Ok(Port { to_peer, shared })
+	Ok(Port { shared })
 }
 
 impl Port {
@@ -120,7 +124,10 @@ impl Port {
 		if self.shared.closed.load(Ordering::SeqCst) {
 			return Err(io::ErrorKind::BrokenPipe.into());
 		}
-		self.to_peer.send(bytes).map_err(|_| io::ErrorKind::BrokenPipe.into())
+		match &*self.shared.to_peer.lock().unwrap() {
+			Some(tx) => tx.send(bytes).map_err(|_| io::ErrorKind::BrokenPipe.into()),
+			None => Err(io::ErrorKind::BrokenPipe.into()),
+		}
 	}
 
 	pub fn is_closed(&self) -> bool {
@@ -161,7 +168,7 @@ fn read_frame(input: &mut impl Read) -> io::Result<Vec<u8>> {
 #[cfg(test)]
 mod tests {
 	use super::*;
-	use std::sync::mpsc::Receiver;
+	use std::sync::mpsc::{Receiver, RecvTimeoutError};
 
 	const WAIT: Duration = Duration::from_secs(5);
 
@@ -180,7 +187,7 @@ mod tests {
 
 	fn open_in(dir: &Path) -> (Port, Receiver<Vec<u8>>) {
 		let (tx, rx) = mpsc::channel();
-		(open(dir, 1, tx).unwrap(), rx)
+		(open(dir, tx).unwrap(), rx)
 	}
 
 	#[test]
@@ -278,10 +285,32 @@ mod tests {
 		let mut peer = connect(&port);
 		write_frame(&mut peer, b"ok").unwrap();
 		assert_eq!(from_peer.recv_timeout(WAIT).unwrap(), b"ok");
-		let socket_dir = port.path().parent().unwrap().to_path_buf();
 		drop(port);
-		std::fs::remove_dir_all(socket_dir).unwrap();
 		std::fs::remove_dir_all(dir).unwrap();
+	}
+
+	#[test]
+	fn two_ports_never_share_a_path() {
+		let dir = temp("distinct");
+		let (a, _ra) = open_in(&dir);
+		let (b, _rb) = open_in(&dir);
+		assert_ne!(a.path(), b.path());
+	}
+
+	#[test]
+	fn closing_twice_removes_the_file_once() {
+		let dir = temp("twice");
+		let (port, _rx) = open_in(&dir);
+		let path = port.path().to_path_buf();
+		port.close();
+		assert!(!path.exists());
+		// Another socket bound at the same path must survive a second close.
+		let _other = UnixListener::bind(&path).unwrap();
+		port.close();
+		drop(port);
+		assert!(path.exists());
+		let (fresh, _r2) = open_in(&dir);
+		assert_ne!(fresh.path(), path);
 	}
 
 	#[test]
