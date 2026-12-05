@@ -138,3 +138,11 @@ then fix `pnpm run typecheck-client` errors by deleting the dependent code.
   (90254167, c8ee972c), remote UI (3e63c6aa), update UI reduced (0f69af51, e906c0f2). Groups 1-3 are done except the open boxes above
   (extension API inert namespaces, `chat.*` settings, `@microsoft/copilot-sdk`, which need a check); group 4 is per-channel work.
   Gates: typecheck 0, layers OK, compile OK, test-node only the 14 Gallery failures, cargo test 19 passed.
+- 2026-12-05 (owner's request "delete all dead code"): Settings Sync leftovers `isMachineScoped`, `SETTINGS_SYNC`,
+  `--do-not-sync`, `settingsSyncOptions` (23e98cd6); extensions grunt, gulp, jake, hlsl, shaderlab, razor, pug,
+  groovy, julia, clojure, fsharp, vb, coffeescript (62d5b03a); Markdown rich-link cards + `linkPresentation` API
+  (d7683bd1; commit-link opening kept, 11a317a2); `policiesData`, `FilePolicyService`, agents stubs,
+  `getWorkbenchMissionControlOptions` (89e41670); `PolicyConfiguration` (77e71dbe); Copilot mission control,
+  agents-window settings/profile, `policyFile` (511c62cb, 1b00cc5e; a kept GraphQL test restored in 4e6452b3);
+  sessions-window mode (e8eea203) and its dead `when` clauses. Gates: typecheck 0, layers OK, compile OK,
+  test-node 10,371 passing + 14 known failures, cargo test 26 passed.

@@ -122,7 +122,7 @@ fixing ~15–25 typecheck errors used 66–94k tokens; the whole remaining proje
 - **Narrow service (a few callers, only served a removed feature) → delete it and the calling branch.**
   Example: `IDefaultAccountService`, `IChatEntitlementService`, `IWorkbenchAssignmentService`.
 - **Extension API stays shaped.** `vscode.chat`, `vscode.lm`, telemetry env APIs, and proposed APIs a
-  kept built-in extension calls (e.g. `window.*LinkPresentation*`) stay as inert no-ops.
+  kept built-in extension calls (e.g. `agentsWindowConfiguration`, used by git) stay as inert no-ops.
 - **Generic behaviour that lived inside removed code is kept.** Example: the experiment contribution
   also reloaded cached configuration defaults after extensions registered; that part was kept as
   `ConfigurationDefaultsReloadContribution` in `configurationService.ts`. Read a removed class before
@@ -251,16 +251,17 @@ Status as of 2026-12-05 (details per step in `docs/PLAN.md`):
   known "Extension Gallery Service" failures, cargo test 26 passed.
 - **Next task: ROADMAP 2.9, the Level 2 gate** (edit, save, quit, reopen). It needs a person, or
   Accessibility permission for the terminal so `osascript` can send keystrokes. The brief is in ROADMAP 2.9.
-  After it: Level 3 (3.1 dialogs needs an owner decision: `tauri-plugin-dialog` or `rfd`).
-- Kept on purpose: `IEditSessionIdentityService` (the git extension uses it); the proposed API
-  `window.*LinkPresentation*` as an inert no-op (markdown-language-features calls it);
-  `IRemoteAgentService`, `platform/remote`, `services/remote`.
+  After it: Level 3 (3.1 dialogs use `tauri-plugin-dialog`, owner 2026-12-05).
+- **Dead-code cleanup done (2026-12-05, owner's request):** Settings Sync leftovers, 13 built-in extensions,
+  Markdown rich-link cards + `linkPresentation` API, policy plumbing + `PolicyConfiguration`, Copilot mission
+  control, agents window, sessions-window mode. Gates after it: typecheck 0, layers OK, compile OK, test-node
+  10,371 passing + the 14 known failures, cargo test 26 passed, tracer 0 `NotImplemented`.
+- Kept on purpose: `IEditSessionIdentityService` (the git extension uses it); `IRemoteAgentService`,
+  `platform/remote`, `services/remote`; `platform/github` (the extension API's GitHub bridge uses it).
 - Branding left on purpose: theme IDs, extension-author schema text, the `Code - OSS Dev` fallback in
   `product.ts`, comments, license files; `scripts/code-oss-launcher` still mentions code-oss-dev.
   Docs links to code.visualstudio.com keep the name "VS Code".
-- **Open questions for the owner** (don't decide them yourself): (1) is the inert linkPresentation
-  no-op fine, or should the markdown rich-link code go too? (2) remove the leftover
-  `isMachineScoped` / `ExtensionInstallSource.SETTINGS_SYNC` now or later?
+- **Open questions for the owner:** none (all answered 2026-12-05, see `docs/DECISIONS.md`).
 - **Compared with upstream Code-OSS 1.150.0** (the initial commit `9e39aa22`): files 21,691 -> 9,263,
   `src/` TypeScript files 12,434 -> 5,161, built-in extensions 97 -> ~80. `base/` and `editor/` are
   untouched. Electron code is still present (deleted per channel as Rust replaces it, STRIPPED
