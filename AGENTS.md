@@ -51,6 +51,12 @@ Delegation rules:
   channels, tests of real behaviour). **Haiku** for generic, well-specified work given detailed
   step-by-step instructions (a small self-contained algorithm or helper, grep-and-report scouts,
   renames, doc ticks). Never give Haiku a task that needs judgement about what to keep.
+- **Team model (owner's rule, 2026-12-05).** Run the work like a company: the driver is the lead
+  (plans, hires one subagent per task, reviews, merges, commits); seniors review every branch before
+  the merge; developers implement one item each; juniors and writers get exact step-by-step tasks;
+  a tester runs the gates on the merged tree. Run 5–10 subagents at once, each in its own git
+  worktree; only `package.json` is edited in worktrees and the lead runs `pnpm install` after merging.
+  Full text: CLAUDE.md "Team model".
 - **Many small subagents, not one big one (owner's rule, 2026-12-05).** Split each item into several
   subagents with one sub-task each (`scout` lists callers, `strip-fixer` deletes, another runs the
   gates, another updates docs) so every context stays small. The driver plans, reviews and commits.
