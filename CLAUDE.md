@@ -48,6 +48,11 @@ fixing ~15–25 typecheck errors used 66–94k tokens; the whole remaining proje
   commits. Don't do bulk edits in the main session.
 
 **Discipline**
+- **Many small subagents, not one big one (owner's rule, 2026-12-05).** Split every task into
+  several subagents, one sub-task each (e.g. a read-only scout that lists callers, a deleter, a
+  gate runner, a docs updater), so each agent's context stays small. The main session only plans,
+  reviews and commits. Run them in parallel when the files are disjoint or each agent has its own
+  git worktree (`isolation: "worktree"`); strip deletions in the shared tree still run one at a time.
 - One task per agent, a narrow prompt with exact file paths, and an explicit "done when".
   Parallel agents only on **disjoint files**; strip deletions run one at a time (their typecheck
   errors overlap).

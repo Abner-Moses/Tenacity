@@ -11,7 +11,8 @@ tag the start (`docs/RECOVERY.md`), do it, run the four gates, answer the checkl
 ROADMAP box, then the next item. If blocked: follow the loop breaker in AGENTS.md and move on.
 
 Suggested model per item (see AGENTS.md "Model routing"): **driver** = the model the main session
-runs; **delegate** = a subagent from `.codex/agents/`.
+runs; **delegate** = a subagent from `.codex/agents/`. Split each item over several small subagents
+(one sub-task each) so no single context grows large (owner's rule, AGENTS.md "Model routing").
 
 ## Part A: finish the strip (ROADMAP 1.4–1.5)
 

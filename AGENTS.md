@@ -40,6 +40,10 @@ Model IDs above are the expected Codex names; confirm with your Codex model pick
 `.codex/agents/*.toml` if a name differs. Subagents inherit your sandbox and approvals.
 
 Delegation rules:
+- **Many small subagents, not one big one (owner's rule, 2026-12-05).** Split each item into several
+  subagents with one sub-task each (`scout` lists callers, `strip-fixer` deletes, another runs the
+  gates, another updates docs) so every context stays small. The driver plans, reviews and commits.
+  Parallel only on disjoint files or in separate git worktrees.
 - Parallel subagents only for **read-only** work, or for edits on **disjoint files**. Strip typecheck
   fixes run one subagent at a time (their errors overlap).
 - Each subagent prompt: exact files, exact errors or symbols, "Done when", "do not commit".
