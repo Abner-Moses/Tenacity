@@ -4,6 +4,7 @@
 
 pub mod files;
 pub mod keyboard_layout;
+pub mod lifecycle;
 pub mod logger;
 pub mod menubar;
 pub mod native_host;

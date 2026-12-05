@@ -241,9 +241,17 @@ impl NativeHost {
 				json!({ "point": { "x": p.x, "y": p.y }, "display": display, "workArea": display })
 			}
 			"closeWindow" => none(self.window()?.close().map_err(err)?),
-			"reload" => none(self.window()?.reload().map_err(err)?),
+			"reload" => none(super::lifecycle::start(&self.app, super::lifecycle::Reason::Reload, |app| {
+				if let Some(window) = app.get_webview_window("main") {
+					let _ = window.reload();
+				}
+			})),
 			"quit" => none(self.app.exit(0)),
-			"exit" => none(self.app.exit(arg(1).as_i64().unwrap_or(0) as i32)),
+			// Upstream's `exit` never asks the workbench.
+			"exit" => {
+				self.app.state::<super::lifecycle::Lifecycle>().allow_exit();
+				none(self.app.exit(arg(1).as_i64().unwrap_or(0) as i32))
+			}
 			"relaunch" => self.app.restart(),
 			"openDevTools" | "toggleDevTools" => {
 				let w = self.window()?;
