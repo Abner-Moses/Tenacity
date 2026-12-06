@@ -13,17 +13,23 @@ use tauri::http::{Request, Response, StatusCode, header};
 /// Paths are normalized lexically (`..` resolved), like upstream's `normalize()`.
 pub fn resolve(url_path: &str, roots: &[PathBuf]) -> Option<PathBuf> {
 	let decoded = percent_decode_str(url_path).decode_utf8().ok()?;
-	let mut path = PathBuf::new();
-	for part in Path::new(decoded.as_ref()).components() {
+	let path = normalize(Path::new(decoded.as_ref()));
+	roots.iter().any(|root| path.starts_with(root)).then_some(path)
+}
+
+/// Resolves `.` and `..` lexically and drops a trailing slash, like node's `path.normalize`.
+pub fn normalize(path: &Path) -> PathBuf {
+	let mut out = PathBuf::new();
+	for part in path.components() {
 		match part {
 			Component::ParentDir => {
-				path.pop();
+				out.pop();
 			}
 			Component::CurDir => {}
-			other => path.push(other),
+			other => out.push(other),
 		}
 	}
-	roots.iter().any(|root| path.starts_with(root)).then_some(path)
+	out
 }
 
 pub fn handle(request: Request<Vec<u8>>, roots: &[PathBuf]) -> Response<Cow<'static, [u8]>> {
@@ -31,8 +37,9 @@ pub fn handle(request: Request<Vec<u8>>, roots: &[PathBuf]) -> Response<Cow<'sta
 		Response::builder()
 			.status(status)
 			.header(header::CONTENT_TYPE, mime)
-			// The workbench loads ES modules and fonts with CORS; WKWebView enforces it.
-			.header(header::ACCESS_CONTROL_ALLOW_ORIGIN, "*")
+			// The workbench loads ES modules and fonts with CORS; WKWebView enforces it. Only the
+			// workbench's own origin may read these files (upstream relies on Electron's same-origin scheme).
+			.header(header::ACCESS_CONTROL_ALLOW_ORIGIN, "vscode-file://vscode-app")
 			.body(Cow::Owned(body))
 			.unwrap()
 	};

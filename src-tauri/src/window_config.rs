@@ -30,6 +30,18 @@ impl Main {
 		Ok(Self { app_root, product, user_data_dir, logs_path, machine_id })
 	}
 
+	/// `~/<dataFolderName>/extensions` (environmentService.extensionsPath).
+	fn extensions_path(&self) -> PathBuf {
+		dirs::home_dir().unwrap_or_default().join(self.product["dataFolderName"].as_str().unwrap_or_default()).join("extensions")
+	}
+
+	/// Folders `vscode-file://` may serve: app root, extensions, global and workspace storage
+	/// (`protocolMainService.ts` constructor).
+	pub fn protocol_roots(&self) -> Vec<PathBuf> {
+		let user = self.user_data_dir.join("User");
+		vec![self.app_root.clone(), self.extensions_path(), user.join("globalStorage"), user.join("workspaceStorage")]
+	}
+
 	pub fn workbench_html(&self) -> PathBuf {
 		self.app_root.join(format!("out/vs/code/electron-browser/workbench/workbench{}.html", if DEV { "-dev" } else { "" }))
 	}
@@ -58,8 +70,8 @@ impl Main {
 			"tasksResource": file_uri(&user.join("tasks.json")),
 			"snippetsHome": file_uri(&user.join("snippets")),
 			"promptsHome": file_uri(&user.join("prompts")),
-			// Upstream (node/userDataProfile.ts): `<extensionsPath>/extensions.json`, extensionsPath = ~/<dataFolderName>/extensions.
-			"extensionsResource": file_uri(&dirs::home_dir().unwrap_or_default().join(self.product["dataFolderName"].as_str().unwrap_or_default()).join("extensions/extensions.json")),
+			// Upstream (node/userDataProfile.ts): `<extensionsPath>/extensions.json`.
+			"extensionsResource": file_uri(&self.extensions_path().join("extensions.json")),
 			"mcpResource": file_uri(&user.join("mcp.json")),
 			"languageModelsResource": file_uri(&user.join("chatLanguageModels.json")),
 			"agentPluginsHome": file_uri(&user.join("agent-plugins")),
@@ -100,8 +112,13 @@ impl Main {
 }
 
 /// The folder or `.code-workspace` file from the command line (`tenacity <folder>`), if any.
+/// Normalized like upstream's `sanitizeFilePath`, so `../proj` and `proj/` get the same workspace id as `/abs/proj`.
 pub fn startup_folder() -> std::io::Result<Option<PathBuf>> {
-	std::env::args().skip(1).find(|a| !a.starts_with('-')).map(std::path::absolute).transpose()
+	std::env::args().skip(1).find(|a| !a.is_empty() && !a.starts_with('-')).map(|a| absolute_folder(&a)).transpose()
+}
+
+fn absolute_folder(arg: &str) -> std::io::Result<PathBuf> {
+	std::path::absolute(arg).map(|p| crate::protocol::normalize(&p))
 }
 
 /// `UriComponents` of a `file:` URI.
@@ -220,6 +237,15 @@ pub fn uname() -> (String, String) {
 #[cfg(test)]
 mod tests {
 	use super::*;
+
+	#[test]
+	fn startup_folder_is_normalized() {
+		let cwd = std::env::current_dir().unwrap();
+		let expected = cwd.parent().unwrap().join("proj");
+		assert_eq!(absolute_folder("../proj").unwrap(), expected);
+		assert_eq!(absolute_folder("../x/./../proj/").unwrap(), expected);
+		assert_eq!(absolute_folder(expected.to_str().unwrap()).unwrap(), expected);
+	}
 
 	#[test]
 	fn folder_id_matches_node() {

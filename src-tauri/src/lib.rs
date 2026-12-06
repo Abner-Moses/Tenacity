@@ -120,14 +120,18 @@ pub fn run() {
 			None
 		}
 	};
-	let roots = vec![root.clone()];
+	let roots: std::sync::Arc<[std::path::PathBuf]> = main.protocol_roots().into();
 
 	tauri::Builder::default()
 		.plugin(tauri_plugin_dialog::init())
 		.manage(ipc::Windows::default())
 		.manage(std::sync::Arc::new(services::pty_host::Channel::new(main.app_root.clone())))
 		.manage(main)
-		.register_uri_scheme_protocol("vscode-file", move |_ctx, request| protocol::handle(request, &roots))
+		// Async: on macOS a sync handler runs on the main thread, and dev loads thousands of modules.
+		.register_asynchronous_uri_scheme_protocol("vscode-file", move |_ctx, request, responder| {
+			let roots = roots.clone();
+			tauri::async_runtime::spawn_blocking(move || responder.respond(protocol::handle(request, &roots)));
+		})
 		.invoke_handler(tauri::generate_handler![ipc::vscode_hello, ipc::vscode_message, ipc::vscode_invoke, ipc::vscode_send])
 		.manage(services::lifecycle::Lifecycle::default())
 		.manage(services::url::Urls::default())
