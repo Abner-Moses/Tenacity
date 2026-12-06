@@ -21,8 +21,23 @@ Updated 2026-12-06 by Claude (Opus lead).
   7. Menu bar follows the focused window; maximize/full-screen affects only that window.
   8. Create and delete a file in the open folder from Finder: the explorer updates.
   9. Open a terminal (Ctrl+`): a shell starts, typing echoes; the profile dropdown lists zsh/bash; Developer: Restart Pty Host works.
-- Next task: 4.2b. Register `extensionHostStarter` in `src-tauri/src/ipc.rs` `vscode_hello` (`server.register("extensionHostStarter", ...)` with the app root; remove the `expect(dead_code)` line on it in `services/mod.rs`); give the extension host its MessagePort: Rust opens a `message_port::open` socket, passes its path as `VSCODE_TENACITY_PARENT_PORT` and bridges the renderer side (`vscode:createExtensionHostMessageChannel` / acquirePort in `preload/preload.js`). Then 4.6 gate.
-- Noticed, not fixed: two app launches at the same instant can both claim the single-instance socket (needs a lock file, `src-tauri/src/launch.rs`); 3.12 storage broadcast (W52).
+- Next task: finish the 2026-12-06 review fixes first (below), then 4.2b (register extensionHostStarter in src-tauri/src/ipc.rs vscode_hello and give the extension host its MessagePort), then the 4.6 gate.
+- 2026-12-06 full review (Opus, 6 reviewers): 73 findings, 4 high. Findings: `docs/reviews/2026-12-06/review-R1.md` … `review-R6.md` (R1 Rust core, R2 files/nativeHost/url/workspaces, R3 lifecycle/menubar/pty/exthost/ports, R4 vscode-ipc crate + preload + port shim, R5 security, R6 TS changes vs upstream). Fixers' doc notes: `docs/reviews/2026-12-06/docs-*.md`.
+- High findings: (1) vscode-ipc `server.rs:183-189` event subscriptions keep the ChannelServer alive, so they leak on every reload/close; (2) `lib.rs:62` no navigation guard: a top-level https page would get the preload and the whole env; (3) `url.rs:100-119` `tenacity://file/<path>` opens any path without upstream's prompt; (4) the Getting Started walkthrough still shows Copilot steps.
+- Confirmed bug: Dock Quit (and logout or AppleScript quit) skips the unsaved-changes veto, because tao 0.38 has no `applicationShouldTerminate:`. Cmd+Q is fine. The fix design is in the brief for `claude/fix-core`.
+- Review fixes were stopped mid-work (usage limit). Each branch has ONE unreviewed `wip:` commit on top of claude/3.10-windows and is pushed. None has been gated or reviewed. Next agent: per branch, finish its findings, run cargo test + build (TS: the four gates), get a senior review, then merge into claude/3.10-windows one at a time.
+  - `claude/fix-ipc`: vscode-ipc subscription leak, decode depth limit, double decode, stack:null, header error, duplicate request id.
+  - `claude/fix-core`: lib.rs nav guard, Dock Quit veto, env vars_os, vscode_hello profile, win32/mobile leftovers.
+  - `claude/fix-boot`: launch.rs lock + timeout, path normalize, async vscode-file protocol, allowed roots, ACAO, shell_env.
+  - `claude/fix-hostsvc`: url.rs prompt, killProcess pid, pbcopy LANG, trash NsFileManager, triggerPaste, openWindow non-file, open `--`.
+  - `claude/fix-files`: read clamp/overflow, trash method, EXDEV rename, workspaces SQLite off main thread, cfg leftovers.
+  - `claude/fix-lifecycle`: ask_all quit race, menu with no window, logger/keyboard comments.
+  - `claude/fix-procs`: pty on_start after crash, restart cap, writer thread, ext host pid reuse, stale sockets.
+  - `claude/fix-storage`: 3.12 onDidChangeStorage broadcast (W52).
+  - `claude/fix-ts`: R6 findings (Copilot walkthrough, About dialog, chat leftovers, restored tests, branding).
+- Worktrees for these branches: `.claude/worktrees/fix-<name>`. Agent worktrees can't `git reset --hard` (a hook blocks it), so the lead creates them with `git worktree add .claude/worktrees/fix-x -b claude/fix-x claude/3.10-windows`.
+- Not done: the Cloudflare `security-audit` skill run was stopped before it finished (R5 is a manual audit against the same checklist). `cargo audit` / `pnpm audit` have not been run.
+- Housekeeping: drop the stale stash "wip: telemetry/experiments strip" and prune about 70 finished agent worktrees and branches (owner OK first).
 
 ## Template for "Now" (copy, fill every line)
 
