@@ -116,6 +116,15 @@ export class LocalTerminalBackend extends BaseTerminalBackend implements ITermin
 		mark('code/terminal/willConnectPtyHost');
 		const proxy = this._localPtyService;
 
+		// Like ptyHostService.ts: send the setting at host start and on change
+		const refreshIgnoreProcessNames = () => proxy.refreshIgnoreProcessNames?.(this._configurationService.getValue<string[]>(TerminalSettingId.IgnoreProcessNames));
+		store.add(this._configurationService.onDidChangeConfiguration(e => {
+			if (e.affectsConfiguration(TerminalSettingId.IgnoreProcessNames)) {
+				refreshIgnoreProcessNames();
+			}
+		}));
+		refreshIgnoreProcessNames();
+
 		// Attach process listeners
 		store.add(proxy.onProcessData(e => this._ptys.get(e.id)?.handleData(e.event)));
 		store.add(proxy.onDidChangeProperty(e => this._ptys.get(e.id)?.handleDidChangeProperty(e.property)));
