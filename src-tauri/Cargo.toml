@@ -7,7 +7,6 @@ license.workspace = true
 
 [lib]
 name = "tenacity_lib"
-crate-type = ["staticlib", "cdylib", "rlib"]
 
 [build-dependencies]
 tauri-build = { version = "2", features = [] }
@@ -32,6 +31,10 @@ tokio = { version = "1", features = ["time"] }
 
 [target.'cfg(unix)'.dependencies]
 libc = "0.2.191"
+
+[target.'cfg(target_os = "macos")'.dependencies]
+# Same version tao locks; for the Dock Quit hook in lib.rs.
+objc2 = "0.6.5"
 
 [dev-dependencies]
 tokio = { version = "1", features = ["macros", "rt"] }

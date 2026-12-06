@@ -188,7 +188,7 @@ pub fn vscode_hello(window: WebviewWindow, windows: State<'_, Windows>, main: St
 	server.register("workspaces", workspaces);
 	server.register("nativeHost", Arc::new(crate::services::native_host::Channel(native_host.inner().clone())));
 	server.register("localFilesystem", Arc::new(crate::services::files::Channel::default()));
-	server.register("userDataProfiles", Arc::new(crate::services::profiles::Channel::new(main.window_config(id, folder.as_deref(), false)["profiles"]["profile"].clone())));
+	server.register("userDataProfiles", Arc::new(crate::services::profiles::Channel::new(main.profile())));
 	server.register("keyboardLayout", Arc::new(crate::services::keyboard_layout::Channel(window.app_handle().clone())));
 	server.register("menubar", Arc::new(crate::services::menubar::Channel(menubar.inner().clone())));
 	server.register("localPty", pty.inner().clone());
@@ -231,6 +231,33 @@ pub fn vscode_send(app: tauri::AppHandle, channel: String, args: Vec<serde_json:
 		// Debug builds only: the preload forwards console errors here (W28).
 		"vscode:rendererLog" => eprintln!("[renderer] {}", args.iter().map(|a| a.as_str().map_or_else(|| a.to_string(), str::to_owned)).collect::<Vec<_>>().join(" ")),
 		_ => eprintln!("Tenacity: ignoring IPC message on unported channel '{channel}' {args:?}"),
+	}
+}
+
+impl Main {
+	/// The default profile (profiles UI is stripped): `toUserDataProfile` in userDataProfile.ts.
+	/// Built alone so `vscode_hello` doesn't pay for the whole window config (it walks `out/` in dev).
+	pub fn profile(&self) -> serde_json::Value {
+		let user = self.user_data_dir.join("User");
+		let file_uri = crate::window_config::file_uri;
+		serde_json::json!({
+			"id": "__default__profile__",
+			"name": "Default",
+			"isDefault": true,
+			"location": file_uri(&user),
+			"globalStorageHome": file_uri(&user.join("globalStorage")),
+			"settingsResource": file_uri(&user.join("settings.json")),
+			"keybindingsResource": file_uri(&user.join("keybindings.json")),
+			"tasksResource": file_uri(&user.join("tasks.json")),
+			"snippetsHome": file_uri(&user.join("snippets")),
+			"promptsHome": file_uri(&user.join("prompts")),
+			// Upstream (node/userDataProfile.ts): `<extensionsPath>/extensions.json`, extensionsPath = ~/<dataFolderName>/extensions.
+			"extensionsResource": file_uri(&dirs::home_dir().unwrap_or_default().join(self.product["dataFolderName"].as_str().unwrap_or_default()).join("extensions/extensions.json")),
+			"mcpResource": file_uri(&user.join("mcp.json")),
+			"languageModelsResource": file_uri(&user.join("chatLanguageModels.json")),
+			"agentPluginsHome": file_uri(&user.join("agent-plugins")),
+			"cacheHome": file_uri(&self.user_data_dir.join("CachedProfilesData/__default__profile__")),
+		})
 	}
 }
 
@@ -329,3 +356,4 @@ mod tests {
 		assert_eq!(*seen_b.lock().unwrap(), ["2"]);
 	}
 }
+

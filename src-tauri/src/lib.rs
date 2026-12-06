@@ -28,9 +28,10 @@ fn app_root() -> PathBuf {
 /// What `window.vscode.process` reports before the window config arrives.
 fn boot_info(app_root: &std::path::Path) -> serde_json::Value {
 	serde_json::json!({
-		"platform": match std::env::consts::OS { "macos" => "darwin", "windows" => "win32", os => os },
+		"platform": "darwin", // shortcut: macOS only, map the other OS names when Windows starts
 		"arch": node_arch(),
-		"env": std::env::vars().collect::<std::collections::HashMap<_, _>>(),
+		// vars_os: `vars()` panics on a non-Unicode variable.
+		"env": std::env::vars_os().map(|(k, v)| (k.to_string_lossy().into_owned(), v.to_string_lossy().into_owned())).collect::<std::collections::HashMap<_, _>>(),
 		"execPath": std::env::current_exe().ok(),
 		"appRoot": app_root,
 		// No `electron` key, on purpose: platform.ts then treats us as native but not Electron.
@@ -58,12 +59,17 @@ pub fn open_window(app: &AppHandle, folder: Option<PathBuf>) -> tauri::Result<St
 	let preload = PRELOAD.replace("__TENACITY_BOOT__", &boot_info(&main.app_root).to_string());
 	let (handle, l) = (app.clone(), label.clone());
 	// Runs inline when already on the main thread (setup), else queued on the event loop.
-	app.run_on_main_thread(move || {
+	let queued = app.run_on_main_thread(move || {
 		let builder = WebviewWindowBuilder::new(&handle, &l, WebviewUrl::CustomProtocol(url))
 			.title("Tenacity OSS")
 			.inner_size(1200.0, 800.0)
 			.min_inner_size(400.0, 270.0)
-			.initialization_script(&preload);
+			.initialization_script(&preload)
+			// Upstream app.ts `will-navigate` / `setWindowOpenHandler`: the window never leaves the workbench,
+			// so no other page gets the preload (and with it the environment).
+			// shortcut: wry gives no frame info, so this also filters iframes; allow the webview origin here with W14.
+			.on_navigation(|url| url.scheme() == "vscode-file")
+			.on_new_window(|_, _| tauri::webview::NewWindowResponse::Deny);
 		#[cfg(target_os = "macos")]
 		let builder = builder.title_bar_style(tauri::TitleBarStyle::Overlay).hidden_title(true);
 		match builder.build() {
@@ -73,7 +79,11 @@ pub fn open_window(app: &AppHandle, folder: Option<PathBuf>) -> tauri::Result<St
 				handle.state::<ipc::Windows>().remove(&l);
 			}
 		}
-	})?;
+	});
+	if let Err(e) = queued {
+		app.state::<ipc::Windows>().remove(&label);
+		return Err(e);
+	}
 	Ok(label)
 }
 
@@ -93,7 +103,6 @@ pub fn focus(app: &AppHandle, label: &str) -> tauri::Result<()> {
 	Ok(())
 }
 
-#[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
 	if window_config::DEV {
 		// SAFETY: no other threads exist yet. Like upstream's scripts/code.sh, so the workbench and
@@ -146,6 +155,8 @@ pub fn run() {
 			}
 		})
 		.setup(move |app| {
+			#[cfg(target_os = "macos")]
+			dock_quit::install(app.handle());
 			app.manage(services::native_host::NativeHost::new(app.handle().clone()));
 			app.manage(services::menubar::Menubar::new(app.handle().clone()));
 			app.on_menu_event(|app, event| app.state::<std::sync::Arc<services::menubar::Menubar>>().on_click(event.id().as_ref()));
@@ -183,4 +194,47 @@ pub fn run() {
 				services::lifecycle::on_exit_requested(app, code, &api);
 			}
 		});
+}
+
+/// Dock Quit, logout, shutdown and AppleScript `quit` go through `-[NSApp terminate:]`. tao's delegate
+/// has no `applicationShouldTerminate:`, so AppKit would terminate at once and skip the unsaved-changes
+/// veto. This adds the method: it cancels the terminate and asks for `app.exit(0)`, which runs the veto
+/// (`ExitRequested`, lifecycle.rs) and then stops the event loop (tao uses `NSApp.stop`, not `terminate:`).
+// shortcut: macOS only, tao has no applicationShouldTerminate:
+#[cfg(target_os = "macos")]
+mod dock_quit {
+	use std::sync::OnceLock;
+
+	use objc2::runtime::{AnyClass, AnyObject, Imp, Sel};
+	use objc2::{class, msg_send, sel};
+
+	static APP: OnceLock<tauri::AppHandle> = OnceLock::new();
+	const NS_TERMINATE_CANCEL: usize = 0;
+
+	extern "C-unwind" fn should_terminate(_this: &AnyObject, _cmd: Sel, _sender: *mut AnyObject) -> usize {
+		if let Some(app) = APP.get() {
+			app.exit(0);
+		}
+		NS_TERMINATE_CANCEL
+	}
+
+	pub fn install(app: &tauri::AppHandle) {
+		if APP.set(app.clone()).is_err() {
+			return;
+		}
+		let Some(class) = AnyClass::get(c"TaoAppDelegateParent") else {
+			eprintln!("Tenacity: tao's app delegate class is missing; Dock Quit skips the unsaved-changes check");
+			return;
+		};
+		// SAFETY: the signature matches `- (NSApplicationTerminateReply)applicationShouldTerminate:(NSApplication *)sender`
+		// (NSUInteger return, "Q@:@"). Runs on the main thread in setup.
+		unsafe {
+			let imp: Imp = std::mem::transmute(should_terminate as extern "C-unwind" fn(_, _, _) -> _);
+			objc2::ffi::class_addMethod(class as *const AnyClass as *mut AnyClass, sel!(applicationShouldTerminate:), imp, c"Q@:@".as_ptr());
+			// AppKit may cache which delegate methods exist when the delegate is set: set it again.
+			let ns_app: *mut AnyObject = msg_send![class!(NSApplication), sharedApplication];
+			let delegate: *mut AnyObject = msg_send![ns_app, delegate];
+			let _: () = msg_send![ns_app, setDelegate: delegate];
+		}
+	}
 }
