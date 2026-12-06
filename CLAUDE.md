@@ -241,7 +241,7 @@ deleted feature leaves a win32/linux-only branch behind, delete that branch too.
 **The prioritized work list is `docs/ROADMAP.md`. Do its lowest unfinished level first.**
 How to add a Rust channel in detail: `src-tauri/src/services/README.md`.
 
-Status as of 2026-12-05 (details per step in `docs/PLAN.md`):
+Status as of 2026-12-06 (details per step in `docs/PLAN.md`):
 - **Done:** steps 1, 2 and 5 (gate 2.9); **step 3 (strip)** and **step 4 (branding)**; all of ROADMAP Level 1;
   step 5.1 (`vscode:windowConfig`, `vscode:fetchShellEnv`); step 5.2 (`logger`, `storage`, `localFilesystem`);
   ROADMAP 2.1-2.7 (2026-12-05): tracer on the stripped workbench, `nativeHost` startup methods
@@ -250,8 +250,8 @@ Status as of 2026-12-05 (details per step in `docs/PLAN.md`):
   `NotImplemented` lines. Gates at the last run: typecheck 0, layers OK, compile OK, test-node only the 14
   known "Extension Gallery Service" failures, cargo test 26 passed.
 - **Level 2 done:** ROADMAP 2.9 gate passed 2026-12-05 (owner by hand: edit, save, quit, reopen).
-- **Level 3 progress (2026-12-06):** 3.1-3.9 code done and reviewed (3.6 is Codex's); owner checks pending in the AUDIT "Step 6 checklist"; 3.8/3.9 are tested after Level 8 packaging. **Next task: 3.10 multiple windows**, then 3.11. Manual GUI gates go to the owner: scripted keystrokes don't
-  reach the webview.
+- **Level 3 progress (2026-12-06):** 3.1-3.10 code done and reviewed (3.6 is Codex's). 3.10 multiple windows is on `claude/3.10-windows` and is merged into the main line only after the owner's 9 hand checks in `docs/HANDOFF.md` pass. Owner checks pending in the AUDIT "Step 6 checklist" (3.11); 3.8/3.9 are tested after Level 8 packaging. New item 3.12 (storage broadcast between windows) is open. Manual GUI gates go to the owner: scripted keystrokes don't reach the webview.
+- **Level 4 progress (2026-12-06):** done and reviewed: 4.1 slice 1 (Rust MessagePort broker, W50), 4.2a (`extensionHostStarter` channel, not registered yet), 4.3 (Node port shim), 4.4 (pty host under Node plus the `localPty` channel, W48) and 4.5 (file watcher in Rust). **Next task: 4.2b** (register `extensionHostStarter` and give the extension host its MessagePort), then the 4.6 gate. Gates on `bcb01b0f`: typecheck 0, layers OK, compile OK, test-node 10,379 passing plus the 14 known failures, cargo test 74+11, build 0 warnings, tracer 0 `NotImplemented`.
 - **Dead-code cleanup done (2026-12-05, owner's request):** Settings Sync leftovers, 13 built-in extensions,
   Markdown rich-link cards + `linkPresentation` API, policy plumbing + `PolicyConfiguration`, Copilot mission
   control, agents window, sessions-window mode. Gates after it: typecheck 0, layers OK, compile OK, test-node
@@ -314,9 +314,8 @@ Read the log:
   port it if the workbench needs it.
 - To see the window yourself, Safari → Develop → (this Mac) → Tenacity opens the Web Inspector.
 
-**Next up:** Level 3 (step 5 is done). Channels now in Rust: `logger`, `storage`,
-`localFilesystem`, `nativeHost`, `userDataProfiles`, `workspaces`, `keyboardLayout`, `menubar`
-(registered in `src-tauri/src/ipc.rs` -> `vscode_hello`). Add a missing method when the tracer names it.
+**Next up:** ROADMAP 4.2b (step 5 is done). The channels now in Rust are the ones registered in
+`src-tauri/src/ipc.rs` -> `vscode_hello`. Add a missing method when the tracer names it.
 
 ### How a Rust channel is added (pattern to copy)
 1. Read the upstream TS **client** to see exactly which commands and events it sends.
