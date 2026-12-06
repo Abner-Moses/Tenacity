@@ -255,6 +255,7 @@ impl NativeHost {
 		Ok(match command {
 			// Windows
 			"getWindowCount" => json!(windows.count()),
+			// shortcut: dirty is always false until setDocumentEdited is ported (W29).
 			"getWindows" => Json::Array(open().map(|(id, w)| json!({ "id": id, "workspace": windows.folder(w.label()).and_then(|f| crate::window_config::workspace(&f)), "title": w.title().unwrap_or_default(), "dirty": false })).collect()),
 			"getActiveWindowId" => open().find(|(_, w)| w.is_focused().unwrap_or(false)).map_or(Json::Null, |(id, _)| json!(id)),
 			"openWindow" => none(self.open_window(&window()?, args)?),
@@ -356,8 +357,12 @@ impl NativeHost {
 			"getProcessId" => json!(std::process::id()),
 			"killProcess" => {
 				let signal = if str_arg(2) == "SIGKILL" { libc::SIGKILL } else { libc::SIGTERM };
-				// SAFETY: kill(2) only sends a signal; the pid comes from the workbench.
-				unsafe { libc::kill(arg(1).as_i64().unwrap_or(0) as libc::pid_t, signal) };
+				// pid 0 or -1 would signal our own process group or every process of the user.
+				let pid = positive_pid(&arg(1)).ok_or_else(|| CallError::message("invalid pid"))?;
+				// SAFETY: kill(2) only sends a signal.
+				if unsafe { libc::kill(pid, signal) } == -1 {
+					return Err(CallError::message(std::io::Error::last_os_error().to_string()));
+				}
 				Json::Null
 			}
 
@@ -380,14 +385,30 @@ impl NativeHost {
 			"pickWorkspaceAndOpen" => self.pick_and_open(&window()?, &arg(1), false, false, Some("code-workspace"))?,
 
 			// Shell (macOS `open`)
-			"openExternal" => json!(std::process::Command::new("open").arg(str_arg(1)).status().is_ok_and(|s| s.success())),
-			"showItemInFolder" => none(drop(std::process::Command::new("open").arg("-R").arg(str_arg(1)).status())),
-			"moveItemToTrash" => none(trash::delete(str_arg(1)).map_err(|e| CallError::message(e.to_string()))?),
+			// Like Electron's shell.openExternal, only a URL (with a scheme) opens; a parsed URL never starts with `-`.
+			"openExternal" => {
+				let url = tauri::Url::parse(&str_arg(1)).map_err(|e| CallError::message(e.to_string()))?;
+				json!(std::process::Command::new("open").arg(url.as_str()).status().is_ok_and(|s| s.success()))
+			}
+			"showItemInFolder" => {
+				let path = str_arg(1);
+				if !Path::new(&path).is_absolute() {
+					return Err(CallError::message(format!("not an absolute path: {path}")));
+				}
+				none(drop(std::process::Command::new("open").arg("-R").arg(path).status()))
+			}
+			// NSFileManager like Electron's shell.trashItem; the default (Finder via osascript) needs Automation permission.
+			"moveItemToTrash" => {
+				use trash::macos::{DeleteMethod, TrashContextExtMacos};
+				let mut trash = trash::TrashContext::new();
+				trash.set_delete_method(DeleteMethod::NsFileManager);
+				none(trash.delete(str_arg(1)).map_err(|e| CallError::message(e.to_string()))?)
+			}
 
 			// Clipboard: macOS pasteboard via pbcopy/pbpaste. shortcut: plain text only.
 			"readClipboardText" => json!(pbpaste()),
 			"writeClipboardText" => none(pbcopy(&str_arg(1))?),
-			"triggerPaste" => Json::Null,
+			"triggerPaste" => none(self.app.run_on_main_thread(trigger_paste).map_err(err)?),
 			"readClipboardFindText" => json!(String::from_utf8_lossy(self.buffers.lock().unwrap().get(FIND).map_or(&[][..], |b| b))),
 			"writeClipboardFindText" => none(drop(self.buffers.lock().unwrap().insert(FIND.into(), str_arg(1).into_bytes()))),
 			"hasClipboard" => json!(self.buffers.lock().unwrap().contains_key(&str_arg(1))),
@@ -528,11 +549,15 @@ fn open_request(args: &[Json]) -> Option<OpenRequest> {
 	};
 	let flag = |name: &str| options.and_then(|o| o[name].as_bool()).unwrap_or(false);
 	let path = |item: &Json, key: &str| super::file_path(&item[key]).ok();
-	let workspaces = to_open.iter().filter_map(|i| path(i, "folderUri").or_else(|| path(i, "workspaceUri"))).collect();
-	let files = to_open.iter().filter_map(|i| path(i, "fileUri")).collect();
+	let workspaces: Vec<PathBuf> = to_open.iter().filter_map(|i| path(i, "folderUri").or_else(|| path(i, "workspaceUri"))).collect();
+	let files: Vec<PathBuf> = to_open.iter().filter_map(|i| path(i, "fileUri")).collect();
 	// Upstream: an empty window is new unless `forceReuseWindow`; folders reuse the window unless `forceNewWindow` / `preferNewWindow`.
 	// shortcut: window.openFoldersInNewWindow setting is ignored, read it if users ask
 	let new_window = !flag("forceReuseWindow") && (to_open.is_empty() || flag("forceNewWindow") || flag("preferNewWindow"));
+	// Upstream opens nothing when no entry is a URI it can open (e.g. only virtual-FS folders).
+	if !to_open.is_empty() && workspaces.is_empty() && files.is_empty() {
+		return None;
+	}
 	Some(OpenRequest { workspaces, files, new_window })
 }
 
@@ -654,14 +679,40 @@ fn color_scheme(theme: tauri::Theme) -> Json {
 	json!({ "dark": theme == tauri::Theme::Dark, "highContrast": false })
 }
 
+fn positive_pid(pid: &Json) -> Option<libc::pid_t> {
+	pid.as_i64().filter(|p| *p > 0).and_then(|p| libc::pid_t::try_from(p).ok())
+}
+
+/// Electron's `webContents.paste()`: `[NSApp sendAction:@selector(paste:) to:nil from:nil]`, which the
+/// key window's first responder (the focused WKWebView) handles like Edit > Paste. Main thread only.
+// shortcut: macOS only, raw libobjc calls (no objc crate in the tree).
+fn trigger_paste() {
+	use std::ffi::{c_char, c_void};
+	type Id = *mut c_void;
+	#[link(name = "objc")]
+	unsafe extern "C" {
+		fn objc_getClass(name: *const c_char) -> Id;
+		fn sel_registerName(name: *const c_char) -> Id;
+		fn objc_msgSend();
+	}
+	// SAFETY: objc_msgSend is cast to each message's exact signature; NSApplication exists in a Tauri app.
+	unsafe {
+		let send: unsafe extern "C" fn(Id, Id) -> Id = std::mem::transmute(objc_msgSend as unsafe extern "C" fn());
+		let send_action: unsafe extern "C" fn(Id, Id, Id, Id, Id) -> i8 = std::mem::transmute(objc_msgSend as unsafe extern "C" fn());
+		let app = send(objc_getClass(c"NSApplication".as_ptr()), sel_registerName(c"sharedApplication".as_ptr()));
+		send_action(app, sel_registerName(c"sendAction:to:from:".as_ptr()), sel_registerName(c"paste:".as_ptr()), std::ptr::null_mut(), std::ptr::null_mut());
+	}
+}
+
+// LANG: an app started from Finder has none, and pbcopy/pbpaste then use MacRoman instead of UTF-8.
 fn pbpaste() -> String {
-	std::process::Command::new("pbpaste").output().map(|o| String::from_utf8_lossy(&o.stdout).into_owned()).unwrap_or_default()
+	std::process::Command::new("pbpaste").env("LANG", "en_US.UTF-8").output().map(|o| String::from_utf8_lossy(&o.stdout).into_owned()).unwrap_or_default()
 }
 
 fn pbcopy(text: &str) -> Result<(), CallError> {
 	use std::io::Write;
 	let fail = |e: std::io::Error| CallError::message(e.to_string());
-	let mut child = std::process::Command::new("pbcopy").stdin(std::process::Stdio::piped()).spawn().map_err(fail)?;
+	let mut child = std::process::Command::new("pbcopy").env("LANG", "en_US.UTF-8").stdin(std::process::Stdio::piped()).spawn().map_err(fail)?;
 	child.stdin.take().unwrap().write_all(text.as_bytes()).map_err(fail)?;
 	child.wait().map_err(fail)?;
 	Ok(())
@@ -696,6 +747,15 @@ mod tests {
 		assert!(open_request(&[json!(1), to_open.clone(), json!({ "forceNewWindow": true })]).unwrap().new_window);
 		assert!(open_request(&[json!(1), to_open.clone(), json!({ "preferNewWindow": true })]).unwrap().new_window);
 		assert!(!open_request(&[json!(1), to_open, json!({ "forceNewWindow": true, "forceReuseWindow": true })]).unwrap().new_window);
+		assert_eq!(open_request(&[json!(1), json!([{ "folderUri": { "scheme": "vscode-remote", "path": "/r" } }]), json!({})]), None, "only unopenable URIs: nothing");
+	}
+
+	#[test]
+	fn positive_pid_refuses_group_and_broadcast_pids() {
+		assert_eq!(positive_pid(&json!(42)), Some(42));
+		for bad in [json!(0), json!(-1), json!(null), json!("42"), json!(1u64 << 40)] {
+			assert_eq!(positive_pid(&bad), None, "{bad}");
+		}
 	}
 
 	#[test]

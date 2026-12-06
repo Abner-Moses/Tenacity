@@ -6,6 +6,7 @@
 
 use std::collections::VecDeque;
 use std::future::Future;
+use std::path::Path;
 use std::sync::Mutex;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::Duration;
@@ -14,9 +15,11 @@ use futures::future::{BoxFuture, FutureExt};
 use percent_encoding::percent_decode_str;
 use serde_json::{Value as Json, json};
 use tauri::{AppHandle, Manager, Url};
+use tauri_plugin_dialog::{DialogExt, MessageDialogButtons, MessageDialogKind};
 use vscode_ipc::{CallError, ServerChannel, Value};
 
 use crate::ipc::Windows;
+use crate::window_config::Main;
 
 /// Upstream gives up after 10 retries, 500 ms apart.
 const RETRIES: u32 = 10;
@@ -104,8 +107,19 @@ fn file_url(authority: &str, path: &str) -> Option<Url> {
 	Url::from_file_path(path).ok()
 }
 
+/// upstream `shouldBlockOpenable`: the warning shown before a `tenacity://file/...` link opens a local path.
+fn confirm_open_message(path: &Path, product: &str) -> String {
+	let what = if path.extension().is_some_and(|e| e == "code-workspace") { "this workspace file" } else { "this file or folder" };
+	format!(
+		"An external application wants to open '{}' in {product}. Do you want to open {what}?\n\nIf you did not initiate this request, it may represent an attempted attack on your system. Unless you took an explicit action to initiate this request, you should press 'No'",
+		path.display()
+	)
+}
+
 /// Queues `urls` and sends them if the workbench has connected (else `vscode_hello` flushes).
-/// `tenacity://file/...` links open the file directly instead.
+/// `tenacity://file/...` links open the file directly instead, after the user says Yes.
+// shortcut: always asks; `security.promptForLocalFileProtocolHandling` is not read and the dialog has no
+// "Allow opening local paths without asking" checkbox (tauri-plugin-dialog has none). Read the setting if users ask.
 pub fn handle(app: &AppHandle, urls: impl IntoIterator<Item = Url>) {
 	let (files, urls): (Vec<_>, Vec<_>) = urls
 		.into_iter()
@@ -113,9 +127,20 @@ pub fn handle(app: &AppHandle, urls: impl IntoIterator<Item = Url>) {
 		.partition(|(f, _)| f.is_some());
 	app.state::<Urls>().queue.lock().unwrap().extend(urls.into_iter().map(|(_, u)| (u, 0)));
 	flush(app);
-	let files: Vec<Url> = files.into_iter().filter_map(|(f, _)| f).collect();
-	if !files.is_empty() {
-		crate::services::open_files::open_urls(app, &files);
+	let product = app.state::<Main>().product["nameShort"].as_str().unwrap_or("Tenacity OSS").to_owned();
+	for file in files.into_iter().filter_map(|(f, _)| f) {
+		let Ok(path) = file.to_file_path() else { continue };
+		let app = app.clone();
+		// Non-blocking `show`: this runs on the main thread (RunEvent::Opened), where blocking_show would deadlock.
+		app.dialog()
+			.message(confirm_open_message(&path, &product))
+			.kind(MessageDialogKind::Warning)
+			.buttons(MessageDialogButtons::OkCancelCustom("Yes".into(), "No".into()))
+			.show(move |yes| {
+				if yes {
+					crate::services::open_files::open_urls(&app, &[file]);
+				}
+			});
 	}
 }
 
@@ -165,6 +190,13 @@ impl ServerChannel for Channel {
 #[cfg(test)]
 mod tests {
 	use super::*;
+
+	#[test]
+	fn confirm_open_message_names_workspaces() {
+		let ws = confirm_open_message(Path::new("/x/a.code-workspace"), "P");
+		assert!(ws.starts_with("An external application wants to open '/x/a.code-workspace' in P. Do you want to open this workspace file?"), "{ws}");
+		assert!(confirm_open_message(Path::new("/x/repo"), "P").contains("open this file or folder?"));
+	}
 
 	#[test]
 	fn converts_url_to_uri_components() {
