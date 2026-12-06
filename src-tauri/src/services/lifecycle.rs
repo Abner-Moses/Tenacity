@@ -67,11 +67,21 @@ impl Lifecycle {
 		}
 	}
 
-	fn expect(&self, label: &str) -> (u64, oneshot::Receiver<bool>) {
+	/// Registers a reply wait for `label`; `None` when it is not ready. The check and the insert share the
+	/// `ready` lock, so a `reset` either runs first (None) or drops this wait afterwards.
+	fn expect(&self, label: &str) -> Option<(u64, oneshot::Receiver<bool>)> {
+		let ready = self.ready.lock().unwrap();
+		if !ready.contains(label) {
+			return None;
+		}
 		let token = self.next_token.fetch_add(1, Ordering::SeqCst);
 		let (tx, rx) = oneshot::channel();
 		self.pending.lock().unwrap().insert(token, (label.to_owned(), tx));
-		(token, rx)
+		Some((token, rx))
+	}
+
+	pub fn is_exiting(&self) -> bool {
+		self.exiting.load(Ordering::SeqCst)
 	}
 
 	pub fn set_ready(&self, label: &str, ready: bool) {
@@ -139,10 +149,7 @@ pub fn start(app: &AppHandle, reason: Reason, target: Option<String>, then: impl
 /// reloading since the round began) is skipped as "no veto", like upstream `doUnload`.
 async fn ask_all(lifecycle: &Lifecycle, labels: &[String], reason: Reason, send: impl Fn(&str, serde_json::Value)) -> bool {
 	for label in labels {
-		if !lifecycle.ready.lock().unwrap().contains(label) {
-			continue;
-		}
-		let (token, rx) = lifecycle.expect(label);
+		let Some((token, rx)) = lifecycle.expect(label) else { continue };
 		send(label, json!({ "channel": "vscode:onBeforeUnload", "args": [{ "okChannel": format!("vscode:ok{token}"), "cancelChannel": format!("vscode:cancel{token}"), "reason": reason as u8 }] }));
 		// No timeout here, like upstream: the workbench may be showing a dialog.
 		// A dropped reply (the window reset mid-ask) counts as a veto.
@@ -151,10 +158,7 @@ async fn ask_all(lifecycle: &Lifecycle, labels: &[String], reason: Reason, send:
 		}
 	}
 	for label in labels {
-		if !lifecycle.ready.lock().unwrap().contains(label) {
-			continue;
-		}
-		let (token, rx) = lifecycle.expect(label);
+		let Some((token, rx)) = lifecycle.expect(label) else { continue };
 		send(label, json!({ "channel": "vscode:onWillUnload", "args": [{ "replyChannel": format!("vscode:reply{token}"), "reason": reason as u8 }] }));
 		// shortcut: 5 s cap per window on onWillUnload so a hung renderer can't block quitting; upstream waits forever.
 		// A renderer that is gone (crashed page) must not keep the app from closing.
@@ -188,7 +192,7 @@ pub fn on_close_requested(app: &AppHandle, label: &str, api: &tauri::CloseReques
 
 /// From `RunEvent::ExitRequested`: Cmd+Q, `app.exit` (`code` set) and the last window closing (`code` None) land here.
 pub fn on_exit_requested(app: &AppHandle, code: Option<i32>, api: &tauri::ExitRequestApi) {
-	if app.state::<Lifecycle>().exiting.load(Ordering::SeqCst) {
+	if app.state::<Lifecycle>().is_exiting() {
 		return;
 	}
 	if app.webview_windows().is_empty() {
@@ -247,7 +251,8 @@ mod tests {
 	fn resolve_answers_once_and_ignores_unknown() {
 		let lifecycle = Lifecycle::default();
 		lifecycle.resolve("vscode:ok99");
-		let (token, mut rx) = lifecycle.expect("w1");
+		lifecycle.set_ready("w1", true);
+		let (token, mut rx) = lifecycle.expect("w1").unwrap();
 		lifecycle.resolve(&format!("vscode:cancel{token}"));
 		lifecycle.resolve(&format!("vscode:ok{token}"));
 		assert_eq!(rx.try_recv(), Ok(Some(false)));
@@ -258,8 +263,8 @@ mod tests {
 		let lifecycle = Lifecycle::default();
 		lifecycle.set_ready("w1", true);
 		lifecycle.set_ready("w2", true);
-		let (t1, mut rx1) = lifecycle.expect("w1");
-		let (_, rx2) = lifecycle.expect("w2");
+		let (t1, mut rx1) = lifecycle.expect("w1").unwrap();
+		let (_, rx2) = lifecycle.expect("w2").unwrap();
 		lifecycle.reset("w2");
 		// Same handling as `start`: a dropped reply counts as a veto.
 		assert!(!futures::executor::block_on(rx2).unwrap_or(false));
@@ -292,6 +297,15 @@ mod tests {
 		assert!(agreed);
 		lifecycle.busy.lock().unwrap().retain(|l| !ask.contains(l));
 		assert!(lifecycle.busy.lock().unwrap().is_empty());
+	}
+
+	#[test]
+	fn expect_after_reset_registers_nothing() {
+		let lifecycle = Lifecycle::default();
+		lifecycle.set_ready("w1", true);
+		lifecycle.reset("w1");
+		assert!(lifecycle.expect("w1").is_none());
+		assert!(lifecycle.pending.lock().unwrap().is_empty());
 	}
 
 	#[test]

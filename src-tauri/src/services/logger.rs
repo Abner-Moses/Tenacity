@@ -44,8 +44,8 @@ impl Channel {
 				let _ = file.write_all(out.as_bytes());
 			}
 			"consoleLog" => eprintln!("{}", arg[1]),
-			// shortcut: these only update main's logger registry, which feeds the events below to
-			// *other* windows. One window, so nothing to do; port the registry with multi-window.
+			// shortcut: upstream keeps a logger registry in main that shares log level and visibility
+			// changes between windows; without it a change applies only to the window that made it. Port it if that matters.
 			"setLogLevel" | "setVisibility" | "registerLogger" | "deregisterLogger" => {}
 			_ => return Err(CallError::message(format!("Call not found: {command}"))),
 		}

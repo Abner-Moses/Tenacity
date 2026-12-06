@@ -52,12 +52,23 @@ impl Menubar {
 			self.app.exit(0);
 			return;
 		}
+		// The app outlives its last window (macOS): a workbench item clicked then opens a window first, like upstream.
+		if ![ID_PREFIX, KEYBINDING_PREFIX, OPEN_PREFIX, FILE_PREFIX].iter().any(|p| id.starts_with(p)) {
+			return;
+		}
+		let Some(label) = self.app.state::<crate::ipc::Windows>().focused() else {
+			// shortcut: the clicked action is not replayed in the new window (no queue for events sent
+			// before its workbench connects), except Open Recent folders, which open in it; add a queue if users miss it.
+			let folder = id.strip_prefix(OPEN_PREFIX).map(Into::into);
+			if let Err(e) = crate::open_window(&self.app, folder) {
+				eprintln!("Tenacity: cannot open a window: {e}");
+			}
+			return;
+		};
 		// Upstream main opens recent entries itself: the window that has it open, else the focused window.
 		if let Some(path) = id.strip_prefix(OPEN_PREFIX) {
-			if let Some(label) = self.app.state::<crate::ipc::Windows>().focused() {
-				if let Err(e) = self.app.state::<Arc<crate::services::native_host::NativeHost>>().open_in(&label, path.into(), true) {
-					eprintln!("Tenacity: cannot open recent: {e}");
-				}
+			if let Err(e) = self.app.state::<Arc<crate::services::native_host::NativeHost>>().open_in(&label, path.into(), true) {
+				eprintln!("Tenacity: cannot open recent: {e}");
 			}
 			return;
 		}
@@ -251,7 +262,7 @@ impl ServerChannel for Channel {
 	fn call(&self, _ctx: &str, command: &str, arg: Value) -> BoxFuture<'static, Result<Value, CallError>> {
 		let result = match command {
 			"updateMenubar" => {
-				self.0.update(arg.into_json()[1].clone());
+				self.0.update(arg.into_json()[1].take());
 				Ok(Value::Undefined)
 			}
 			_ => Err(CallError::message(format!("Call not found: {command}"))),

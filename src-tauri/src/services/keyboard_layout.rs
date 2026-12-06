@@ -153,7 +153,7 @@ impl ServerChannel for Channel {
 		match command {
 			"getKeyboardLayoutData" => {
 				let (tx, rx) = oneshot::channel();
-				// TIS is main-thread only on recent macOS (it aborts elsewhere).
+				// TIS must run on the main thread (Apple's rule; it may abort elsewhere). The test reads off it and passes, but the app must not rely on that.
 				if self.0.run_on_main_thread(move || { let _ = tx.send(read()); }).is_err() {
 					return ready(Err(CallError::message("Cannot read the keyboard layout"))).boxed();
 				}
