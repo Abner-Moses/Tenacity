@@ -2,7 +2,11 @@
 //! (`nodePtyHostStarter.ts`, `ChildProcessServer` over `process.send`). Rust owns the child and
 //! speaks Node's IPC to it: newline-delimited JSON on fd 3 (`NODE_CHANNEL_FD=3`,
 //! `NODE_CHANNEL_SERIALIZATION_MODE=json`), which is what `child_process.fork` sets up.
-//! The `localPty` channel bridge is slice 4.4b.
+//!
+//! `Channel` is the renderer's `localPty` channel (upstream: `PtyHostService` in the shared
+//! process). It forwards calls and events to the host's `ptyHost` channel. Each message is one
+//! `ChannelServer`/`ChannelClient` frame (crates/vscode-ipc), base64-encoded as a JSON string,
+//! exactly what `ipc.cp.ts` `Server` sends with `process.send`.
 
 use std::io::{BufRead, BufReader, Read, Write};
 use std::os::fd::AsRawFd;
@@ -10,10 +14,21 @@ use std::os::unix::net::UnixStream;
 use std::os::unix::process::CommandExt;
 use std::path::Path;
 use std::process::{Child, Command, Stdio};
-use std::sync::Mutex;
+use std::collections::HashMap;
+use std::path::PathBuf;
+use std::pin::Pin;
+use std::sync::atomic::{AtomicI32, Ordering};
 use std::sync::mpsc::{self, Receiver};
+use std::sync::{Arc, Mutex};
+use std::task::{Context, Poll};
 
+use base64::Engine as _;
+use base64::engine::general_purpose::STANDARD;
+use futures::channel::{mpsc as fmpsc, oneshot};
+use futures::future::{BoxFuture, FutureExt};
+use futures::stream::{Stream, StreamExt};
 use serde_json::Value;
+use vscode_ipc::{CallError, EventStream, Request, Response, ServerChannel, Value as Ipc};
 
 use super::node::{DANGEROUS_ENV, node_path};
 
@@ -41,9 +56,8 @@ impl Drop for PtyHost {
 }
 
 /// Run `out/bootstrap-fork.js --type=ptyHost` under Node, as `nodePtyHostStarter.ts` does.
-#[cfg_attr(test, allow(dead_code))] // only 4.4b calls it
 pub fn spawn(app_root: &Path) -> std::io::Result<PtyHost> {
-	// shortcut: logs go to a temp folder until the window's logsHome is plumbed through (4.4b).
+	// shortcut: logs go to a temp folder until the window's logsHome is plumbed through.
 	let logs = std::env::temp_dir().join("tenacity-ptyhost-logs");
 	let script = app_root.join("out/bootstrap-fork.js");
 	let args = [
@@ -128,6 +142,179 @@ fn spawn_node(args: &[String], env: &[(&str, &str)]) -> std::io::Result<PtyHost>
 	Ok(PtyHost { child, writer: Mutex::new(parent), receiver: Some(rx) })
 }
 
+const PTY_HOST: &str = "ptyHost";
+
+#[derive(Default)]
+struct State {
+	/// Frames sent before the host's `Initialize`; its `process.on('message')` is not attached yet.
+	outbox: Option<Vec<String>>,
+	calls: HashMap<i32, oneshot::Sender<Result<Ipc, CallError>>>,
+	events: HashMap<i32, fmpsc::UnboundedSender<Ipc>>,
+	dead: bool,
+}
+
+/// A client of the host's channels (upstream's `ChannelClient` over `ipc.cp.ts`).
+struct Client {
+	host: Mutex<PtyHost>,
+	next_id: AtomicI32,
+	state: Mutex<State>,
+}
+
+impl Client {
+	fn connect(mut host: PtyHost) -> Arc<Client> {
+		let receiver = host.receiver.take().expect("receiver not taken yet");
+		let client = Arc::new(Client { host: Mutex::new(host), next_id: AtomicI32::new(1), state: Mutex::new(State { outbox: Some(Vec::new()), ..State::default() }) });
+		let reader = client.clone();
+		std::thread::spawn(move || {
+			for message in receiver {
+				reader.handle(&message);
+			}
+			// The child exited: fail what is waiting; the next call starts a new host.
+			let mut state = reader.state.lock().unwrap();
+			state.dead = true;
+			state.calls.clear();
+			state.events.clear();
+		});
+		client
+	}
+
+	fn handle(&self, message: &Value) {
+		let Some(bytes) = message.as_str().and_then(|s| STANDARD.decode(s).ok()) else { return };
+		let Ok(response) = Response::decode(&bytes) else { return };
+		let mut state = self.state.lock().unwrap();
+		match response {
+			Response::Initialize => {
+				for line in state.outbox.take().unwrap_or_default() {
+					let _ = self.host.lock().unwrap().send(&Value::String(line));
+				}
+			}
+			Response::PromiseSuccess { id, data } => reply(&mut state, id, Ok(data)),
+			Response::PromiseError { id, error } => reply(&mut state, id, Err(CallError::Error(error))),
+			Response::PromiseErrorObj { id, data } => reply(&mut state, id, Err(CallError::Value(data))),
+			Response::EventFire { id, data } => {
+				if let Some(tx) = state.events.get(&id) {
+					let _ = tx.unbounded_send(data);
+				}
+			}
+		}
+	}
+
+	fn send(&self, request: &Request) {
+		let line = STANDARD.encode(request.encode());
+		let mut state = self.state.lock().unwrap();
+		match state.outbox.as_mut() {
+			Some(outbox) => outbox.push(line),
+			None => {
+				let _ = self.host.lock().unwrap().send(&Value::String(line));
+			}
+		}
+	}
+
+	fn call(&self, channel: &str, name: &str, arg: Ipc) -> BoxFuture<'static, Result<Ipc, CallError>> {
+		let id = self.next_id.fetch_add(1, Ordering::Relaxed);
+		let (tx, rx) = oneshot::channel();
+		{
+			let mut state = self.state.lock().unwrap();
+			if state.dead {
+				return futures::future::ready(Err(gone())).boxed();
+			}
+			state.calls.insert(id, tx);
+		}
+		self.send(&Request::Promise { id, channel: channel.into(), name: name.into(), arg });
+		async move { rx.await.unwrap_or_else(|_| Err(gone())) }.boxed()
+	}
+
+	fn listen(self: &Arc<Self>, channel: &str, name: &str, arg: Ipc) -> EventStream {
+		let id = self.next_id.fetch_add(1, Ordering::Relaxed);
+		let (tx, rx) = fmpsc::unbounded();
+		self.state.lock().unwrap().events.insert(id, tx);
+		self.send(&Request::EventListen { id, channel: channel.into(), name: name.into(), arg });
+		Events { id, client: self.clone(), rx }.boxed()
+	}
+}
+
+fn gone() -> CallError {
+	CallError::message("The pty host exited")
+}
+
+fn reply(state: &mut State, id: i32, result: Result<Ipc, CallError>) {
+	if let Some(tx) = state.calls.remove(&id) {
+		let _ = tx.send(result);
+	}
+}
+
+/// One `EventListen` subscription; dropping it sends `EventDispose`.
+struct Events {
+	id: i32,
+	client: Arc<Client>,
+	rx: fmpsc::UnboundedReceiver<Ipc>,
+}
+
+impl Stream for Events {
+	type Item = Ipc;
+	fn poll_next(mut self: Pin<&mut Self>, cx: &mut Context<'_>) -> Poll<Option<Ipc>> {
+		Pin::new(&mut self.rx).poll_next(cx)
+	}
+}
+
+impl Drop for Events {
+	fn drop(&mut self) {
+		if self.client.state.lock().unwrap().events.remove(&self.id).is_some() {
+			self.client.send(&Request::EventDispose { id: self.id });
+		}
+	}
+}
+
+/// The renderer's `localPty` channel. One pty host per app, started by the first call that needs it.
+pub struct Channel {
+	app_root: PathBuf,
+	client: Mutex<Option<Arc<Client>>>,
+}
+
+impl Channel {
+	pub fn new(app_root: PathBuf) -> Self {
+		Channel { app_root, client: Mutex::new(None) }
+	}
+
+	fn client(&self) -> Result<Arc<Client>, CallError> {
+		let mut slot = self.client.lock().unwrap();
+		if let Some(client) = slot.as_ref().filter(|c| !c.state.lock().unwrap().dead) {
+			return Ok(client.clone());
+		}
+		let client = Client::connect(spawn(&self.app_root).map_err(|e| CallError::message(format!("Could not start the pty host: {e}")))?);
+		*slot = Some(client.clone());
+		Ok(client)
+	}
+}
+
+/// `PtyHostService` events about the host's own lifecycle. Heartbeat and restart are not ported,
+/// so they never fire.
+const HOST_EVENTS: [&str; 5] = ["onPtyHostStart", "onPtyHostExit", "onPtyHostUnresponsive", "onPtyHostResponsive", "onPtyHostRequestResolveVariables"];
+
+impl ServerChannel for Channel {
+	fn call(&self, _ctx: &str, command: &str, arg: Ipc) -> BoxFuture<'static, Result<Ipc, CallError>> {
+		// shortcut: no profile detection (`detectAvailableProfiles` is Node-side); the renderer then
+		// falls back to the default shell (`getDefaultSystemShell`), which the host answers.
+		if command == "getProfiles" {
+			return futures::future::ready(Ok(Ipc::Array(vec![]))).boxed();
+		}
+		if command == "acceptPtyHostResolvedVariables" || command == "restartPtyHost" {
+			return futures::future::ready(Ok(Ipc::Undefined)).boxed();
+		}
+		match self.client() {
+			Ok(client) => client.call(PTY_HOST, command, arg),
+			Err(e) => futures::future::ready(Err(e)).boxed(),
+		}
+	}
+
+	fn listen(&self, _ctx: &str, event: &str, arg: Ipc) -> Result<EventStream, CallError> {
+		if HOST_EVENTS.contains(&event) {
+			return Ok(futures::stream::pending().boxed());
+		}
+		Ok(self.client()?.listen(PTY_HOST, event, arg))
+	}
+}
+
 #[cfg(test)]
 mod tests {
 	use super::*;
@@ -140,5 +327,26 @@ mod tests {
 		host.send(&serde_json::json!({"a": [1, "two"]})).unwrap();
 		let got = host.receiver.take().unwrap().recv_timeout(Duration::from_secs(10)).unwrap();
 		assert_eq!(got, serde_json::json!({"echo": {"a": [1, "two"]}}));
+	}
+
+	fn frame(bytes: Vec<u8>) -> String {
+		STANDARD.encode(bytes)
+	}
+
+	/// A fake host: sends `Initialize` late, answers the first request with a canned success for
+	/// id 1 and the second with an event for listener id 2.
+	#[tokio::test]
+	async fn calls_and_events_round_trip_through_the_bridge() {
+		let init = frame(Response::Initialize.encode());
+		let ok = frame(Response::PromiseSuccess { id: 1, data: Ipc::String("zsh".into()) }.encode());
+		let fire = frame(Response::EventFire { id: 2, data: Ipc::Int(7) }.encode());
+		let script = format!("let n=0; process.on('message', m => {{ n++; if (n==1) process.send('{ok}'); if (n==2) process.send('{fire}'); }}); setTimeout(() => process.send('{init}'), 200);");
+		let host = spawn_node(&["-e".into(), script], &[]).expect("spawn node");
+		let client = Client::connect(host);
+		// Both requests are made before Initialize arrives: they must be queued, in order.
+		let call = client.call(PTY_HOST, "getDefaultSystemShell", Ipc::Undefined);
+		let mut events = client.listen(PTY_HOST, "onProcessData", Ipc::Undefined);
+		assert_eq!(call.await.unwrap(), Ipc::String("zsh".into()));
+		assert_eq!(events.next().await, Some(Ipc::Int(7)));
 	}
 }

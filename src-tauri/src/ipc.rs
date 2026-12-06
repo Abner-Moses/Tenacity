@@ -155,7 +155,7 @@ fn send(channel: Option<Channel<InvokeResponseBody>>, event: &serde_json::Value)
 }
 
 #[tauri::command]
-pub fn vscode_hello(window: WebviewWindow, windows: State<'_, Windows>, main: State<'_, Main>, native_host: State<'_, Arc<NativeHost>>, menubar: State<'_, Arc<Menubar>>, on_message: Channel<InvokeResponseBody>) -> Result<(), String> {
+pub fn vscode_hello(window: WebviewWindow, windows: State<'_, Windows>, main: State<'_, Main>, native_host: State<'_, Arc<NativeHost>>, menubar: State<'_, Arc<Menubar>>, pty: State<'_, Arc<crate::services::pty_host::Channel>>, on_message: Channel<InvokeResponseBody>) -> Result<(), String> {
 	let id = windows.id(window.label()).ok_or_else(|| format!("unknown window '{}'", window.label()))?;
 	let ctx = format!("window:{}", window.label());
 	let runtime = match tauri::async_runtime::handle() {
@@ -192,6 +192,7 @@ pub fn vscode_hello(window: WebviewWindow, windows: State<'_, Windows>, main: St
 	server.register("userDataProfiles", Arc::new(crate::services::profiles::Channel::new(main.window_config(id, folder.as_deref(), false)["profiles"]["profile"].clone())));
 	server.register("keyboardLayout", Arc::new(crate::services::keyboard_layout::Channel(window.app_handle().clone())));
 	server.register("menubar", Arc::new(crate::services::menubar::Channel(menubar.inner().clone())));
+	server.register("localPty", pty.inner().clone());
 	server.register("url", Arc::new(crate::services::url::Channel(window.app_handle().clone())));
 	// A reload sends `vscode:hello` again; replacing the server drops the old subscriptions.
 	windows.connect(window.label(), channel, Some(server));
