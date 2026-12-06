@@ -6,18 +6,23 @@ each). The plan itself lives in `docs/ROADMAP.md`; don't duplicate it here.
 
 ## Now
 
-- **Updated:** 2026-12-06 by Claude (Opus 5.5 lead; Sonnet developers, Opus 5.5 seniors, Haiku scouts/writers, all in parallel worktrees).
-- **Branch / last green commit:** `claude/3.1-dialogs` (item branch for Level 3), merged into `claude/great-johnson-yfcc6q` after the gates.
-- **Current item:** ROADMAP 3.1-3.9 code done (3.6 is Codex's). Owner checks pending: the "Step 6 checklist" in `docs/AUDIT.md`; 3.8/3.9 are tested only after Level 8 packaging (owner, 2026-12-06).
-- **What I did:** 3.1 native dialogs (`tauri-plugin-dialog`, W38); 3.2 accelerator keys + Cmd+Q as a normal item through the veto (W39); 3.3 Open Recent filled natively, opened folder added (W41); 3.4 `backupPath` (W40); 3.5 quit/close/reload/Open Folder/relaunch veto with a ready check (`services/lifecycle.rs`, W42); 3.7 single instance over `<userData>/tenacity.sock` (`launch.rs`, W43) and install/uninstall shell command (`resources/darwin/bin/tenacity`, W44); 3.8 `tenacity://` URLs (`services/url.rs`, `src-tauri/Info.plist`, W46) using new `ChannelServer::call` (W47); 3.9 Finder/Dock open-file (`services/open_files.rs`, `fileAssociations` rank Alternate, W45). Every change reviewed by an Opus senior; all review findings fixed.
-- **Gate results:** cargo test all pass; cargo build 0 warnings; typecheck 0, layers OK, compile OK, test-node 10,371 passing + the 14 known failures (TypeScript unchanged since); tracer 0 `NotImplemented` (remaining renderer errors are Level 4 channels: localPty, extensionHostStarter, utilityProcessWorker, externalTerminal).
-- **Next task:** ROADMAP 3.10 (multiple windows). Brief: `docs/briefs/3.10.md` if present, else re-scout: every "one window / id 1 / label main" assumption (W24) in `src-tauri/src` (native_host WINDOW_ID, ipc `Servers`/`Renderer`, `Main.folder`, lifecycle, url, menubar, launch). Design: one window registry in `ipc.rs` (label `window-<id>` -> id, folder, renderer channel, ChannelServer), `open_window(app, folder)` extracted from `lib.rs` setup. Then 3.11 (owner runs the Step 6 checklist).
-- **Unreviewed `[codex]` commits:** none.
-- **Open questions for the owner:** none.
-- **Active work (claims):** none. **Blocked:** none.
-- **Last safe tag:** `safe/2026-12-05-opus`. Recovery: `docs/RECOVERY.md`.
-- **Lessons:** owner rule 2026-12-05: always 5-10 small parallel agents (scouts write briefs to files, developers implement one slice each, seniors review, testers run gates, writers do docs); the lead never scouts or bulk-edits. Worktree agents must bring their worktree to the item branch first (`git merge --ff-only <branch>`; a hook may block `git reset --hard`). An agent stopped by the usage limit loses its worktree: re-brief it from the branch tip. Senior reviews caught real bugs every round (Cmd+Q skipping the veto, hangs, races): never skip them.
-- **Noticed (not done):** files dropped before the workbench connects are lost (W45); same-folder check in `launch` compares paths literally; `ChannelServer::call` sends no `PromiseCancel` (W47); older notes: `PartGrid` dead code, unused `IPolicyService` params, `keyboardLayout` test calls TIS off the main thread.
+Updated 2026-12-06 by Claude (Opus lead).
+
+- Branch: `claude/3.10-windows` (tip after this docs commit). It holds 3.10 slices 1-4 plus all Level 4 work below; the main line `claude/great-johnson-yfcc6q` has the Level 4 Rust/Node slices but not 3.10 yet. Merge 3.10 into the main line after the owner's hand checks pass.
+- Done and reviewed: 3.10 multiple windows (registry, windows own folders, openWindow, per-window events, quit/close veto across windows); 4.1 Rust MessagePort broker; 4.2a extensionHostStarter channel (not registered yet); 4.3 Node MessagePort shim; 4.4 pty host + localPty bridge; 4.5 file watcher in Rust.
+- Gates on the combined tree: see the commit message of this docs commit.
+- Owner hand checks (scripted keystrokes don't reach the webview):
+  1. File > New Window opens an empty window; open a different folder there; Reload keeps each window's folder.
+  2. `tenacity <folder>` focuses the window that has it; another folder opens a new window. Dropping a folder on the Dock icon opens a new window.
+  3. Close Folder empties only the calling window.
+  4. Two windows with unsaved edits, Cmd+Q: each asks in turn; Cancel in either keeps both open.
+  5. Close a background window with an unsaved edit: only it asks.
+  6. Close the last window: the app stays in the Dock; a Dock click opens an empty window. Also try Quit from the Dock menu with a dirty editor (it may skip the save prompt).
+  7. Menu bar follows the focused window; maximize/full-screen affects only that window.
+  8. Create and delete a file in the open folder from Finder: the explorer updates.
+  9. Open a terminal (Ctrl+`): a shell starts, typing echoes; the profile dropdown lists zsh/bash; Developer: Restart Pty Host works.
+- Next task: 4.2b. Register `extensionHostStarter` in `src-tauri/src/ipc.rs` `vscode_hello` (`server.register("extensionHostStarter", ...)` with the app root; remove the `expect(dead_code)` line on it in `services/mod.rs`); give the extension host its MessagePort: Rust opens a `message_port::open` socket, passes its path as `VSCODE_TENACITY_PARENT_PORT` and bridges the renderer side (`vscode:createExtensionHostMessageChannel` / acquirePort in `preload/preload.js`). Then 4.6 gate.
+- Noticed, not fixed: two app launches at the same instant can both claim the single-instance socket (needs a lock file, `src-tauri/src/launch.rs`); 3.12 storage broadcast (W52).
 
 ## Template for "Now" (copy, fill every line)
 

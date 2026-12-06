@@ -192,20 +192,24 @@ terminal opens the folder. Tick each line there when it passes.
   in the running app.
 - [x] 3.8 (code done 2026-12-06, W46, W47; test after Level 8) `tenacity://` URLs (`url` channel). Done when: `open "tenacity://..."` in a terminal reaches the app. Test by hand after Level 8 packaging (owner, 2026-12-05).
 - [x] 3.9 (code done 2026-12-06, W45; test after Level 8) Finder open-file events. Done when: a file dropped on the app icon opens in the app. Test by hand after Level 8 packaging (owner, 2026-12-05).
-- [ ] 3.10 Multiple windows. Remove the "window id 1" shortcut (W24 in `docs/WORKAROUNDS.md`) and update the row.
+- [x] 3.10 Multiple windows. Remove the "window id 1" shortcut (W24 in `docs/WORKAROUNDS.md`) and update the row. Done 2026-12-06 (code, reviewed); owner hand checks are in docs/HANDOFF.md.
   Done when: File > New Window opens a second window, and each window has its own folder.
 - [ ] 3.11 Gate: run the "Step 6 checklist" in `docs/AUDIT.md`. All items pass.
+- [ ] 3.12 Broadcast onDidChangeStorage to the other windows (W52).
 
 ## Level 4: Node processes (PLAN step 7)
 
 - [ ] 4.1 MessagePort broker. A DOM `MessageChannel` in `preload/preload.js`, pumped over a Tauri binary
   `Channel` to Rust, bridged to Node over a Unix socket (W12). Done when: `ipcMessagePort.acquire` returns a port.
+  Progress 2026-12-06: Rust broker (message_port.rs) and Node shim (ipc.tenacityPort.ts, 4.3) done and tested; not wired to a process yet. Framing decision: one 4-byte length-prefixed codec on every port.
 - [ ] 4.2 Extension host. Spawn bundled Node with `out/bootstrap-fork.js --type=extensionHost`, using
   named-pipe mode in `src/vs/workbench/api/node/extensionHostProcess.ts`. Framing: `src/vs/base/parts/ipc/common/ipc.net.ts`.
+  Progress 2026-12-06: 4.2a done (extensionHostStarter.rs spawns/kills Node, env cleaned); 4.2b next: register the channel in ipc.rs vscode_hello and give the host its MessagePort via the 4.3 shim.
 - [ ] 4.3 Shared process. Run `src/vs/code/electron-utility/sharedProcess/sharedProcessMain.ts` under Node with
   a small `process.parentPort` polyfill (W13). Done when: an extension installs from Open VSX.
 - [ ] 4.4 Pty host. Run `src/vs/platform/terminal/node/ptyHostMain.ts` under Node with the same polyfill.
-- [ ] 4.5 File watcher. Route the universal watcher to `src-tauri/src/services/files.rs` (`notify`), see W26.
+  Progress 2026-12-06: done in code (child-process path, localPty bridge, restart, profiles); owner checks that a terminal runs a shell.
+- [x] 4.5 File watcher. Route the universal watcher to `src-tauri/src/services/files.rs` (`notify`), see W26. Done 2026-12-06.
 - [ ] 4.6 Gate: built-in git, TypeScript and JSON extensions activate; the terminal runs a shell; an extension
   installs from Open VSX.
 - [ ] 4.7 New built-in language extensions (owner, 2026-12-05): Python (Ruff + ty, `docs/PYTHON.md`), Rust
