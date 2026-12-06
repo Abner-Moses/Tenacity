@@ -125,6 +125,7 @@ pub fn run() {
 	tauri::Builder::default()
 		.plugin(tauri_plugin_dialog::init())
 		.manage(ipc::Windows::default())
+		.manage(std::sync::Arc::new(services::pty_host::Channel::new(main.app_root.clone())))
 		.manage(main)
 		.register_uri_scheme_protocol("vscode-file", move |_ctx, request| protocol::handle(request, &roots))
 		.invoke_handler(tauri::generate_handler![ipc::vscode_hello, ipc::vscode_message, ipc::vscode_invoke, ipc::vscode_send])

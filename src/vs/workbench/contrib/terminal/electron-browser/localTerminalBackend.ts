@@ -11,7 +11,7 @@ import { IInstantiationService } from '../../../../platform/instantiation/common
 import { ILabelService } from '../../../../platform/label/common/label.js';
 import { Registry } from '../../../../platform/registry/common/platform.js';
 import { IStorageService, StorageScope, StorageTarget } from '../../../../platform/storage/common/storage.js';
-import { ILocalPtyService, IProcessPropertyMap, IPtyHostLatencyMeasurement, IPtyService, IShellLaunchConfig, ITerminalBackend, ITerminalBackendRegistry, ITerminalChildProcess, ITerminalEnvironment, ITerminalLogService, ITerminalProcessOptions, ITerminalsLayoutInfo, ITerminalsLayoutInfoById, ProcessPropertyType, TerminalExtensions, TerminalIpcChannels, TerminalSettingId, TitleEventSource } from '../../../../platform/terminal/common/terminal.js';
+import { ILocalPtyService, IProcessPropertyMap, IPtyHostLatencyMeasurement, IPtyService, IShellLaunchConfig, ITerminalBackend, ITerminalBackendRegistry, ITerminalChildProcess, ITerminalEnvironment, ITerminalLogService, ITerminalProcessOptions, ITerminalsLayoutInfo, ITerminalsLayoutInfoById, ProcessPropertyType, TerminalExtensions, TerminalSettingId, TitleEventSource } from '../../../../platform/terminal/common/terminal.js';
 import { IGetTerminalLayoutInfoArgs, IProcessDetails, ISetTerminalLayoutInfoArgs } from '../../../../platform/terminal/common/terminalProcess.js';
 import { IWorkspaceContextService } from '../../../../platform/workspace/common/workspace.js';
 import { IWorkbenchContribution } from '../../../common/contributions.js';
@@ -26,10 +26,6 @@ import * as terminalEnvironment from '../common/terminalEnvironment.js';
 import { IProductService } from '../../../../platform/product/common/productService.js';
 import { IEnvironmentVariableService } from '../common/environmentVariable.js';
 import { BaseTerminalBackend } from '../browser/baseTerminalBackend.js';
-import { INativeHostService } from '../../../../platform/native/common/native.js';
-import { Client as MessagePortClient } from '../../../../base/parts/ipc/common/ipc.mp.js';
-import { acquirePort } from '../../../../base/parts/ipc/electron-browser/ipc.mp.js';
-import { getDelayedChannel, ProxyChannel } from '../../../../base/parts/ipc/common/ipc.js';
 import { mark, PerformanceMark } from '../../../../base/common/performance.js';
 import { ILifecycleService, LifecyclePhase } from '../../../services/lifecycle/common/lifecycle.js';
 import { DeferredPromise } from '../../../../base/common/async.js';
@@ -61,16 +57,9 @@ export class LocalTerminalBackend extends BaseTerminalBackend implements ITermin
 
 	private readonly _ptys: Map<number, LocalPty> = new Map();
 
-	private _directProxyClientEventually: DeferredPromise<MessagePortClient> | undefined;
-	private _directProxy: IPtyService | undefined;
 	private readonly _directProxyDisposables = this._register(new MutableDisposable());
 
-	/**
-	 * Communicate to the direct proxy (renderer<->ptyhost) if it's available, otherwise use the
-	 * indirect proxy (renderer<->main<->ptyhost). The latter may not need to actually launch the
-	 * pty host, for example when detecting profiles.
-	 */
-	private get _proxy(): IPtyService { return this._directProxy || this._localPtyService; }
+	private get _proxy(): IPtyService { return this._localPtyService; }
 
 	private readonly _whenReady = new DeferredPromise<void>();
 	get whenReady(): Promise<void> { return this._whenReady.p; }
@@ -94,7 +83,6 @@ export class LocalTerminalBackend extends BaseTerminalBackend implements ITermin
 		@ITerminalProfileResolverService private readonly _terminalProfileResolverService: ITerminalProfileResolverService,
 		@IEnvironmentVariableService private readonly _environmentVariableService: IEnvironmentVariableService,
 		@IHistoryService historyService: IHistoryService,
-		@INativeHostService private readonly _nativeHostService: INativeHostService,
 		@IStatusbarService statusBarService: IStatusbarService,
 		@IRemoteAgentService private readonly _remoteAgentService: IRemoteAgentService,
 		@INativeWorkbenchEnvironmentService private readonly _environmentService: INativeWorkbenchEnvironmentService,
@@ -102,71 +90,61 @@ export class LocalTerminalBackend extends BaseTerminalBackend implements ITermin
 		super(_localPtyService, logService, historyService, _configurationResolverService, statusBarService, workspaceContextService);
 
 		this._register(this.onPtyHostRestart(() => {
-			this._directProxy = undefined;
-			this._directProxyClientEventually = undefined;
 			this._connectToDirectProxy();
 		}));
 	}
 
 	/**
-	 * Request a direct connection to the pty host, this will launch the pty host process if necessary.
+	 * Attach the process listeners to the pty host, launching it if necessary.
+	 * shortcut: there is no MessagePort to the pty host (W12), so process events come over the
+	 * `localPty` channel instead of a direct connection; add the port when ROADMAP 4.1 brokers it.
 	 */
 	private async _connectToDirectProxy(): Promise<void> {
-		// Check if connecting is in progress
-		if (this._directProxyClientEventually) {
-			await this._directProxyClientEventually.p;
-			return;
-		}
-
 		this._logService.debug('Starting pty host');
-		const directProxyClientEventually = new DeferredPromise<MessagePortClient>();
-		this._directProxyClientEventually = directProxyClientEventually;
-		const directProxy = ProxyChannel.toService<IPtyService>(getDelayedChannel(this._directProxyClientEventually.p.then(client => client.getChannel(TerminalIpcChannels.PtyHostWindow))));
-		this._directProxy = directProxy;
-		this._directProxyDisposables.clear();
+		const store = new DisposableStore();
+		this._directProxyDisposables.value = store;
 
 		// The pty host should not get launched until at least the window restored phase
 		// if remote auth exists, don't await
 		if (!this._remoteAgentService.getConnection()?.remoteAuthority) {
 			await this._lifecycleService.when(LifecyclePhase.Restored);
 		}
+		if (this._directProxyDisposables.value !== store) {
+			return;
+		}
 
 		mark('code/terminal/willConnectPtyHost');
-		this._logService.trace('Renderer->PtyHost#connect: before acquirePort');
-		acquirePort('vscode:createPtyHostMessageChannel', 'vscode:createPtyHostMessageChannelResult').then(port => {
-			mark('code/terminal/didConnectPtyHost');
-			this._logService.trace('Renderer->PtyHost#connect: connection established');
+		const proxy = this._localPtyService;
 
-			const store = new DisposableStore();
-			this._directProxyDisposables.value = store;
+		// Like ptyHostService.ts: send the setting at host start and on change
+		const refreshIgnoreProcessNames = () => proxy.refreshIgnoreProcessNames?.(this._configurationService.getValue<string[]>(TerminalSettingId.IgnoreProcessNames));
+		store.add(this._configurationService.onDidChangeConfiguration(e => {
+			if (e.affectsConfiguration(TerminalSettingId.IgnoreProcessNames)) {
+				refreshIgnoreProcessNames();
+			}
+		}));
+		refreshIgnoreProcessNames();
 
-			// There are two connections to the pty host; one to the regular shared process
-			// _localPtyService, and one directly via message port _ptyHostDirectProxy. The former is
-			// used for pty host management messages, it would make sense in the future to use a
-			// separate interface/service for this one.
-			const client = store.add(new MessagePortClient(port, `window:${this._nativeHostService.windowId}`));
-			directProxyClientEventually.complete(client);
-			this._onPtyHostConnected.fire();
+		// Attach process listeners
+		store.add(proxy.onProcessData(e => this._ptys.get(e.id)?.handleData(e.event)));
+		store.add(proxy.onDidChangeProperty(e => this._ptys.get(e.id)?.handleDidChangeProperty(e.property)));
+		store.add(proxy.onProcessExit(e => {
+			const pty = this._ptys.get(e.id);
+			if (pty) {
+				pty.handleExit(e.event);
+				pty.dispose();
+				this._ptys.delete(e.id);
+			}
+		}));
+		store.add(proxy.onProcessReady(e => this._ptys.get(e.id)?.handleReady(e.event)));
+		store.add(proxy.onProcessReplay(e => this._ptys.get(e.id)?.handleReplay(e.event)));
+		store.add(proxy.onProcessOrphanQuestion(e => this._ptys.get(e.id)?.handleOrphanQuestion()));
+		store.add(proxy.onDidRequestDetach(e => this._onDidRequestDetach.fire(e)));
+		mark('code/terminal/didConnectPtyHost');
+		this._onPtyHostConnected.fire();
 
-			// Attach process listeners
-			store.add(directProxy.onProcessData(e => this._ptys.get(e.id)?.handleData(e.event)));
-			store.add(directProxy.onDidChangeProperty(e => this._ptys.get(e.id)?.handleDidChangeProperty(e.property)));
-			store.add(directProxy.onProcessExit(e => {
-				const pty = this._ptys.get(e.id);
-				if (pty) {
-					pty.handleExit(e.event);
-					pty.dispose();
-					this._ptys.delete(e.id);
-				}
-			}));
-			store.add(directProxy.onProcessReady(e => this._ptys.get(e.id)?.handleReady(e.event)));
-			store.add(directProxy.onProcessReplay(e => this._ptys.get(e.id)?.handleReplay(e.event)));
-			store.add(directProxy.onProcessOrphanQuestion(e => this._ptys.get(e.id)?.handleOrphanQuestion()));
-			store.add(directProxy.onDidRequestDetach(e => this._onDidRequestDetach.fire(e)));
-
-			// Eagerly fetch the backend's environment for memoization
-			this.getEnvironment();
-		});
+		// Eagerly fetch the backend's environment for memoization
+		this.getEnvironment();
 	}
 
 	async requestDetachInstance(workspaceId: string, instanceId: number): Promise<IProcessDetails | undefined> {
@@ -257,15 +235,6 @@ export class LocalTerminalBackend extends BaseTerminalBackend implements ITermin
 	async getLatency(): Promise<IPtyHostLatencyMeasurement[]> {
 		const measurements: IPtyHostLatencyMeasurement[] = [];
 		const sw = new StopWatch();
-		if (this._directProxy) {
-			await this._directProxy.getLatency();
-			sw.stop();
-			measurements.push({
-				label: 'window<->ptyhost (message port)',
-				latency: sw.elapsed()
-			});
-			sw.reset();
-		}
 		const results = await this._localPtyService.getLatency();
 		sw.stop();
 		measurements.push({

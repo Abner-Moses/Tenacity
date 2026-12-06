@@ -15,7 +15,6 @@ pub mod native_host;
 pub mod node;
 pub mod open_files;
 pub mod profiles;
-#[cfg_attr(not(test), expect(dead_code, reason = "wired into ipc.rs in ROADMAP 4.4b; delete this line then"))]
 pub mod pty_host;
 pub mod storage;
 pub mod url;
