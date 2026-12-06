@@ -1,8 +1,8 @@
-//! Quit / close / reload veto: upstream's `lifecycleMainService` unload handshake. Before the window
-//! goes away, the workbench is asked (`vscode:onBeforeUnload`, it may veto), then told
+//! Quit / close / reload veto: upstream's `lifecycleMainService` unload handshake. Before a window
+//! goes away, its workbench is asked (`vscode:onBeforeUnload`, it may veto), then told
 //! (`vscode:onWillUnload`) to flush; its answers come back as `vscode:ok|cancel|reply<token>`.
 
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use std::sync::Mutex;
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::time::Duration;
@@ -24,22 +24,25 @@ pub enum Reason {
 
 #[derive(Default)]
 pub struct Lifecycle {
-	pending: Mutex<HashMap<u64, oneshot::Sender<bool>>>,
+	/// Token -> (window label, reply sender).
+	pending: Mutex<HashMap<u64, (String, oneshot::Sender<bool>)>>,
 	next_token: AtomicU64,
-	/// Set once the workbench agreed: the next `CloseRequested` goes through.
-	allow_close: AtomicBool,
+	/// Windows whose workbench agreed: their next `CloseRequested` goes through.
+	allow_close: Mutex<HashSet<String>>,
 	/// Set when exiting is decided (or forced): `ExitRequested` goes through.
 	exiting: AtomicBool,
 	/// A veto round is running; a second Cmd+Q or close click is ignored.
 	busy: AtomicBool,
-	/// The page called `notifyReady` (upstream `window.isReady`); a loading or broken page can't answer a veto.
-	ready: AtomicBool,
+	/// Windows whose page called `notifyReady` (upstream `window.isReady`); a loading or broken page can't answer a veto.
+	ready: Mutex<HashSet<String>>,
 }
 
+#[derive(Debug, PartialEq)]
 enum Begin {
 	Immediately,
 	Busy,
-	Ask,
+	/// Ask these windows, in this order.
+	Ask(Vec<String>),
 }
 
 /// `vscode:ok7` -> (7, true), `vscode:cancel7` -> (7, false), `vscode:reply7` -> (7, true).
@@ -58,35 +61,46 @@ impl Lifecycle {
 	/// The workbench answered on one of the reply channels. Unknown or repeated answers do nothing.
 	pub fn resolve(&self, channel: &str) {
 		if let Some((token, answer)) = parse_reply(channel) {
-			if let Some(tx) = self.pending.lock().unwrap().remove(&token) {
+			if let Some((_, tx)) = self.pending.lock().unwrap().remove(&token) {
 				let _ = tx.send(answer);
 			}
 		}
 	}
 
-	fn expect(&self) -> (u64, oneshot::Receiver<bool>) {
+	fn expect(&self, label: &str) -> (u64, oneshot::Receiver<bool>) {
 		let token = self.next_token.fetch_add(1, Ordering::SeqCst);
 		let (tx, rx) = oneshot::channel();
-		self.pending.lock().unwrap().insert(token, tx);
+		self.pending.lock().unwrap().insert(token, (label.to_owned(), tx));
 		(token, rx)
 	}
 
-	pub fn set_ready(&self, ready: bool) {
-		self.ready.store(ready, Ordering::SeqCst);
+	pub fn set_ready(&self, label: &str, ready: bool) {
+		let mut set = self.ready.lock().unwrap();
+		if ready {
+			set.insert(label.to_owned());
+		} else {
+			set.remove(label);
+		}
 	}
 
-	/// A page loaded: replies owed by the old page will never come. Dropping the senders makes `start` see a veto and clear `busy`.
-	pub fn reset(&self) {
-		self.pending.lock().unwrap().clear();
+	/// Window `label` loaded a new page or went away: it is not ready, and replies owed by its old page
+	/// will never come. Dropping those senders makes `start` see a veto and clear `busy`. Other windows are untouched.
+	pub fn reset(&self, label: &str) {
+		self.set_ready(label, false);
+		self.pending.lock().unwrap().retain(|_, (l, _)| l != label);
+		self.allow_close.lock().unwrap().remove(label);
 	}
 
-	fn begin(&self) -> Begin {
-		if !self.ready.load(Ordering::SeqCst) {
+	/// Which of `candidates` to ask: only the ready ones; none means go ahead without asking.
+	fn begin(&self, candidates: Vec<String>) -> Begin {
+		let ready = self.ready.lock().unwrap();
+		let ask: Vec<_> = candidates.into_iter().filter(|l| ready.contains(l)).collect();
+		if ask.is_empty() {
 			Begin::Immediately
 		} else if self.busy.swap(true, Ordering::SeqCst) {
 			Begin::Busy
 		} else {
-			Begin::Ask
+			Begin::Ask(ask)
 		}
 	}
 
@@ -96,31 +110,38 @@ impl Lifecycle {
 	}
 }
 
-/// `onBeforeUnload`, then `onWillUnload`, then `then`. Nothing happens if the workbench vetoes.
-/// `target` is the window label being unloaded; `None` (quit) asks the focused window.
+/// Upstream `lifecycleMainService` unload: `onBeforeUnload` to each window in turn (any veto stops
+/// everything), then `onWillUnload` to each, then `then`. `target` is the one window being unloaded;
+/// `None` (quit) asks every window.
 pub fn start(app: &AppHandle, reason: Reason, target: Option<String>, then: impl FnOnce(&AppHandle) + Send + 'static) {
-	match app.state::<Lifecycle>().begin() {
+	let candidates = target.map_or_else(|| app.state::<Windows>().labels(), |label| vec![label]);
+	let labels = match app.state::<Lifecycle>().begin(candidates) {
 		Begin::Immediately => return then(app),
 		Begin::Busy => return,
-		Begin::Ask => {}
-	}
+		Begin::Ask(labels) => labels,
+	};
 	let app = app.clone();
 	tauri::async_runtime::spawn(async move {
 		let lifecycle = app.state::<Lifecycle>();
-		let renderer = app.state::<Windows>();
-		let send = |event: serde_json::Value| match &target {
-			Some(label) => renderer.send_to(label, &event),
-			None => renderer.send_focused(&event),
-		};
-		let (token, rx) = lifecycle.expect();
-		send(json!({ "channel": "vscode:onBeforeUnload", "args": [{ "okChannel": format!("vscode:ok{token}"), "cancelChannel": format!("vscode:cancel{token}"), "reason": reason as u8 }] }));
-		// No timeout here, like upstream: the workbench may be showing a dialog.
-		if rx.await.unwrap_or(false) {
-			let (token, rx) = lifecycle.expect();
-			send(json!({ "channel": "vscode:onWillUnload", "args": [{ "replyChannel": format!("vscode:reply{token}"), "reason": reason as u8 }] }));
-			// shortcut: 5 s cap on onWillUnload so a hung renderer can't block quitting; upstream waits forever.
-			// A renderer that is gone (crashed page) must not keep the app from closing.
-			let _ = tokio::time::timeout(Duration::from_secs(5), rx).await;
+		let windows = app.state::<Windows>();
+		let mut agreed = true;
+		for label in &labels {
+			let (token, rx) = lifecycle.expect(label);
+			windows.send_to(label, &json!({ "channel": "vscode:onBeforeUnload", "args": [{ "okChannel": format!("vscode:ok{token}"), "cancelChannel": format!("vscode:cancel{token}"), "reason": reason as u8 }] }));
+			// No timeout here, like upstream: the workbench may be showing a dialog.
+			if !rx.await.unwrap_or(false) {
+				agreed = false;
+				break;
+			}
+		}
+		if agreed {
+			for label in &labels {
+				let (token, rx) = lifecycle.expect(label);
+				windows.send_to(label, &json!({ "channel": "vscode:onWillUnload", "args": [{ "replyChannel": format!("vscode:reply{token}"), "reason": reason as u8 }] }));
+				// shortcut: 5 s cap per window on onWillUnload so a hung renderer can't block quitting; upstream waits forever.
+				// A renderer that is gone (crashed page) must not keep the app from closing.
+				let _ = tokio::time::timeout(Duration::from_secs(5), rx).await;
+			}
 			then(&app);
 		}
 		lifecycle.busy.store(false, Ordering::SeqCst);
@@ -129,31 +150,37 @@ pub fn start(app: &AppHandle, reason: Reason, target: Option<String>, then: impl
 
 /// Reloads the window's page; the new page is not ready until it calls `notifyReady`.
 pub fn reload_window(app: &AppHandle, label: &str) {
-	app.state::<Lifecycle>().set_ready(false);
+	app.state::<Lifecycle>().set_ready(label, false);
 	if let Some(window) = app.get_webview_window(label) {
 		let _ = window.reload();
 	}
 }
 
-/// From `on_window_event`: veto the close and ask the workbench, unless it already agreed.
+/// From `on_window_event`: veto the close and ask that window's workbench, unless it already agreed.
 pub fn on_close_requested(app: &AppHandle, label: &str, api: &tauri::CloseRequestApi) {
-	if app.state::<Lifecycle>().allow_close.swap(false, Ordering::SeqCst) {
+	if app.state::<Lifecycle>().allow_close.lock().unwrap().remove(label) {
 		return;
 	}
 	api.prevent_close();
 	let label = label.to_owned();
 	start(app, Reason::Close, Some(label.clone()), move |app| {
-		app.state::<Lifecycle>().allow_close.store(true, Ordering::SeqCst);
+		app.state::<Lifecycle>().allow_close.lock().unwrap().insert(label.clone());
 		if let Some(window) = app.get_webview_window(&label) {
 			let _ = window.close();
 		}
 	});
 }
 
-/// From `RunEvent::ExitRequested`: Cmd+Q, `app.exit` and the last window closing land here.
-pub fn on_exit_requested(app: &AppHandle, api: &tauri::ExitRequestApi) {
-	// The window is already gone after a vetted close: nothing left to ask.
-	if app.state::<Lifecycle>().exiting.load(Ordering::SeqCst) || app.webview_windows().is_empty() {
+/// From `RunEvent::ExitRequested`: Cmd+Q, `app.exit` (`code` set) and the last window closing (`code` None) land here.
+pub fn on_exit_requested(app: &AppHandle, code: Option<i32>, api: &tauri::ExitRequestApi) {
+	if app.state::<Lifecycle>().exiting.load(Ordering::SeqCst) {
+		return;
+	}
+	if app.webview_windows().is_empty() {
+		// shortcut: macOS only, closing the last window keeps the app running; a Dock click reopens one (RunEvent::Reopen).
+		if code.is_none() {
+			api.prevent_exit();
+		}
 		return;
 	}
 	api.prevent_exit();
@@ -167,6 +194,10 @@ pub fn on_exit_requested(app: &AppHandle, api: &tauri::ExitRequestApi) {
 mod tests {
 	use super::*;
 
+	fn labels(l: &[&str]) -> Vec<String> {
+		l.iter().map(|s| s.to_string()).collect()
+	}
+
 	#[test]
 	fn parses_reply_channels() {
 		assert_eq!(parse_reply("vscode:ok7"), Some((7, true)));
@@ -179,33 +210,47 @@ mod tests {
 	#[test]
 	fn not_ready_page_is_never_asked() {
 		let lifecycle = Lifecycle::default();
-		assert!(matches!(lifecycle.begin(), Begin::Immediately));
+		assert_eq!(lifecycle.begin(labels(&["w1"])), Begin::Immediately);
 		assert!(!lifecycle.busy.load(Ordering::SeqCst));
-		lifecycle.set_ready(true);
-		assert!(matches!(lifecycle.begin(), Begin::Ask));
-		assert!(matches!(lifecycle.begin(), Begin::Busy));
+		lifecycle.set_ready("w1", true);
+		assert_eq!(lifecycle.begin(labels(&["w1"])), Begin::Ask(labels(&["w1"])));
+		assert_eq!(lifecycle.begin(labels(&["w1"])), Begin::Busy);
+	}
+
+	#[test]
+	fn quit_asks_every_ready_window_in_order() {
+		let lifecycle = Lifecycle::default();
+		lifecycle.set_ready("w1", true);
+		lifecycle.set_ready("w3", true);
+		assert_eq!(lifecycle.begin(labels(&["w1", "w2", "w3"])), Begin::Ask(labels(&["w1", "w3"])));
+		lifecycle.busy.store(false, Ordering::SeqCst);
+		// Closing a not-ready window asks nobody, even while other windows are ready.
+		assert_eq!(lifecycle.begin(labels(&["w2"])), Begin::Immediately);
 	}
 
 	#[test]
 	fn resolve_answers_once_and_ignores_unknown() {
 		let lifecycle = Lifecycle::default();
 		lifecycle.resolve("vscode:ok99");
-		let (token, mut rx) = lifecycle.expect();
+		let (token, mut rx) = lifecycle.expect("w1");
 		lifecycle.resolve(&format!("vscode:cancel{token}"));
 		lifecycle.resolve(&format!("vscode:ok{token}"));
 		assert_eq!(rx.try_recv(), Ok(Some(false)));
 	}
 
 	#[test]
-	fn reset_cancels_a_pending_wait() {
+	fn reset_cancels_only_that_windows_wait() {
 		let lifecycle = Lifecycle::default();
-		let (_, rx) = lifecycle.expect();
-		lifecycle.reset();
-		// Same handling as `start`: a dropped reply counts as a veto, then `busy` is cleared.
-		lifecycle.busy.store(true, Ordering::SeqCst);
-		assert!(!futures::executor::block_on(rx).unwrap_or(false));
-		lifecycle.busy.store(false, Ordering::SeqCst);
-		assert!(!lifecycle.busy.load(Ordering::SeqCst));
-		assert!(lifecycle.pending.lock().unwrap().is_empty());
+		lifecycle.set_ready("w1", true);
+		lifecycle.set_ready("w2", true);
+		let (t1, mut rx1) = lifecycle.expect("w1");
+		let (_, rx2) = lifecycle.expect("w2");
+		lifecycle.reset("w2");
+		// Same handling as `start`: a dropped reply counts as a veto.
+		assert!(!futures::executor::block_on(rx2).unwrap_or(false));
+		assert!(!lifecycle.ready.lock().unwrap().contains("w2"));
+		assert!(lifecycle.ready.lock().unwrap().contains("w1"));
+		lifecycle.resolve(&format!("vscode:ok{t1}"));
+		assert_eq!(rx1.try_recv(), Ok(Some(true)));
 	}
 }

@@ -172,7 +172,8 @@ impl ServerChannel for Channel {
 	fn listen(&self, _ctx: &str, event: &str, _arg: Value) -> Result<EventStream, CallError> {
 		match event {
 			// Upstream fires `{ changed?: [key, value][], deleted?: key[] }` for changes another window
-			// made. shortcut: one window, so it never fires; broadcast updateItems with multi-window.
+			// made.
+			// shortcut: onDidChangeStorage is not broadcast to other windows (stale app/profile storage in other windows); ROADMAP follow-up
 			"onDidChangeStorage" => Ok(futures::stream::pending().boxed()),
 			_ => Err(CallError::message(format!("Event not found: {event}"))),
 		}

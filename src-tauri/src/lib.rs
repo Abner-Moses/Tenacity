@@ -140,6 +140,8 @@ pub fn run() {
 			// After nativeHost, which still needs the window's id.
 			if let tauri::WindowEvent::Destroyed = event {
 				window.state::<ipc::Windows>().remove(window.label());
+				// A veto round waiting on this window's answer sees a veto instead of hanging.
+				window.state::<services::lifecycle::Lifecycle>().reset(window.label());
 			}
 		})
 		.setup(move |app| {
@@ -166,11 +168,18 @@ pub fn run() {
 		.expect("error while building Tenacity OSS")
 		.run(|app, event| {
 			#[cfg(target_os = "macos")] // shortcut: macOS only, Finder/Dock open events
-			if let tauri::RunEvent::Opened { urls } = &event {
-				services::open_files::open_urls(app, urls);
+			match &event {
+				tauri::RunEvent::Opened { urls } => services::open_files::open_urls(app, urls),
+				// Upstream `app.on('activate')`: a Dock click with no visible window opens an empty one.
+				tauri::RunEvent::Reopen { has_visible_windows: false, .. } => {
+					if let Err(e) = open_window(app, None) {
+						eprintln!("Tenacity: cannot open a window: {e}");
+					}
+				}
+				_ => {}
 			}
-			if let tauri::RunEvent::ExitRequested { api, .. } = event {
-				services::lifecycle::on_exit_requested(app, &api);
+			if let tauri::RunEvent::ExitRequested { code, api, .. } = event {
+				services::lifecycle::on_exit_requested(app, code, &api);
 			}
 		});
 }

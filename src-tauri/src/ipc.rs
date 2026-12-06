@@ -163,8 +163,7 @@ pub fn vscode_hello(window: WebviewWindow, windows: State<'_, Windows>, main: St
 	};
 	let channel = on_message.clone();
 	// A new page is not ready until it calls `nativeHost.notifyReady`.
-	window.state::<crate::services::lifecycle::Lifecycle>().set_ready(false);
-	window.state::<crate::services::lifecycle::Lifecycle>().reset();
+	window.state::<crate::services::lifecycle::Lifecycle>().reset(window.label());
 	let server = ChannelServer::new(ctx, runtime, move |bytes| {
 		let _ = on_message.send(InvokeResponseBody::Raw(bytes));
 	});

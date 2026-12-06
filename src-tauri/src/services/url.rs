@@ -1,8 +1,8 @@
 //! `tenacity://` URLs (upstream `ElectronURLListener` + the `url` channel in `app.ts`).
 //! macOS hands the URL over as `RunEvent::Opened`; main passes it to the workbench's `urlHandler`
 //! channel (`URLHandlerChannel.handleURL`), retrying while the workbench is not listening yet.
-// shortcut: macOS only (RunEvent::Opened); one window, so the `windowId=` routing of upstream's
-// `URLHandlerRouter` is skipped and every URL goes to the single window.
+// shortcut: macOS only (RunEvent::Opened). Every URL goes to the focused window; the `windowId=`
+// routing of upstream's `URLHandlerRouter` is not ported.
 
 use std::collections::VecDeque;
 use std::future::Future;

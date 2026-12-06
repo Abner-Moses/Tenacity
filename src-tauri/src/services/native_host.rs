@@ -54,11 +54,13 @@ pub struct NativeHost {
 	/// shortcut: custom clipboard formats (e.g. the explorer's copied-files list) and the macOS
 	/// find pasteboard are kept in memory, so they don't reach other apps.
 	buffers: Mutex<HashMap<String, Vec<u8>>>,
+	/// Last system theme fired; Tauri raises `ThemeChanged` once per window, upstream fires once.
+	theme: Mutex<Option<tauri::Theme>>,
 }
 
 impl NativeHost {
 	pub fn new(app: AppHandle) -> Arc<Self> {
-		Arc::new(Self { app, listeners: Mutex::default(), state: Mutex::default(), buffers: Mutex::default() })
+		Arc::new(Self { app, listeners: Mutex::default(), state: Mutex::default(), buffers: Mutex::default(), theme: Mutex::default() })
 	}
 
 	/// Sends an event to every window's listeners; like upstream, window events carry the window id
@@ -72,7 +74,10 @@ impl NativeHost {
 	/// Called from the Tauri window event loop (`lib.rs`), before `Destroyed` drops the window from the registry.
 	pub fn on_window_event(&self, window: &tauri::Window, event: &WindowEvent) {
 		if let WindowEvent::ThemeChanged(theme) = event {
-			return self.fire("onDidChangeColorScheme", color_scheme(*theme));
+			if self.theme.lock().unwrap().replace(*theme) != Some(*theme) {
+				self.fire("onDidChangeColorScheme", color_scheme(*theme));
+			}
+			return;
 		}
 		let Some(id) = self.app.state::<crate::ipc::Windows>().id(window.label()) else { return };
 		let events = match event {
@@ -324,7 +329,7 @@ impl NativeHost {
 			}
 			// shortcut: no-ops until the feature behind them is ported (custom title bar controls,
 			// macOS proxy icon / edited dot, splash cache, background throttling).
-			"notifyReady" => none(self.app.state::<super::lifecycle::Lifecycle>().set_ready(true)),
+			"notifyReady" => none(self.app.state::<super::lifecycle::Lifecycle>().set_ready(window()?.label(), true)),
 			"setDocumentEdited" | "updateWindowControls" | "setRepresentedFilename" | "saveWindowSplash" | "setBackgroundThrottling" => Json::Null,
 
 			// shortcut: macOS only, WKWebView always composites on the GPU.
@@ -627,7 +632,6 @@ impl ServerChannel for Channel {
 	}
 }
 
-/// For commands that return nothing (`undefined` on the TS side).
 /// Maximize / full-screen events for a window whose (maximized, fullscreen) went from `before` to `now`.
 fn resize_events(id: u32, before: (bool, bool), now: (bool, bool)) -> Vec<(&'static str, Json)> {
 	let mut events = vec![];
@@ -640,6 +644,7 @@ fn resize_events(id: u32, before: (bool, bool), now: (bool, bool)) -> Vec<(&'sta
 	events
 }
 
+/// For commands that return nothing (`undefined` on the TS side).
 fn none(_: ()) -> Json {
 	Json::Null
 }
