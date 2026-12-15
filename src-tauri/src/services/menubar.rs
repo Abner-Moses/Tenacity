@@ -52,13 +52,15 @@ impl Menubar {
 			self.app.exit(0);
 			return;
 		}
-		// The app outlives its last window (macOS): a workbench item clicked then opens a window first, like upstream.
-		if ![ID_PREFIX, KEYBINDING_PREFIX, OPEN_PREFIX, FILE_PREFIX].iter().any(|p| id.starts_with(p)) {
-			return;
-		}
 		let Some(label) = self.app.state::<crate::ipc::Windows>().focused() else {
-			// shortcut: the clicked action is not replayed in the new window (no queue for events sent
-			// before its workbench connects), except Open Recent folders, which open in it; add a queue if users miss it.
+			// The app outlives its last window (macOS). Like upstream, only a short list acts with no window:
+			// new window / new untitled file open an empty window, Open Recent opens the entry in one.
+			// shortcut: Open Recent files (`file:`) open an empty window without the file, and Open Folder/Workspace
+			// pickers do nothing (upstream shows the picker); route them if users miss it.
+			let new_window = matches!(id, "cmd:workbench.action.newWindow" | "cmd:workbench.action.files.newUntitledFile");
+			if !(new_window || id.starts_with(OPEN_PREFIX) || id.starts_with(FILE_PREFIX)) || self.app.state::<crate::services::lifecycle::Lifecycle>().is_exiting() {
+				return;
+			}
 			let folder = id.strip_prefix(OPEN_PREFIX).map(Into::into);
 			if let Err(e) = crate::open_window(&self.app, folder) {
 				eprintln!("Tenacity: cannot open a window: {e}");
