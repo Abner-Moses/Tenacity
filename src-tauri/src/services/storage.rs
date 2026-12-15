@@ -68,6 +68,9 @@ impl Channel {
 			return Ok(Value::Object(path.is_some_and(|p| self.open.lock().unwrap().keys().any(|db| db.starts_with(p))).into()));
 		}
 		let path = self.database_path(&arg)?;
+		// Commit and broadcast as one step across windows, so listeners see writes in commit order.
+		// Lock order is always COMMIT_ORDER -> open (nothing takes them the other way round).
+		let _ordered = COMMIT_ORDER.lock().unwrap();
 		let result = {
 			let mut open = self.open.lock().unwrap();
 			if !open.contains_key(&path) {
@@ -94,6 +97,8 @@ impl Channel {
 		Ok(result)
 	}
 }
+
+static COMMIT_ORDER: Mutex<()> = Mutex::new(());
 
 /// One window's `onDidChangeStorage` subscription.
 struct Listener {

@@ -5,3 +5,6 @@
 
 ## ROADMAP 3.12 (docs/ROADMAP.md), tick
 - [x] 3.12 Broadcast onDidChangeStorage to the other windows (W52). Done 2026-12-15 (`claude/fix-storage`); owner check: two windows, change a setting-backed storage value in one (e.g. toggle the sidebar or open a view), the other sees it without reload.
+
+## Senior review fix
+`storage.rs`: a global `COMMIT_ORDER` mutex is held across the SQLite write and the broadcast (order COMMIT_ORDER -> open), so every listener sees two windows' writes to the same key in commit order. Cost: all storage calls (also reads) serialize across windows; fine for this call volume. No WORKAROUNDS change.
