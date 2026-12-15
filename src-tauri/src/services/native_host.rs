@@ -356,7 +356,7 @@ impl NativeHost {
 			"getCurrentThermalState" => json!("unknown"),
 			"getProcessId" => json!(std::process::id()),
 			"killProcess" => {
-				let signal = if str_arg(2) == "SIGKILL" { libc::SIGKILL } else { libc::SIGTERM };
+				let signal = signal_number(&str_arg(2)).ok_or_else(|| CallError::message(format!("Unknown signal: {}", str_arg(2))))?;
 				// pid 0 or -1 would signal our own process group or every process of the user.
 				let pid = positive_pid(&arg(1)).ok_or_else(|| CallError::message("invalid pid"))?;
 				// SAFETY: kill(2) only sends a signal.
@@ -683,9 +683,25 @@ fn positive_pid(pid: &Json) -> Option<libc::pid_t> {
 	pid.as_i64().filter(|p| *p > 0).and_then(|p| libc::pid_t::try_from(p).ok())
 }
 
+/// Node's `process.kill(pid, name)`: the POSIX signal names it accepts on macOS that we support.
+fn signal_number(name: &str) -> Option<i32> {
+	Some(match name {
+		"SIGTERM" => libc::SIGTERM,
+		"SIGKILL" => libc::SIGKILL,
+		"SIGINT" => libc::SIGINT,
+		"SIGHUP" => libc::SIGHUP,
+		"SIGQUIT" => libc::SIGQUIT,
+		"SIGUSR1" => libc::SIGUSR1,
+		"SIGUSR2" => libc::SIGUSR2,
+		"SIGSTOP" => libc::SIGSTOP,
+		"SIGCONT" => libc::SIGCONT,
+		_ => return None,
+	})
+}
+
 /// Electron's `webContents.paste()`: `[NSApp sendAction:@selector(paste:) to:nil from:nil]`, which the
 /// key window's first responder (the focused WKWebView) handles like Edit > Paste. Main thread only.
-// shortcut: macOS only, raw libobjc calls (no objc crate in the tree).
+// shortcut: macOS only, raw libobjc calls (kept instead of objc2, which tauri pulls in, to avoid an extra direct dependency).
 fn trigger_paste() {
 	use std::ffi::{c_char, c_void};
 	type Id = *mut c_void;
@@ -731,6 +747,13 @@ fn find_free_port(start: u16, give_up_after: u64, stride: u64) -> u16 {
 
 #[cfg(test)]
 mod tests {
+	#[test]
+	fn signal_names_map_to_libc() {
+		assert_eq!(super::signal_number("SIGINT"), Some(libc::SIGINT));
+		assert_eq!(super::signal_number("SIGKILL"), Some(libc::SIGKILL));
+		assert_eq!(super::signal_number("SIGNOPE"), None);
+	}
+
 	use super::*;
 
 	#[test]

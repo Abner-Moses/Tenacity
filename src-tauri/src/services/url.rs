@@ -112,7 +112,7 @@ fn confirm_open_message(path: &Path, product: &str) -> String {
 	let what = if path.extension().is_some_and(|e| e == "code-workspace") { "this workspace file" } else { "this file or folder" };
 	format!(
 		"An external application wants to open '{}' in {product}. Do you want to open {what}?\n\nIf you did not initiate this request, it may represent an attempted attack on your system. Unless you took an explicit action to initiate this request, you should press 'No'",
-		path.display()
+		path.display().to_string().replace(|c: char| c.is_control(), "?")
 	)
 }
 
@@ -189,6 +189,12 @@ impl ServerChannel for Channel {
 
 #[cfg(test)]
 mod tests {
+	#[test]
+	fn confirm_message_hides_control_chars() {
+		let m = super::confirm_open_message(std::path::Path::new("/a\nb\u{7}c"), "T");
+		assert!(m.contains("'/a?b?c'"));
+	}
+
 	use super::*;
 
 	#[test]
