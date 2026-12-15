@@ -195,7 +195,7 @@ terminal opens the folder. Tick each line there when it passes.
 - [x] 3.10 Multiple windows. Remove the "window id 1" shortcut (W24 in `docs/WORKAROUNDS.md`) and update the row. Done 2026-12-06 (code, reviewed); owner hand checks are in docs/HANDOFF.md.
   Done when: File > New Window opens a second window, and each window has its own folder.
 - [ ] 3.11 Gate: run the "Step 6 checklist" in `docs/AUDIT.md`. All items pass.
-- [ ] 3.12 Broadcast onDidChangeStorage to the other windows (W52).
+- [x] 3.12 Broadcast onDidChangeStorage to the other windows (W52). Done 2026-12-15 (`claude/fix-storage`); owner check: two windows, change a setting-backed storage value in one (e.g. toggle the sidebar or open a view), the other sees it without reload.
 
 ## Level 4: Node processes (PLAN step 7)
 
