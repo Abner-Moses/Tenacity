@@ -193,7 +193,7 @@ fn copy(from: &Path, to: &Path) -> io::Result<()> {
 }
 
 /// `Promises.rename`: across volumes (EXDEV) copy, then delete the source.
-// shortcut: the copy keeps symlinks (upstream resolves them when crossing devices), fine for moves.
+// shortcut: the copy keeps symlinks (upstream resolves them when crossing devices) and a symlink moved over an existing file on another volume fails EEXIST, fine for moves.
 fn rename(from: &Path, to: &Path) -> io::Result<()> {
 	fs::rename(from, to).or_else(|e| if e.kind() == ErrorKind::CrossesDevices { copy(from, to).and_then(|()| delete(from, true)) } else { Err(e) })
 }
@@ -307,7 +307,9 @@ fn run(command: &str, args: &[Value], handles: &Handles, next_handle: &AtomicI32
 			let file = handle(0)?;
 			let pos = arg_u64(args, 1);
 			// Never allocate past the end of the file or 64 MiB: a huge length would abort the process.
-			let remaining = file.metadata().map_or(0, |m| m.len().saturating_sub(pos));
+			// Only a regular file has a meaningful size: FIFOs and devices report 0.
+			let meta = file.metadata().map_err(|e| fs_error("Unknown", e.to_string()))?;
+			let remaining = if meta.is_file() { meta.len().saturating_sub(pos) } else { u64::MAX };
 			let mut buf = vec![0; arg_u64(args, 2).min(remaining).min(64 << 20) as usize];
 			let n = file.read_at(&mut buf, pos).map_err(|e| fs_error("Unknown", e.to_string()))?;
 			buf.truncate(n);
