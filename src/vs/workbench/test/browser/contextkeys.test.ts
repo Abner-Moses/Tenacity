@@ -28,22 +28,12 @@ suite('Workbench Context Keys', () => {
 
 	const disposables = ensureNoDisposablesAreLeakedInTestSuite();
 
-	class ChatLayoutService extends TestLayoutService {
+	class KeysLayoutService extends TestLayoutService {
 		readonly emitter = disposables.add(new Emitter<IPartVisibilityChangeEvent>());
 		override readonly onDidChangePartVisibility = this.emitter.event;
-		readonly chatEmitter = disposables.add(new Emitter<boolean>());
-		override readonly onDidChangeChatPartVisibility = this.chatEmitter.event;
-		hasChat = false;
-		override hasChatPart(): boolean {
-			return this.hasChat;
-		}
-		chatVisible = true;
 		editorHidden = false;
 		override isVisible(part: Parts): boolean {
-			return part === Parts.CHAT_PART ? this.chatVisible : part === Parts.EDITOR_PART ? !this.editorHidden : true;
-		}
-		override isEditorHiddenByChat(): boolean {
-			return this.editorHidden;
+			return part === Parts.EDITOR_PART ? !this.editorHidden : true;
 		}
 	}
 
@@ -51,7 +41,7 @@ suite('Workbench Context Keys', () => {
 	const virtualFolder = toWorkspaceFolder(URI.parse('test-vfs://provider/virtual'));
 
 	// The handler sets a global context key constant, so a window can construct it only once: a single test covers it.
-	function create(layoutService: ChatLayoutService) {
+	function create(layoutService: KeysLayoutService) {
 		const instantiationService = workbenchInstantiationService(undefined, disposables);
 		const contextKeyService = disposables.add(new ContextKeyService(new TestConfigurationService()));
 		const onDidChangeWorkspaceFolders = disposables.add(new Emitter<IWorkspaceFoldersChangeEvent>());
@@ -89,17 +79,13 @@ suite('Workbench Context Keys', () => {
 		.some(item => isIMenuItem(item) && item.command.id === 'workbench.action.toggleMaximizedAuxiliaryBar' && (!item.when || item.when.evaluate(contextKeyService.getContext(null))));
 
 	const snapshot = (contextKeyService: ContextKeyService) => ({
-		chatPartEnabled: contextKeyService.getContextKeyValue('chatPartEnabled'),
-		chatPartVisible: contextKeyService.getContextKeyValue('chatPartVisible'),
-		editorAreaHiddenByChat: contextKeyService.getContextKeyValue('editorAreaHiddenByChat'),
 		mainEditorAreaVisible: contextKeyService.getContextKeyValue('mainEditorAreaVisible'),
 	});
 
-	test('the keys follow a chat part that the layout creates visible, without an event, once the window restored, and then follow it, and the virtual workspace keys follow folder changes', async () => {
-		const layoutService = new ChatLayoutService();
+	test('the keys follow the editor area once the window restored, and then follow it, and the virtual workspace keys follow folder changes', async () => {
+		const layoutService = new KeysLayoutService();
 		let restored!: () => void;
 		layoutService.whenRestored = new Promise<void>(resolve => restored = resolve);
-		layoutService.chatVisible = false;
 		layoutService.editorHidden = true;
 		const { contextKeyService, setFolders, setScope } = create(layoutService);
 		const scopes = [WorkbenchScopeContext.getValue(contextKeyService)];
@@ -116,10 +102,7 @@ suite('Workbench Context Keys', () => {
 		const mixed = workspaceKeys();
 		const atConstruction = { ...snapshot(contextKeyService), maximizeActionShown: maximizeActionShown(contextKeyService) };
 
-		// The layout creates the chat part from its stored state, visible, and fires no visibility event
-		// and normalizes a stale hidden editor area to visible, also without an event
-		layoutService.hasChat = true;
-		layoutService.chatVisible = true;
+		// The layout normalizes a stale hidden editor area to visible, also without an event
 		layoutService.editorHidden = false;
 		restored();
 		await layoutService.whenRestored;
@@ -127,13 +110,7 @@ suite('Workbench Context Keys', () => {
 		const restoredKeys = { ...snapshot(contextKeyService), maximizeActionShown: maximizeActionShown(contextKeyService) };
 		const paletteEnabled = !!MenuRegistry.getCommand('workbench.action.toggleEditorVisibility')?.precondition?.evaluate(contextKeyService.getContext(null));
 
-		layoutService.chatVisible = false;
-		layoutService.chatEmitter.fire(false);
-		const hiddenChat = snapshot(contextKeyService);
-
-		layoutService.chatVisible = true;
 		layoutService.editorHidden = true;
-		layoutService.chatEmitter.fire(true);
 		layoutService.emitter.fire({ partId: Parts.EDITOR_PART, visible: false });
 
 		setFolders([localFolder], { added: [], removed: [virtualFolder], changed: [] });
@@ -145,12 +122,11 @@ suite('Workbench Context Keys', () => {
 			local: { scheme: '', hasVirtualContent: false },
 			virtual: { scheme: 'test-vfs', hasVirtualContent: true },
 		});
-		assert.deepStrictEqual({ atConstruction, restoredKeys, paletteEnabled, hiddenChat, editorHidden: snapshot(contextKeyService) }, {
-			atConstruction: { chatPartEnabled: false, chatPartVisible: false, editorAreaHiddenByChat: true, mainEditorAreaVisible: false, maximizeActionShown: true },
-			restoredKeys: { chatPartEnabled: true, chatPartVisible: true, editorAreaHiddenByChat: false, mainEditorAreaVisible: true, maximizeActionShown: false },
+		assert.deepStrictEqual({ atConstruction, restoredKeys, paletteEnabled, editorHidden: snapshot(contextKeyService) }, {
+			atConstruction: { mainEditorAreaVisible: false, maximizeActionShown: true },
+			restoredKeys: { mainEditorAreaVisible: true, maximizeActionShown: true },
 			paletteEnabled: true,
-			hiddenChat: { chatPartEnabled: true, chatPartVisible: false, editorAreaHiddenByChat: false, mainEditorAreaVisible: true },
-			editorHidden: { chatPartEnabled: true, chatPartVisible: true, editorAreaHiddenByChat: true, mainEditorAreaVisible: false },
+			editorHidden: { mainEditorAreaVisible: false },
 		});
 	});
 

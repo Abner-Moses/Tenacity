@@ -25,7 +25,7 @@ import { IHostService } from '../services/host/browser/host.js';
 import { IBrowserWorkbenchEnvironmentService } from '../services/environment/browser/environmentService.js';
 import { IEditorService } from '../services/editor/common/editorService.js';
 import { EditorGroupLayout, GroupActivationReason, GroupOrientation, GroupsOrder, IEditorGroupsService } from '../services/editor/common/editorGroupsService.js';
-import { SerializableGrid, ISerializableView, ISerializedGrid, Orientation, ISerializedNode, ISerializedLeafNode, Direction, IViewSize, Sizing, GridBranchNode, GridNode, isGridBranchNode } from '../../base/browser/ui/grid/grid.js';
+import { SerializableGrid, ISerializableView, ISerializedGrid, Orientation, ISerializedNode, ISerializedLeafNode, Direction, IViewSize, Sizing } from '../../base/browser/ui/grid/grid.js';
 import { Part, relayoutWorkbenchParts, updateSashEndpoints } from './part.js';
 import { IStatusbarService } from '../services/statusbar/browser/statusbar.js';
 import { IFileService } from '../../platform/files/common/files.js';
@@ -40,8 +40,7 @@ import { isHighContrast } from '../../platform/theme/common/theme.js';
 import { WINDOW_ACTIVE_BORDER, WINDOW_INACTIVE_BORDER } from '../common/theme.js';
 import { LineNumbersType } from '../../editor/common/config/editorOptions.js';
 import { URI } from '../../base/common/uri.js';
-import { IViewDescriptorService, IViewsRegistry, ViewContainerLocation, Extensions as ViewExtensions } from '../common/views.js';
-import { Registry } from '../../platform/registry/common/platform.js';
+import { IViewDescriptorService, ViewContainerLocation } from '../common/views.js';
 import { DiffEditorInput } from '../common/editor/diffEditorInput.js';
 import { mark } from '../../base/common/performance.js';
 import { IExtensionService } from '../services/extensions/common/extensions.js';
@@ -102,8 +101,6 @@ interface ILayoutState {
 enum LayoutClasses {
 	SIDEBAR_HIDDEN = 'nosidebar',
 	MAIN_EDITOR_AREA_HIDDEN = 'nomaineditorarea',
-	// Set with `MAIN_EDITOR_AREA_HIDDEN` when the chat part fills the editor area, so the parts beside it keep their gap and separator.
-	EDITOR_AREA_HIDDEN_BY_CHAT = 'editor-hidden-by-chat',
 	PANEL_HIDDEN = 'nopanel',
 	AUXILIARYBAR_HIDDEN = 'noauxiliarybar',
 	ACTIVITYBAR_HIDDEN = 'noactivitybar',
@@ -158,31 +155,6 @@ export const TITLE_BAR_SETTINGS = [
 const DEFAULT_EMPTY_WINDOW_DIMENSIONS = new Dimension(DEFAULT_EMPTY_WINDOW_SIZE.width, DEFAULT_EMPTY_WINDOW_SIZE.height);
 const DEFAULT_WORKSPACE_WINDOW_DIMENSIONS = new Dimension(DEFAULT_WORKSPACE_WINDOW_SIZE.width, DEFAULT_WORKSPACE_WINDOW_SIZE.height);
 
-/**
- * The layout of the chat part, kept apart from the layout state of the other parts: a window without a chat part neither
- * reads nor writes it, and keeps the layout it had.
- */
-const CHAT_PART_LAYOUT_STORAGE_KEY = 'workbench.chatPart.layout';
-const CHAT_PART_LAYOUT_VERSION = 1;
-/** The width of a chat part without a layout of its own, of the window's width. */
-const CHAT_PART_DEFAULT_WIDTH_RATIO = 0.3;
-
-interface IChatPartLayout {
-	readonly version: number;
-	readonly visible: boolean;
-	readonly size: number;
-	/** Shown, but hidden by the layout for a maximized panel or secondary side bar, to show again when that is restored. */
-	readonly hiddenByLayout?: boolean;
-}
-
-function isChatPartLayout(value: unknown): value is IChatPartLayout {
-	const candidate = value as Partial<IChatPartLayout> | undefined;
-	return typeof candidate === 'object' && candidate !== null
-		&& candidate.version === CHAT_PART_LAYOUT_VERSION
-		&& typeof candidate.visible === 'boolean'
-		&& typeof candidate.size === 'number';
-}
-
 export abstract class Layout extends Disposable implements IWorkbenchLayoutService {
 
 	declare readonly _serviceBrand: undefined;
@@ -206,9 +178,6 @@ export abstract class Layout extends Disposable implements IWorkbenchLayoutServi
 
 	private readonly _onDidChangePartVisibility = this._register(new Emitter<IPartVisibilityChangeEvent>());
 	readonly onDidChangePartVisibility = this._onDidChangePartVisibility.event;
-
-	private readonly _onDidChangeChatPartVisibility = this._register(new Emitter<boolean>());
-	readonly onDidChangeChatPartVisibility = this._onDidChangeChatPartVisibility.event;
 
 	private readonly _onDidChangeNotificationsVisibility = this._register(new Emitter<boolean>());
 	readonly onDidChangeNotificationsVisibility = this._onDidChangeNotificationsVisibility.event;
@@ -329,32 +298,6 @@ export abstract class Layout extends Disposable implements IWorkbenchLayoutServi
 	private editorPartView!: ISerializableView;
 	private statusBarPartView!: ISerializableView;
 
-	/** The chat part beside the editor, while a feature registered one as the window started (see {@link registerPart}). */
-	private chatPartView: ISerializableView | undefined;
-	private _chatPartHidden = true;
-	/** Whether the chat part is hidden, by the user or by the layout. Every change goes through this setter, which fires the event once per change. */
-	private get chatPartHidden(): boolean {
-		return this._chatPartHidden;
-	}
-	private set chatPartHidden(hidden: boolean) {
-		if (this._chatPartHidden !== hidden) {
-			this._chatPartHidden = hidden;
-			this._onDidChangeChatPartVisibility.fire(!hidden);
-		}
-	}
-	/** Whether the layout hid the chat part, such as for a maximized panel, and shows it again with the editor. */
-	private chatPartHiddenByLayout = false;
-	/** The chat part's own width, without the editor area's, while it is hidden after it filled an editor area hidden for it. */
-	private chatPartOwnWidth: number | undefined;
-	/** The side bars a part squeezed as it showed beside the chat part filling the editor area, with their widths before and after, keyed by that part. */
-	private readonly squeezedBesideChatPart = new Map<ISerializableView, { readonly view: ISerializableView; readonly before: number; readonly after: number }[]>();
-	/** The view the chat part docks beside (see {@link setChatPartAnchor}). */
-	private chatPartAnchor: { readonly viewId: string } | undefined;
-	/** Follows {@link chatPartAnchor} while there is one. */
-	private readonly chatPartAnchorListener = this._register(new MutableDisposable());
-	/** The side of the editor the chat part is on in the grid, once there is one. */
-	private chatPartPosition: Position.LEFT | Position.RIGHT | undefined;
-
 	private environmentService!: IBrowserWorkbenchEnvironmentService;
 	private extensionService!: IExtensionService;
 	private configurationService!: IConfigurationService;
@@ -440,15 +383,6 @@ export abstract class Layout extends Disposable implements IWorkbenchLayoutServi
 				this.isVisible(Parts.EDITOR_PART, mainWindow) ||		// already visible
 				this.mainPartEditorService.visibleEditors.length === 0	// no editor to show
 			) {
-				return;
-			}
-
-			// Hidden for the chat part, opening an editor only shows the editor area again
-			if (this.isEditorHiddenByChat()) {
-				// An editor that opens in the background does not unmaximize a secondary side bar that the user chose
-				if (!(explicitUserAction === false && this.isAuxiliaryBarMaximized())) {
-					this.setEditorHiddenByChat(false);
-				}
 				return;
 			}
 
@@ -1369,10 +1303,6 @@ export abstract class Layout extends Disposable implements IWorkbenchLayoutServi
 
 	registerPart(part: Part): IDisposable {
 		const id = part.getId();
-		if (id === Parts.CHAT_PART && this.workbenchGrid) {
-			// The chat part is part of the grid the layout creates as the window starts; it cannot join the grid later
-			onUnexpectedError(new Error('The chat part must be registered before the workbench layout is created.'));
-		}
 		this.parts.set(id, part);
 
 		return toDisposable(() => this.parts.delete(id));
@@ -1460,10 +1390,6 @@ export abstract class Layout extends Disposable implements IWorkbenchLayoutServi
 		}
 
 		if (targetWindow === mainWindow) {
-			if (part === Parts.CHAT_PART) {
-				return this.parts.get(part)?.getContainer(); // only where a feature registered a chat part
-			}
-
 			return this.getPart(part).getContainer();
 		}
 
@@ -1509,8 +1435,6 @@ export abstract class Layout extends Disposable implements IWorkbenchLayoutServi
 				return !this.stateModel.getRuntimeValue(LayoutStateKeys.ACTIVITYBAR_HIDDEN);
 			case Parts.EDITOR_PART:
 				return !this.stateModel.getRuntimeValue(LayoutStateKeys.EDITOR_HIDDEN);
-			case Parts.CHAT_PART:
-				return !!this.chatPartView && !this.chatPartHidden;
 			case Parts.BANNER_PART:
 				return this.initialized ? this.workbenchGrid.isViewVisible(this.bannerPartView) : false;
 			default:
@@ -1527,8 +1451,6 @@ export abstract class Layout extends Disposable implements IWorkbenchLayoutServi
 			this.focusPart(Parts.PANEL_PART);
 		} else if (this.isAuxiliaryBarMaximized() && this.mainContainer === this.activeContainer) {
 			this.focusPart(Parts.AUXILIARYBAR_PART);
-		} else if (this.isEditorHiddenByChat() && this.isVisible(Parts.CHAT_PART) && this.mainContainer === this.activeContainer) {
-			this.focusPart(Parts.CHAT_PART);
 		} else {
 			this.focusPart(Parts.EDITOR_PART, getWindow(this.activeContainer));
 		}
@@ -1790,26 +1712,12 @@ export abstract class Layout extends Disposable implements IWorkbenchLayoutServi
 		this.auxiliaryBarPartView = auxiliaryBarPart;
 		this.statusBarPartView = statusBar;
 
-		// A chat part joins the grid only when a feature registered one as the window started
-		const chatPart = this.parts.get(Parts.CHAT_PART);
-		if (chatPart) {
-			this.chatPartView = chatPart;
-		}
-
 		this.workbenchGrid = this.createWorkbenchGrid();
 		this.mainContainer.prepend(this.workbenchGrid.element);
 		this.mainContainer.setAttribute('role', 'application');
 		this.logStartupLayout();
 
 		this.listenToGridPartVisibility();
-
-		if (chatPart) {
-			this._register(chatPart.onDidVisibilityChange(visible => {
-				this._onDidChangePartVisibility.fire({ partId: chatPart.getId(), visible });
-				this.handleContainerDidLayout(this.mainContainer, this._mainContainerDimension);
-			}));
-			this._register(this.storageService.onWillSaveState(() => this.saveChatPartLayout()));
-		}
 
 		// The floating cards abut the top window edge only while neither of the two grid rows
 		// above the middle section is showing, so track both rather than the title bar alone.
@@ -1865,9 +1773,6 @@ export abstract class Layout extends Disposable implements IWorkbenchLayoutServi
 			[Parts.STATUSBAR_PART]: this.statusBarPartView,
 			[Parts.AUXILIARYBAR_PART]: this.auxiliaryBarPartView
 		};
-		if (this.chatPartView) {
-			viewMap[Parts.CHAT_PART] = this.chatPartView;
-		}
 
 		const workbenchGrid = SerializableGrid.deserialize(
 			this.createGridDescriptor(),
@@ -1896,8 +1801,7 @@ export abstract class Layout extends Disposable implements IWorkbenchLayoutServi
 	getPartsLayoutState(): IPartsLayoutState {
 		const restored = this.isAuxiliaryBarMaximized() ? this.stateModel.getRuntimeValue(LayoutStateKeys.AUXILIARYBAR_LAST_NON_MAXIMIZED_VISIBILITY) : undefined;
 		const panelPosition = this.getPanelPosition();
-		// An editor area hidden for the chat part does not make the panel maximized (see `isPanelMaximized`)
-		const panelMaximized = restored ? restored.panelVisible && !restored.editorVisible && !this.isEditorHiddenByChat() : this.isPanelMaximized();
+		const panelMaximized = restored ? restored.panelVisible && !restored.editorVisible : this.isPanelMaximized();
 
 		return {
 			sideBar: {
@@ -1975,34 +1879,20 @@ export abstract class Layout extends Disposable implements IWorkbenchLayoutServi
 		const previousPanelPosition = this.getPanelPosition();
 		const wasAuxiliaryBarMaximized = this.isAuxiliaryBarMaximized();
 
-		if (this.chatPartView) {
-			// The grid places the chat part as it saved its layout, at its own width: it hides before the parts beside it
-			// when the secondary side bar maximizes (see `setAuxiliaryBarMaximized`), and it saves its width without the
-			// editor area's while it has the editor area, so it saves before that ends below. A maximized part hides a
-			// visible chat part until it is restored, as maximizing it does (see `hideChatPartForLayout`)
-			this.saveChatPartLayout(panelMaximized || auxiliaryBarMaximized);
-		}
-
-		// Maximizing the panel ends hiding the editor area for the chat part, to hide it for the panel (see `toggleMaximizedPanel`)
-		if (panelMaximized) {
-			this.clearEditorHiddenByChat();
-		}
-		const editorHiddenByChat = this.isEditorHiddenByChat();
 
 		this.stateModel.setRuntimeValue(LayoutStateKeys.PANEL_POSITION, state.panel.position);
 		this.stateModel.setRuntimeValue(LayoutStateKeys.PANEL_WAS_LAST_MAXIMIZED, state.panel.maximized);
 		this.stateModel.setRuntimeValue(isHorizontal(state.panel.position) ? LayoutStateKeys.PANEL_LAST_NON_MAXIMIZED_HEIGHT : LayoutStateKeys.PANEL_LAST_NON_MAXIMIZED_WIDTH, state.panel.size);
 		this.stateModel.setRuntimeValue(LayoutStateKeys.AUXILIARYBAR_WAS_LAST_MAXIMIZED, auxiliaryBarMaximized);
 		if (auxiliaryBarMaximized) {
-			// A maximized secondary side bar hides the other parts, and shows them again when it is restored. An editor area
-			// hidden for the chat part stays hidden, as when the secondary side bar is maximized (see `setAuxiliaryBarMaximized`)
-			this.stateModel.setRuntimeValue(LayoutStateKeys.AUXILIARYBAR_LAST_NON_MAXIMIZED_VISIBILITY, { sideBarVisible: state.sideBar.visible, editorVisible: !panelMaximized && !editorHiddenByChat, panelVisible: state.panel.visible, auxiliaryBarVisible: true });
+			// A maximized secondary side bar hides the other parts, and shows them again when it is restored
+			this.stateModel.setRuntimeValue(LayoutStateKeys.AUXILIARYBAR_LAST_NON_MAXIMIZED_VISIBILITY, { sideBarVisible: state.sideBar.visible, editorVisible: !panelMaximized, panelVisible: state.panel.visible, auxiliaryBarVisible: true });
 			this.stateModel.setRuntimeValue(LayoutStateKeys.AUXILIARYBAR_LAST_NON_MAXIMIZED_SIZE, state.auxiliaryBar.size);
 		}
 		this.stateModel.setRuntimeValue(LayoutStateKeys.SIDEBAR_HIDDEN, auxiliaryBarMaximized || !state.sideBar.visible);
 		this.stateModel.setRuntimeValue(LayoutStateKeys.PANEL_HIDDEN, auxiliaryBarMaximized || !state.panel.visible);
 		this.stateModel.setRuntimeValue(LayoutStateKeys.AUXILIARYBAR_HIDDEN, !auxiliaryBarMaximized && !state.auxiliaryBar.visible);
-		this.stateModel.setRuntimeValue(LayoutStateKeys.EDITOR_HIDDEN, auxiliaryBarMaximized || panelMaximized || editorHiddenByChat);
+		this.stateModel.setRuntimeValue(LayoutStateKeys.EDITOR_HIDDEN, auxiliaryBarMaximized || panelMaximized);
 
 		// Maximized parts take the room of the hidden parts in the grid
 		this.stateModel.setInitializationValue(LayoutStateKeys.SIDEBAR_SIZE, state.sideBar.size);
@@ -2013,10 +1903,10 @@ export abstract class Layout extends Disposable implements IWorkbenchLayoutServi
 		// parts show content outside their element, as an editor does for a notebook (see `hasFocus`)
 		const focused = getActiveElement();
 		const focusedView = isHTMLElement(focused)
-			? coalesce([this.titleBarPartView, this.bannerPartView, this.activityBarPartView, this.sideBarPartView, this.editorPartView, this.panelPartView, this.auxiliaryBarPartView, this.statusBarPartView, this.chatPartView]).find(view => isAncestorUsingFlowTo(focused, view.element))
+			? coalesce([this.titleBarPartView, this.bannerPartView, this.activityBarPartView, this.sideBarPartView, this.editorPartView, this.panelPartView, this.auxiliaryBarPartView, this.statusBarPartView]).find(view => isAncestorUsingFlowTo(focused, view.element))
 			: undefined;
 
-		const views = coalesce([this.sideBarPartView, this.editorPartView, this.panelPartView, this.auxiliaryBarPartView, this.chatPartView]);
+		const views = coalesce([this.sideBarPartView, this.editorPartView, this.panelPartView, this.auxiliaryBarPartView]);
 		const wasVisible = new Map(views.map(view => [view, this.workbenchGrid.isViewVisible(view)]));
 
 		this.inPartsLayoutStateTransition = true;
@@ -2030,7 +1920,6 @@ export abstract class Layout extends Disposable implements IWorkbenchLayoutServi
 			this.mainContainer.classList.toggle(LayoutClasses.PANEL_HIDDEN, !this.isVisible(Parts.PANEL_PART));
 			this.mainContainer.classList.toggle(LayoutClasses.AUXILIARYBAR_HIDDEN, !this.isVisible(Parts.AUXILIARYBAR_PART));
 			this.mainContainer.classList.toggle(LayoutClasses.MAIN_EDITOR_AREA_HIDDEN, !this.isVisible(Parts.EDITOR_PART, mainWindow));
-			this.mainContainer.classList.toggle(LayoutClasses.EDITOR_AREA_HIDDEN_BY_CHAT, this.isEditorHiddenByChat());
 			if (state.panel.position !== previousPanelPosition) {
 				const panelPart = this.getPart(Parts.PANEL_PART);
 				panelPart.getContainer()?.classList.replace(positionToString(previousPanelPosition), positionToString(state.panel.position));
@@ -2362,17 +2251,7 @@ export abstract class Layout extends Disposable implements IWorkbenchLayoutServi
 
 	private setEditorHidden(hidden: boolean): void {
 		if (!hidden && this.setAuxiliaryBarMaximized(false) && this.isVisible(Parts.EDITOR_PART)) {
-			this.clearEditorHiddenByChat();
 			return; // return: leaving maximised auxiliary bar made this part visible
-		}
-
-		// Showing the editor area, for whatever reason, ends hiding it for the chat part. The chat part keeps its priority
-		// until the editor area is back in the grid, so that the editor takes its width from the chat part, not from its neighbors.
-		const endsHiddenByChat = !hidden && this.isEditorHiddenByChat();
-		if (endsHiddenByChat) {
-			this.stateModel.setRuntimeValue(LayoutStateKeys.EDITOR_HIDDEN_BY_CHAT, false);
-			// What parts squeezed beside the chat part filling the editor area no longer applies
-			this.squeezedBesideChatPart.clear();
 		}
 
 		this.stateModel.setRuntimeValue(LayoutStateKeys.EDITOR_HIDDEN, hidden);
@@ -2383,22 +2262,15 @@ export abstract class Layout extends Disposable implements IWorkbenchLayoutServi
 		} else {
 			this.mainContainer.classList.remove(LayoutClasses.MAIN_EDITOR_AREA_HIDDEN);
 		}
-		this.mainContainer.classList.toggle(LayoutClasses.EDITOR_AREA_HIDDEN_BY_CHAT, this.isEditorHiddenByChat());
 
 		// Propagate to grid
 		this.workbenchGrid.setViewVisible(this.editorPartView, !hidden);
-		if (endsHiddenByChat) {
-			const chatPart = this.getChatHostPart();
-			if (chatPart) {
-				chatPart.fillsEditorArea = false;
-			}
-		}
-		// The sashes beside it move, and where they meet the panel's depends on what fills the editor area
+		// The sashes beside it move
 		this.updateSashEndpoints();
 
 		// The editor and panel cannot be hidden at the same time
-		// unless we have a maximized auxiliary bar or a chat part shows
-		if (hidden && !this.isVisible(Parts.PANEL_PART) && !this.isAuxiliaryBarMaximized() && !this.isVisible(Parts.CHAT_PART)) {
+		// unless we have a maximized auxiliary bar
+		if (hidden && !this.isVisible(Parts.PANEL_PART) && !this.isAuxiliaryBarMaximized()) {
 			this.setPanelHidden(false, true);
 		}
 	}
@@ -2407,7 +2279,6 @@ export abstract class Layout extends Disposable implements IWorkbenchLayoutServi
 		return coalesce([
 			!this.isVisible(Parts.SIDEBAR_PART) ? LayoutClasses.SIDEBAR_HIDDEN : undefined,
 			!this.isVisible(Parts.EDITOR_PART, mainWindow) ? LayoutClasses.MAIN_EDITOR_AREA_HIDDEN : undefined,
-			this.isEditorHiddenByChat() ? LayoutClasses.EDITOR_AREA_HIDDEN_BY_CHAT : undefined,
 			!this.isVisible(Parts.PANEL_PART) ? LayoutClasses.PANEL_HIDDEN : undefined,
 			!this.isVisible(Parts.AUXILIARYBAR_PART) ? LayoutClasses.AUXILIARYBAR_HIDDEN : undefined,
 			!this.isVisible(Parts.ACTIVITYBAR_PART) ? LayoutClasses.ACTIVITYBAR_HIDDEN : undefined,
@@ -2440,7 +2311,7 @@ export abstract class Layout extends Disposable implements IWorkbenchLayoutServi
 		}
 
 		// Propagate to grid
-		this.setViewVisibleKeepingEditorWidth(this.sideBarPartView, !hidden);
+		this.workbenchGrid.setViewVisible(this.sideBarPartView, !hidden);
 
 		// If sidebar becomes hidden, also hide the current active Viewlet if any
 		if (hidden && this.paneCompositeService.getActivePaneComposite(ViewContainerLocation.Sidebar)) {
@@ -2456,76 +2327,6 @@ export abstract class Layout extends Disposable implements IWorkbenchLayoutServi
 			const viewletToOpen = this.paneCompositeService.getLastActivePaneCompositeId(ViewContainerLocation.Sidebar);
 			if (viewletToOpen) {
 				this.openViewContainer(ViewContainerLocation.Sidebar, viewletToOpen);
-			}
-		}
-	}
-
-	/** Shows or hides a part beside the chat part so that the chat part gives or takes its width, and the editor area keeps its own. */
-	private setViewVisibleKeepingEditorWidth(view: ISerializableView, visible: boolean): void {
-		const chatPartView = this.chatPartView;
-		if (this.initialized && chatPartView && !this.chatPartHidden && this.isEditorHiddenByChat()) {
-			this.setViewVisibleBesideChatPartFillingEditorArea(view, visible);
-			return;
-		}
-		// Widths it squeezed beside the chat part no longer apply once it shows or hides otherwise
-		this.squeezedBesideChatPart.delete(view);
-		if (!this.initialized || !chatPartView || this.chatPartHidden || !this.isVisible(Parts.EDITOR_PART, mainWindow)) {
-			this.workbenchGrid.setViewVisible(view, visible);
-			return;
-		}
-
-		const isBesideChatPart = () => [Direction.Left, Direction.Right].some(direction => this.workbenchGrid.getNeighborViews(chatPartView, direction, false).includes(view));
-		const besideBefore = !visible && isBesideChatPart();
-		const editorWidthBefore = this.workbenchGrid.getViewSize(this.editorPartView).width;
-
-		this.workbenchGrid.setViewVisible(view, visible);
-
-		if (besideBefore || (visible && isBesideChatPart())) {
-			const difference = this.workbenchGrid.getViewSize(this.editorPartView).width - editorWidthBefore;
-			if (difference !== 0) {
-				const { width, height } = this.workbenchGrid.getViewSize(chatPartView);
-				this.workbenchGrid.resizeView(chatPartView, { width: width + difference, height });
-			}
-		}
-	}
-
-	/**
-	 * Shows or hides a part beside the chat part that fills the editor area. A part that shows takes the chat part's width
-	 * down to its minimum and then the other side bars'. The chat part gets all the width back as the part hides, so the
-	 * side bars it squeezed get back the width it took from them, unless the user widened them in between.
-	 */
-	private setViewVisibleBesideChatPartFillingEditorArea(view: ISerializableView, visible: boolean): void {
-		// Showing a visible part or hiding a hidden one squeezes nothing and keeps what an earlier show squeezed
-		if (this.workbenchGrid.isViewVisible(view) === visible) {
-			return;
-		}
-
-		const others = [this.sideBarPartView, this.auxiliaryBarPartView].filter(other => other !== view && this.workbenchGrid.isViewVisible(other));
-		const widthsBefore = others.map(other => this.workbenchGrid.getViewSize(other).width);
-
-		this.workbenchGrid.setViewVisible(view, visible);
-
-		if (visible) {
-			const squeezed = others
-				.map((other, index) => ({ view: other, before: widthsBefore[index], after: this.workbenchGrid.getViewSize(other).width }))
-				.filter(({ before, after }) => after < before);
-			if (squeezed.length) {
-				this.squeezedBesideChatPart.set(view, squeezed);
-			} else {
-				this.squeezedBesideChatPart.delete(view);
-			}
-			return;
-		}
-
-		const squeezed = this.squeezedBesideChatPart.get(view);
-		this.squeezedBesideChatPart.delete(view);
-		for (const { view: other, before, after } of squeezed ?? []) {
-			if (this.workbenchGrid.isViewVisible(other)) {
-				// Gives back what it took, also when a smaller window squeezed it more since; a side bar the user widened keeps its width
-				const { width, height } = this.workbenchGrid.getViewSize(other);
-				if (width <= after) {
-					this.workbenchGrid.resizeView(other, { width: width + before - after, height });
-				}
 			}
 		}
 	}
@@ -2580,14 +2381,11 @@ export abstract class Layout extends Disposable implements IWorkbenchLayoutServi
 			this.focusPart(focusedPart);
 		}
 
-		// The side bars moved beside the editor: the chat part goes back immediately beside it, inside them
-		this.moveChatPartBesideEditor();
-
 		// We moved all the side parts based on the editor and ignored the panel
 		// Now, we need to put the panel back in the right position when it is next to the editor
 		if (isPanelVertical) {
 			const panelDirection = panelPosition === Position.LEFT ? Direction.Left : Direction.Right;
-			this.workbenchGrid.moveView(this.panelPartView, preMovePanelWidth, this.getChatPartOrEditorView(panelDirection), panelDirection);
+			this.workbenchGrid.moveView(this.panelPartView, preMovePanelWidth, this.editorPartView, panelDirection);
 			this.workbenchGrid.resizeView(this.panelPartView, {
 				height: preMovePanelHeight as number,
 				width: preMovePanelWidth as number
@@ -2717,11 +2515,7 @@ export abstract class Layout extends Disposable implements IWorkbenchLayoutServi
 		}
 
 		if (focusEditor) {
-			if (this.isEditorHiddenByChat() && this.isVisible(Parts.CHAT_PART)) {
-				this.focusPart(Parts.CHAT_PART); // The editor is hidden, the chat part has its area
-			} else {
-				this.editorGroupService.mainPart.activeGroup.focus(); // Pass focus to editor group if panel part is now hidden
-			}
+			this.editorGroupService.mainPart.activeGroup.focus(); // Pass focus to editor group if panel part is now hidden
 		}
 	}
 
@@ -2773,9 +2567,6 @@ export abstract class Layout extends Disposable implements IWorkbenchLayoutServi
 			};
 			this.stateModel.setRuntimeValue(LayoutStateKeys.AUXILIARYBAR_WAS_LAST_MAXIMIZED, true);
 
-			// Taken before a hidden secondary side bar shows, as it takes its room from a chat part that fills the editor area
-			const chatPartOwnWidth = this.getChatPartOwnWidth();
-
 			this.inMaximizedAuxiliaryBarTransition = true;
 			try {
 				if (!state.auxiliaryBarVisible) {
@@ -2785,13 +2576,6 @@ export abstract class Layout extends Disposable implements IWorkbenchLayoutServi
 				const size = this.workbenchGrid.getViewSize(this.auxiliaryBarPartView).width;
 				this.stateModel.setRuntimeValue(LayoutStateKeys.AUXILIARYBAR_LAST_NON_MAXIMIZED_SIZE, size);
 
-				// Beside a visible editor area, the chat part hides before the parts beside it and shows again after them, so that it
-				// keeps its own width while hidden rather than taking theirs (see `setViewVisibleKeepingEditorWidth`). With the editor
-				// area hidden for it, it fills the room that they leave and give back, in the order as before; its own width was
-				// taken before the secondary side bar shows
-				if (state.editorVisible) {
-					this.hideChatPartForLayout(chatPartOwnWidth);
-				}
 				if (state.sideBarVisible) {
 					this.setSideBarHidden(true);
 				}
@@ -2800,8 +2584,6 @@ export abstract class Layout extends Disposable implements IWorkbenchLayoutServi
 				}
 				if (state.editorVisible) {
 					this.setEditorHidden(true);
-				} else {
-					this.hideChatPartForLayout(chatPartOwnWidth);
 				}
 
 				this.stateModel.setRuntimeValue(LayoutStateKeys.AUXILIARYBAR_LAST_NON_MAXIMIZED_VISIBILITY, state);
@@ -2814,35 +2596,15 @@ export abstract class Layout extends Disposable implements IWorkbenchLayoutServi
 
 			this.inMaximizedAuxiliaryBarTransition = true;
 			try {
-				// Beside a visible editor area, a chat part that shows again shows after the other parts (see below), while the secondary
-				// side bar still takes most of the room. The room that the chat part needs then comes from the side bar and a panel on the
-				// left or right (see `ensureChatPartFits`): they get their widths back once the secondary side bar has its own again
-				const chatPartShowsLast = this.chatPartHiddenByLayout && !!state?.editorVisible;
-				const widthsBefore = chatPartShowsLast
-					? ([[this.sideBarPartView, Parts.SIDEBAR_PART], [this.panelPartView, Parts.PANEL_PART]] as const)
-						.filter(([, part]) => part !== Parts.PANEL_PART || !isHorizontal(this.getPanelPosition()))
-						.map(([view, part]) => ({ view, part, width: this.workbenchGrid.getViewCachedVisibleSize(view) }))
-					: [];
-
 				this.setEditorHidden(!state?.editorVisible);	// this order of updating view visibility
-				if (!state?.editorVisible) {
-					this.restoreChatPartAfterLayout();
-				}
 				this.setPanelHidden(!state?.panelVisible);		// helps in restoring the previous view
 				this.setSideBarHidden(!state?.sideBarVisible);	// sizes we had
-				this.restoreChatPartAfterLayout();
 
 				const size = this.workbenchGrid.getViewSize(this.auxiliaryBarPartView);
 				this.workbenchGrid.resizeView(this.auxiliaryBarPartView, {
 					width: this.stateModel.getRuntimeValue(LayoutStateKeys.AUXILIARYBAR_LAST_NON_MAXIMIZED_SIZE),
 					height: size.height
 				});
-
-				for (const { view, part, width } of widthsBefore) {
-					if (width !== undefined && this.isVisible(part) && this.workbenchGrid.getViewSize(view).width !== width) {
-						this.workbenchGrid.resizeView(view, { width, height: this.workbenchGrid.getViewSize(view).height });
-					}
-				}
 			} finally {
 				this.inMaximizedAuxiliaryBarTransition = false;
 			}
@@ -2859,12 +2621,10 @@ export abstract class Layout extends Disposable implements IWorkbenchLayoutServi
 		return (
 			this.getPanelAlignment() === 'center' || 	// the workbench grid currently prevents us from supporting panel
 			!isHorizontal(this.getPanelPosition())		// maximization with non-center panel alignment
-		) && !this.isVisible(Parts.EDITOR_PART, mainWindow) && !this.isAuxiliaryBarMaximized() && !this.isEditorHiddenByChat();
+		) && !this.isVisible(Parts.EDITOR_PART, mainWindow) && !this.isAuxiliaryBarMaximized();
 	}
 
 	toggleMaximizedPanel(): void {
-		// The panel maximizes over a visible editor area, not over one hidden for the chat part
-		this.clearEditorHiddenByChatNow();
 		const size = this.workbenchGrid.getViewSize(this.panelPartView);
 		const panelPosition = this.getPanelPosition();
 		const maximize = !this.isPanelMaximized();
@@ -2877,12 +2637,9 @@ export abstract class Layout extends Disposable implements IWorkbenchLayoutServi
 				}
 			}
 
-			// The editor area is no longer hidden for the chat part (cleared above), so the chat part has no own width to keep
-			this.hideChatPartForLayout(undefined);
 			this.setEditorHidden(true);
 		} else {
 			this.setEditorHidden(false);
-			this.restoreChatPartAfterLayout();
 
 			this.workbenchGrid.resizeView(this.panelPartView, {
 				width: isHorizontal(panelPosition) ? size.width : this.stateModel.getRuntimeValue(LayoutStateKeys.PANEL_LAST_NON_MAXIMIZED_WIDTH),
@@ -2919,7 +2676,7 @@ export abstract class Layout extends Disposable implements IWorkbenchLayoutServi
 		}
 
 		// Propagate to grid
-		this.setViewVisibleKeepingEditorWidth(this.auxiliaryBarPartView, !hidden);
+		this.workbenchGrid.setViewVisible(this.auxiliaryBarPartView, !hidden);
 
 		// If auxiliary bar becomes hidden, also hide the current active pane composite if any
 		if (hidden && this.paneCompositeService.getActivePaneComposite(ViewContainerLocation.AuxiliaryBar)) {
@@ -2959,8 +2716,6 @@ export abstract class Layout extends Disposable implements IWorkbenchLayoutServi
 				return this.setAuxiliaryBarHidden(hidden);
 			case Parts.PANEL_PART:
 				return this.setPanelHidden(hidden);
-			case Parts.CHAT_PART:
-				return this.setChatPartHidden(hidden);
 		}
 	}
 
@@ -2993,7 +2748,7 @@ export abstract class Layout extends Disposable implements IWorkbenchLayoutServi
 			return;
 		}
 
-		// Only a change for the editor area and the panel: the grid hides a hidden editor area again with its branch, as when the chat part beside it hides
+		// Only a change for the editor area and the panel: the grid hides a hidden editor area again with its branch
 		if ((part === Parts.EDITOR_PART || part === Parts.PANEL_PART) && this.isVisible(part) === visible) {
 			return;
 		}
@@ -3013,361 +2768,6 @@ export abstract class Layout extends Disposable implements IWorkbenchLayoutServi
 				break;
 		}
 	}
-
-	//#region Chat part
-
-	private setChatPartHidden(hidden: boolean): void {
-		if (!this.chatPartView) {
-			return;
-		}
-
-		// Showing the chat part ends a maximized part first, which shows a chat part it hid again with the parts beside it, in the order the layout restores them
-		if (!hidden) {
-			this.setAuxiliaryBarMaximized(false);
-			if (this.isPanelMaximized() && this.isVisible(Parts.PANEL_PART)) {
-				this.toggleMaximizedPanel();
-			}
-		}
-
-		// What the user chose wins over what the layout would show again
-		this.chatPartHiddenByLayout = false;
-
-		// Focus inside the chat part that hides moves to the panel or the editor, not to the body of the window
-		let hadFocus = false;
-		if (this.chatPartHidden !== hidden) {
-			hadFocus = hidden && this.hasFocus(Parts.CHAT_PART);
-			// The grid keeps the width the chat part had, which includes the editor area's where it filled it: it shows again at its own
-			let shownWidth: number | undefined;
-			if (!hidden) {
-				const cachedWidth = this.workbenchGrid.getViewCachedVisibleSize(this.chatPartView);
-				shownWidth = this.isEditorHiddenByChat() ? cachedWidth : this.chatPartOwnWidth ?? cachedWidth;
-			}
-			this.chatPartOwnWidth = hidden ? this.getChatPartOwnWidth() : undefined;
-			this.chatPartHidden = hidden;
-			this.workbenchGrid.setViewVisible(this.chatPartView, !hidden);
-			if (!hidden) {
-				this.ensureChatPartFits(shownWidth);
-			}
-			// The sashes beside it move: where they meet the others changes too
-			this.updateSashEndpoints();
-		}
-
-		// Closing the chat part gives the editor area its width back, also when it was hidden, or hidden with the chat part by a maximized secondary side bar
-		if (hidden && !this.isVisible(Parts.EDITOR_PART) && (this.isEditorHiddenByChat() || (!this.isVisible(Parts.PANEL_PART) && !this.isAuxiliaryBarMaximized()))) {
-			this.setEditorHidden(false);
-		}
-
-		// Only once the editor area shows again: while it is hidden, the focus would go to the panel's view, which may open the panel
-		if (hadFocus) {
-			this.focusPanelOrEditor();
-		}
-	}
-
-	isEditorHiddenByChat(): boolean {
-		return this.stateModel.getRuntimeValue(LayoutStateKeys.EDITOR_HIDDEN_BY_CHAT);
-	}
-
-	hasChatPart(): boolean {
-		return !!this.chatPartView;
-	}
-
-	setEditorHiddenByChat(hidden: boolean): void {
-		if (hidden === this.isEditorHiddenByChat()) {
-			return;
-		}
-
-		if (!hidden) {
-			this.setEditorHidden(false);
-			return;
-		}
-
-		// Only a visible chat part can take the area of the editor, and a maximized secondary side bar has it already
-		const chatPart = this.getChatHostPart();
-		if (!chatPart || this.chatPartHidden || this.isAuxiliaryBarMaximized() || !this.isVisible(Parts.EDITOR_PART, mainWindow)) {
-			return;
-		}
-
-		const hadFocus = this.hasFocus(Parts.EDITOR_PART);
-		this.stateModel.setRuntimeValue(LayoutStateKeys.EDITOR_HIDDEN_BY_CHAT, true);
-		// The chat part, not the last part beside, takes the space the editor area frees
-		chatPart.fillsEditorArea = true;
-		this.setEditorHidden(true);
-		if (hadFocus) {
-			this.focusPart(Parts.CHAT_PART);
-		}
-	}
-
-	/** Ends hiding the editor area for the chat part, whatever shows it again. */
-	private clearEditorHiddenByChat(): void {
-		if (this.isEditorHiddenByChat()) {
-			this.stateModel.setRuntimeValue(LayoutStateKeys.EDITOR_HIDDEN_BY_CHAT, false);
-			this.squeezedBesideChatPart.clear();
-			this.mainContainer.classList.remove(LayoutClasses.EDITOR_AREA_HIDDEN_BY_CHAT);
-			const chatPart = this.getChatHostPart();
-			if (chatPart) {
-				chatPart.fillsEditorArea = false;
-			}
-		}
-	}
-
-	private clearEditorHiddenByChatNow(): void {
-		if (this.isEditorHiddenByChat()) {
-			this.setEditorHidden(false);
-		}
-	}
-
-	// shortcut: the chat part plumbing is unused since chat was removed; delete it with Parts.CHAT_PART
-	private getChatHostPart(): (ISerializableView & { fillsEditorArea: boolean }) | undefined {
-		return this.chatPartView as (ISerializableView & { fillsEditorArea: boolean }) | undefined;
-	}
-
-	/** Hides a visible chat part with the editor, such as for a maximized panel, to show it again with the editor. */
-	private hideChatPartForLayout(ownWidth: number | undefined): void {
-		if (this.chatPartView && !this.chatPartHidden) {
-			// Saved, and shown again by the user, at its own width: the layout shows it again filling the editor area it still has
-			this.chatPartOwnWidth = ownWidth;
-			this.chatPartHidden = true;
-			this.chatPartHiddenByLayout = true;
-			this.workbenchGrid.setViewVisible(this.chatPartView, false);
-			this.updateSashEndpoints();
-		}
-	}
-
-	private restoreChatPartAfterLayout(): void {
-		if (this.chatPartView && this.chatPartHiddenByLayout) {
-			this.chatPartHiddenByLayout = false;
-			this.chatPartHidden = false;
-			const shownWidth = this.workbenchGrid.getViewCachedVisibleSize(this.chatPartView);
-			this.chatPartOwnWidth = undefined;
-			this.workbenchGrid.setViewVisible(this.chatPartView, true);
-			this.ensureChatPartFits(shownWidth);
-			this.updateSashEndpoints();
-		}
-	}
-
-	setChatPartAnchor(anchor: { readonly viewId: string } | undefined): void {
-		this.chatPartAnchor = anchor;
-		if (!anchor) {
-			this.chatPartAnchorListener.clear();
-		} else if (!this.chatPartAnchorListener.value) {
-			this.chatPartAnchorListener.value = this.followChatPartAnchor();
-		}
-		this.updateChatPartPosition();
-	}
-
-	getChatPartPosition(): Position.LEFT | Position.RIGHT {
-		return this.chatPartPosition ?? this.computeChatPartPosition();
-	}
-
-	/** Has the chat part follow its anchor view as the view, its container or its location changes. */
-	private followChatPartAnchor(): IDisposable {
-		return Event.any<unknown>(
-			this.viewDescriptorService.onDidChangeContainerLocation,
-			this.viewDescriptorService.onDidChangeContainer,
-			this.viewDescriptorService.onDidChangeLocation,
-			this.viewDescriptorService.onDidChangeViewContainers,
-			Registry.as<IViewsRegistry>(ViewExtensions.ViewsRegistry).onViewsRegistered,
-			Registry.as<IViewsRegistry>(ViewExtensions.ViewsRegistry).onViewsDeregistered
-		)(() => this.updateChatPartPosition());
-	}
-
-	/**
-	 * The side of the editor the chat part belongs on: the side of its anchor view's container. A view in a panel at the
-	 * top or bottom, an unknown view, or no anchor take the primary side bar's side.
-	 */
-	private computeChatPartPosition(): Position.LEFT | Position.RIGHT {
-		const sideBarPosition = this.getSideBarPosition() === Position.RIGHT ? Position.RIGHT : Position.LEFT;
-		// A view that is not registered has no location, also where a move of it was saved
-		const location = this.chatPartAnchor && this.viewDescriptorService.getViewDescriptorById(this.chatPartAnchor.viewId) ? this.viewDescriptorService.getViewLocationById(this.chatPartAnchor.viewId) : null;
-		switch (location) {
-			case ViewContainerLocation.AuxiliaryBar:
-				return sideBarPosition === Position.LEFT ? Position.RIGHT : Position.LEFT;
-			case ViewContainerLocation.Panel: {
-				const panelPosition = this.getPanelPosition();
-				return panelPosition === Position.LEFT || panelPosition === Position.RIGHT ? panelPosition : sideBarPosition;
-			}
-			default:
-				return sideBarPosition;
-		}
-	}
-
-	/** Moves the chat part to the side of the editor it belongs on, if it is not there already. */
-	private updateChatPartPosition(): void {
-		if (!this.chatPartView || !this.workbenchGrid || this.chatPartPosition === this.computeChatPartPosition()) {
-			return;
-		}
-
-		this.moveChatPartBesideEditor();
-		this.updateSashEndpoints();
-	}
-
-	/** The side of the editor the chat part is on. */
-	private getChatPartDirection(): Direction {
-		return this.getChatPartPosition() === Position.LEFT ? Direction.Left : Direction.Right;
-	}
-
-	/** What a part placed beside the editor in `direction` goes beside: the chat part on its side, so that it stays inside. */
-	private getChatPartOrEditorView(direction: Direction): ISerializableView {
-		return this.chatPartView && direction === this.getChatPartDirection() ? this.chatPartView : this.editorPartView;
-	}
-
-	/**
-	 * Makes room for a visible chat part where the editor's column is too narrow for the chat part at `width` (its own
-	 * width by default) and a visible editor area at its minimum, so that neither overflows the column: the parts beyond
-	 * the column on the chat part's side, closest first, such as the secondary side bar that holds its anchor, give up
-	 * width down to their minimum, and then those on the other side. The chat part then takes its width, leaving a visible
-	 * editor area its minimum; a hidden one, such as one hidden for the chat part, needs no room.
-	 */
-	private ensureChatPartFits(width?: number): void {
-		const grid = this.workbenchGrid;
-		// A chat part that fills the place of an editor area hidden for it, such as one that hides as the chat part shows, takes its room from no one else
-		if (!this.chatPartView || this.chatPartHidden || !grid || this.isEditorHiddenByChat()) {
-			return;
-		}
-		const columnWidth = () => this.getChatPartColumnWidth();
-		const target = Math.max(this.chatPartView.minimumWidth, width ?? grid.getViewSize(this.chatPartView).width);
-		// A hidden editor area, such as one hidden for the chat part, needs no room in the column
-		const editorMinimumWidth = this.isVisible(Parts.EDITOR_PART, mainWindow) ? this.editorPartView.minimumWidth : 0;
-		let missing = editorMinimumWidth + target - columnWidth();
-		// Closest first on the chat part's side, then on the other side, where those on its side are at their minimum
-		const side = this.getChatPartPosition();
-		const otherSide = side === Position.LEFT ? Position.RIGHT : Position.LEFT;
-		for (const neighbour of [...this.getChatPartSideNeighbours(side), ...this.getChatPartSideNeighbours(otherSide)]) {
-			if (missing <= 0) {
-				break;
-			}
-			const size = grid.getViewSize(neighbour);
-			const given = Math.min(missing, size.width - neighbour.minimumWidth);
-			if (given > 0) {
-				grid.resizeView(neighbour, { width: size.width - given, height: size.height });
-				missing = editorMinimumWidth + target - columnWidth();
-			}
-		}
-		const chatWidth = Math.min(target, columnWidth() - editorMinimumWidth);
-		if (chatWidth !== grid.getViewSize(this.chatPartView).width) {
-			grid.resizeView(this.chatPartView, { width: chatWidth, height: grid.getViewSize(this.chatPartView).height });
-		}
-	}
-
-	/**
-	 * The width the grid gives the editor and the chat part together: that of the branch that holds both, less that of its
-	 * other children, such as the primary side bar beside them when the panel is aligned to its side. Their own widths
-	 * exceed it where they are at their minimum in too narrow a branch.
-	 */
-	private getChatPartColumnWidth(): number {
-		const isEditorOrChat = (node: GridNode<ISerializableView>) => !isGridBranchNode(node) && (node.view === this.editorPartView || node.view === this.chatPartView);
-		const find = (node: GridNode<ISerializableView>): GridBranchNode<ISerializableView> | undefined => {
-			if (!isGridBranchNode(node)) {
-				return undefined;
-			}
-			if (node.children.filter(isEditorOrChat).length === 2) {
-				return node;
-			}
-			for (const child of node.children) {
-				const found = find(child);
-				if (found) {
-					return found;
-				}
-			}
-			return undefined;
-		};
-		const branch = find(this.workbenchGrid.getViews());
-		if (!branch) {
-			return this.workbenchGrid.getViewSize(this.editorPartView).width + this.workbenchGrid.getViewSize(this.chatPartView!).width;
-		}
-		const others = branch.children.filter(child => !isEditorOrChat(child)).reduce((width, child) => width + child.box.width, 0);
-		return branch.box.width - others;
-	}
-
-	/** The visible parts beyond the editor's column on `side`, closest first. */
-	private getChatPartSideNeighbours(side: Position): ISerializableView[] {
-		const sideBarSide = this.getSideBarPosition();
-		const panelPosition = this.getPanelPosition();
-		const neighbours: ISerializableView[] = [];
-		if (panelPosition === side && this.isVisible(Parts.PANEL_PART)) {
-			neighbours.push(this.panelPartView);
-		}
-		const auxiliaryBarSide = sideBarSide === Position.LEFT ? Position.RIGHT : Position.LEFT;
-		if (auxiliaryBarSide === side && this.isVisible(Parts.AUXILIARYBAR_PART)) {
-			neighbours.push(this.auxiliaryBarPartView);
-		}
-		if (sideBarSide === side && this.isVisible(Parts.SIDEBAR_PART)) {
-			neighbours.push(this.sideBarPartView);
-		}
-		return neighbours;
-	}
-
-	/** Moves the chat part immediately beside the editor, on the side it belongs on, at the size it has. */
-	private moveChatPartBesideEditor(): void {
-		if (!this.chatPartView) {
-			return;
-		}
-
-		this.chatPartPosition = this.computeChatPartPosition();
-
-		// Moving a view in the grid takes it out of the DOM and back: what had focus in it gets it again, such as a link of
-		// the transcript or a button of its toolbar, else the chat part's default
-		const hadFocus = this.hasFocus(Parts.CHAT_PART);
-		const focused = hadFocus ? getActiveElement() : null;
-		const visible = !this.chatPartHidden;
-		const width = visible ? this.workbenchGrid.getViewSize(this.chatPartView).width : undefined;
-		const sizing = width ?? Sizing.Invisible(this.workbenchGrid.getViewCachedVisibleSize(this.chatPartView) ?? this.chatPartView.minimumWidth);
-		this.workbenchGrid.moveView(this.chatPartView, sizing, this.editorPartView, this.getChatPartDirection());
-		if (width !== undefined) {
-			this.workbenchGrid.resizeView(this.chatPartView, { width, height: this.workbenchGrid.getViewSize(this.chatPartView).height });
-			this.ensureChatPartFits(width);
-		}
-		if (hadFocus) {
-			if (isHTMLElement(focused) && focused.isConnected && this.chatPartView.element.contains(focused)) {
-				focused.focus();
-			} else {
-				this.focusPart(Parts.CHAT_PART);
-			}
-		}
-	}
-
-	/** The layout of the chat part as the window last left it; not shown, at a default size, without one. */
-	private readChatPartLayout(): { readonly visible: boolean; readonly size: number | undefined; readonly hiddenByLayout: boolean } {
-		const raw = this.storageService.get(CHAT_PART_LAYOUT_STORAGE_KEY, StorageScope.WORKSPACE);
-		if (raw) {
-			try {
-				const value: unknown = JSON.parse(raw);
-				if (isChatPartLayout(value)) {
-					return { visible: value.visible, size: value.size, hiddenByLayout: value.hiddenByLayout === true };
-				}
-			} catch {
-				// a malformed value is as no value
-			}
-		}
-		return { visible: false, size: undefined, hiddenByLayout: false };
-	}
-
-	private saveChatPartLayout(hiddenByLayout = this.chatPartHiddenByLayout): void {
-		if (!this.chatPartView) {
-			return;
-		}
-
-		// Hidden only by the layout, such as for a maximized panel, it shows again after a reload
-		const visible = !this.chatPartHidden || this.chatPartHiddenByLayout;
-		// With the editor area hidden for it, the chat part fills the editor area's width too. It keeps its own width, so that
-		// the hidden editor area keeps its width in a grid that is created from it (see `createGridDescriptor`)
-		const size = this.chatPartHidden
-			? this.chatPartOwnWidth ?? this.workbenchGrid.getViewCachedVisibleSize(this.chatPartView)
-			: this.getChatPartOwnWidth() ?? this.workbenchGrid.getViewSize(this.chatPartView).width;
-		const value: IChatPartLayout = { version: CHAT_PART_LAYOUT_VERSION, visible, size: size ?? this.chatPartView.minimumWidth, hiddenByLayout: visible && hiddenByLayout };
-		this.storageService.store(CHAT_PART_LAYOUT_STORAGE_KEY, JSON.stringify(value), StorageScope.WORKSPACE, StorageTarget.MACHINE);
-	}
-
-	/** The width of a visible chat part that fills the editor area hidden for it, less the width the editor area had. */
-	private getChatPartOwnWidth(): number | undefined {
-		if (!this.chatPartView || this.chatPartHidden || !this.isEditorHiddenByChat()) {
-			return undefined;
-		}
-		const editorWidth = this.workbenchGrid.getViewCachedVisibleSize(this.editorPartView);
-		return editorWidth === undefined ? undefined : Math.max(this.chatPartView.minimumWidth, this.workbenchGrid.getViewSize(this.chatPartView).width - editorWidth);
-	}
-
-	//#endregion
 
 	toggleSecondarySideBar(): void {
 		const visible = !this.isSecondarySideBarVisible();
@@ -3460,9 +2860,6 @@ export abstract class Layout extends Disposable implements IWorkbenchLayoutServi
 		const sideBarSize = this.workbenchGrid.getViewSize(this.sideBarPartView);
 		const auxiliaryBarSize = this.workbenchGrid.getViewSize(this.auxiliaryBarPartView);
 
-		// The panel lays out beside a visible editor area, so reveal one hidden for the chat part first
-		this.clearEditorHiddenByChatNow();
-
 		let editorHidden = !this.isVisible(Parts.EDITOR_PART, mainWindow);
 
 		// Save last non-maximized size for panel before move
@@ -3495,13 +2892,10 @@ export abstract class Layout extends Disposable implements IWorkbenchLayoutServi
 		} else if (position === Position.TOP) {
 			this.workbenchGrid.moveView(this.panelPartView, editorHidden ? size.height : this.stateModel.getRuntimeValue(LayoutStateKeys.PANEL_LAST_NON_MAXIMIZED_HEIGHT), this.editorPartView, Direction.Up);
 		} else if (position === Position.RIGHT) {
-			this.workbenchGrid.moveView(this.panelPartView, editorHidden ? size.width : this.stateModel.getRuntimeValue(LayoutStateKeys.PANEL_LAST_NON_MAXIMIZED_WIDTH), this.getChatPartOrEditorView(Direction.Right), Direction.Right);
+			this.workbenchGrid.moveView(this.panelPartView, editorHidden ? size.width : this.stateModel.getRuntimeValue(LayoutStateKeys.PANEL_LAST_NON_MAXIMIZED_WIDTH), this.editorPartView, Direction.Right);
 		} else {
-			this.workbenchGrid.moveView(this.panelPartView, editorHidden ? size.width : this.stateModel.getRuntimeValue(LayoutStateKeys.PANEL_LAST_NON_MAXIMIZED_WIDTH), this.getChatPartOrEditorView(Direction.Left), Direction.Left);
+			this.workbenchGrid.moveView(this.panelPartView, editorHidden ? size.width : this.stateModel.getRuntimeValue(LayoutStateKeys.PANEL_LAST_NON_MAXIMIZED_WIDTH), this.editorPartView, Direction.Left);
 		}
-
-		// The chat part docks beside a view in the panel on the panel's side
-		this.updateChatPartPosition();
 
 		if (hadFocus) {
 			this.focusPart(Parts.PANEL_PART);
@@ -3563,8 +2957,7 @@ export abstract class Layout extends Disposable implements IWorkbenchLayoutServi
 			return undefined;
 		}
 
-		// The chat part only where a feature registered one as the window started, and it joined the grid
-		const candidates = [Parts.ACTIVITYBAR_PART, Parts.EDITOR_PART, Parts.PANEL_PART, Parts.AUXILIARYBAR_PART, Parts.SIDEBAR_PART, Parts.STATUSBAR_PART, Parts.TITLEBAR_PART, ...(this.chatPartView ? [Parts.CHAT_PART] : [])];
+		const candidates = [Parts.ACTIVITYBAR_PART, Parts.EDITOR_PART, Parts.PANEL_PART, Parts.AUXILIARYBAR_PART, Parts.SIDEBAR_PART, Parts.STATUSBAR_PART, Parts.TITLEBAR_PART];
 		for (const neighborView of neighborViews) {
 			const neighborPart = candidates.find(partId => this.getPart(partId) === neighborView && this.isVisible(partId, mainWindow));
 
@@ -3587,18 +2980,14 @@ export abstract class Layout extends Disposable implements IWorkbenchLayoutServi
 		this.workbenchGrid.setViewVisible(this.titleBarPartView, shouldShowCustomTitleBar(this.configurationService, mainWindow, this.state.runtime.menuBar.toggled));
 	}
 
-	private arrangeEditorNodes(nodes: { editor: ISerializedNode; chat?: ISerializedNode; sideBar?: ISerializedNode; auxiliaryBar?: ISerializedNode }, availableHeight: number, availableWidth: number): ISerializedNode {
-		if (!nodes.sideBar && !nodes.auxiliaryBar && !nodes.chat) {
+	private arrangeEditorNodes(nodes: { editor: ISerializedNode; sideBar?: ISerializedNode; auxiliaryBar?: ISerializedNode }, availableHeight: number, availableWidth: number): ISerializedNode {
+		if (!nodes.sideBar && !nodes.auxiliaryBar) {
 			nodes.editor.size = availableHeight;
 			return nodes.editor;
 		}
 
 		const result = [nodes.editor];
 		nodes.editor.size = availableWidth;
-		if (nodes.chat) {
-			this.insertChatNodeBesideEditor(result, nodes.editor, nodes.chat);
-		}
-
 		if (nodes.sideBar) {
 			if (this.stateModel.getRuntimeValue(LayoutStateKeys.SIDEBAR_POSITON) === Position.LEFT) {
 				result.splice(0, 0, nodes.sideBar);
@@ -3627,15 +3016,7 @@ export abstract class Layout extends Disposable implements IWorkbenchLayoutServi
 		};
 	}
 
-	/** Puts the chat node immediately beside the editor node in `nodes`, on the side it belongs on, out of the editor's width. */
-	private insertChatNodeBesideEditor(nodes: ISerializedNode[], editor: ISerializedNode, chat: ISerializedNode): void {
-		this.chatPartPosition = this.computeChatPartPosition();
-		const index = nodes.indexOf(editor);
-		nodes.splice(this.chatPartPosition === Position.LEFT ? index : index + 1, 0, chat);
-		editor.size -= chat.visible ? chat.size : 0;
-	}
-
-	private arrangeMiddleSectionNodes(nodes: { editor: ISerializedNode; chat?: ISerializedNode; panel: ISerializedNode; activityBar: ISerializedNode; sideBar: ISerializedNode; auxiliaryBar: ISerializedNode }, availableWidth: number, availableHeight: number): ISerializedNode[] {
+	private arrangeMiddleSectionNodes(nodes: { editor: ISerializedNode; panel: ISerializedNode; activityBar: ISerializedNode; sideBar: ISerializedNode; auxiliaryBar: ISerializedNode }, availableWidth: number, availableHeight: number): ISerializedNode[] {
 		const activityBarSize = this.stateModel.getRuntimeValue(LayoutStateKeys.ACTIVITYBAR_HIDDEN) ? 0 : nodes.activityBar.size;
 		const sideBarSize = this.stateModel.getRuntimeValue(LayoutStateKeys.SIDEBAR_HIDDEN) ? 0 : nodes.sideBar.size;
 		const auxiliaryBarSize = this.stateModel.getRuntimeValue(LayoutStateKeys.AUXILIARYBAR_HIDDEN) ? 0 : nodes.auxiliaryBar.size;
@@ -3653,17 +3034,13 @@ export abstract class Layout extends Disposable implements IWorkbenchLayoutServi
 			// too. The editor area then shows at this width, after the other parts, so it is the width that they leave it once
 			// they show again at their sizes, not the width beside them while they are hidden (see `getPartsLayoutState`)
 			const restored = this.stateModel.getRuntimeValue(LayoutStateKeys.AUXILIARYBAR_WAS_LAST_MAXIMIZED) ? this.stateModel.getRuntimeValue(LayoutStateKeys.AUXILIARYBAR_LAST_NON_MAXIMIZED_VISIBILITY) : undefined;
-			if (restored?.panelVisible && !restored.editorVisible && !this.stateModel.getRuntimeValue(LayoutStateKeys.EDITOR_HIDDEN_BY_CHAT)) {
+			if (restored?.panelVisible && !restored.editorVisible) {
 				nodes.editor.size = Math.max(0, availableWidth - activityBarSize
 					- (restored.sideBarVisible ? nodes.sideBar.size : 0)
-					- (nodes.chat && this.chatPartHiddenByLayout ? nodes.chat.size : 0)
 					- this.stateModel.getRuntimeValue(LayoutStateKeys.PANEL_LAST_NON_MAXIMIZED_WIDTH)
 					- this.stateModel.getRuntimeValue(LayoutStateKeys.AUXILIARYBAR_LAST_NON_MAXIMIZED_SIZE));
 			}
 
-			if (nodes.chat) {
-				this.insertChatNodeBesideEditor(result, nodes.editor, nodes.chat);
-			}
 			if (panelPostion === Position.RIGHT) {
 				result.push(nodes.panel);
 			} else {
@@ -3688,7 +3065,6 @@ export abstract class Layout extends Disposable implements IWorkbenchLayoutServi
 
 			const editorNodes = this.arrangeEditorNodes({
 				editor: nodes.editor,
-				chat: nodes.chat,
 				sideBar: sideBarNextToEditor ? nodes.sideBar : undefined,
 				auxiliaryBar: auxiliaryBarNextToEditor ? nodes.auxiliaryBar : undefined
 			}, availableHeight - panelSize, editorSectionWidth);
@@ -3776,22 +3152,6 @@ export abstract class Layout extends Disposable implements IWorkbenchLayoutServi
 			visible: this.isVisible(Parts.AUXILIARYBAR_PART)
 		};
 
-		// Hidden for the chat part, the editor area stays hidden only while a chat part shows again
-		if (this.stateModel.getRuntimeValue(LayoutStateKeys.EDITOR_HIDDEN_BY_CHAT) && !(this.chatPartView && this.readChatPartLayout().visible)) {
-			this.stateModel.setRuntimeValue(LayoutStateKeys.EDITOR_HIDDEN_BY_CHAT, false);
-			this.mainContainer.classList.remove(LayoutClasses.EDITOR_AREA_HIDDEN_BY_CHAT);
-			if (this.stateModel.getRuntimeValue(LayoutStateKeys.AUXILIARYBAR_WAS_LAST_MAXIMIZED)) {
-				// The maximized secondary side bar keeps the editor hidden, and showing the editor again restores it
-				const state = this.stateModel.getRuntimeValue(LayoutStateKeys.AUXILIARYBAR_LAST_NON_MAXIMIZED_VISIBILITY);
-				if (state) {
-					this.stateModel.setRuntimeValue(LayoutStateKeys.AUXILIARYBAR_LAST_NON_MAXIMIZED_VISIBILITY, { ...state, editorVisible: true });
-				}
-			} else {
-				this.stateModel.setRuntimeValue(LayoutStateKeys.EDITOR_HIDDEN, false);
-				this.mainContainer.classList.remove(LayoutClasses.MAIN_EDITOR_AREA_HIDDEN);
-			}
-		}
-
 		const editorNode: ISerializedLeafNode = {
 			type: 'leaf',
 			data: { type: Parts.EDITOR_PART },
@@ -3806,26 +3166,10 @@ export abstract class Layout extends Disposable implements IWorkbenchLayoutServi
 			visible: !this.stateModel.getRuntimeValue(LayoutStateKeys.PANEL_HIDDEN)
 		};
 
-		let chatNode: ISerializedLeafNode | undefined;
-		if (this.chatPartView) {
-			const chatPartLayout = this.readChatPartLayout();
-			// Hidden by the layout for a maximized panel or secondary side bar, it stays hidden only while that restores maximized
-			this.chatPartHiddenByLayout = chatPartLayout.visible && chatPartLayout.hiddenByLayout && (this.isAuxiliaryBarMaximized() || this.isPanelMaximized());
-			this.chatPartHidden = !chatPartLayout.visible || this.chatPartHiddenByLayout;
-			this.getChatHostPart()!.fillsEditorArea = this.isEditorHiddenByChat();
-			chatNode = {
-				type: 'leaf',
-				data: { type: Parts.CHAT_PART },
-				size: Math.max(this.chatPartView.minimumWidth, chatPartLayout.size ?? Math.round(width * CHAT_PART_DEFAULT_WIDTH_RATIO)),
-				visible: !this.chatPartHidden
-			};
-		}
-
 		const middleSection: ISerializedNode[] = this.arrangeMiddleSectionNodes({
 			activityBar: activityBarNode,
 			auxiliaryBar: auxiliaryBarNode,
 			editor: editorNode,
-			chat: chatNode,
 			panel: panelNode,
 			sideBar: sideBarNode
 		}, width, middleSectionHeight);
@@ -3999,7 +3343,6 @@ const LayoutStateKeys = {
 	ACTIVITYBAR_HIDDEN: new RuntimeStateKey<boolean>('activityBar.hidden', StorageScope.WORKSPACE, StorageTarget.MACHINE, false, true),
 	SIDEBAR_HIDDEN: new RuntimeStateKey<boolean>('sideBar.hidden', StorageScope.WORKSPACE, StorageTarget.MACHINE, false),
 	EDITOR_HIDDEN: new RuntimeStateKey<boolean>('editor.hidden', StorageScope.WORKSPACE, StorageTarget.MACHINE, false),
-	EDITOR_HIDDEN_BY_CHAT: new RuntimeStateKey<boolean>('editor.hiddenByChat', StorageScope.WORKSPACE, StorageTarget.MACHINE, false),
 	PANEL_HIDDEN: new RuntimeStateKey<boolean>('panel.hidden', StorageScope.WORKSPACE, StorageTarget.MACHINE, true),
 	AUXILIARYBAR_HIDDEN: new RuntimeStateKey<boolean>('auxiliaryBar.hidden', StorageScope.WORKSPACE, StorageTarget.MACHINE, true),
 	STATUSBAR_HIDDEN: new RuntimeStateKey<boolean>('statusBar.hidden', StorageScope.WORKSPACE, StorageTarget.MACHINE, false, true)
@@ -4198,7 +3541,6 @@ class LayoutStateModel extends Disposable {
 		if (
 			this.getRuntimeValue(LayoutStateKeys.PANEL_HIDDEN) &&
 			this.getRuntimeValue(LayoutStateKeys.EDITOR_HIDDEN) &&
-			!this.getRuntimeValue(LayoutStateKeys.EDITOR_HIDDEN_BY_CHAT) &&
 			!this.getRuntimeValue(LayoutStateKeys.AUXILIARYBAR_WAS_LAST_MAXIMIZED)
 		) {
 			this.setRuntimeValue(LayoutStateKeys.EDITOR_HIDDEN, false);
