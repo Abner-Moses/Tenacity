@@ -239,15 +239,6 @@ suite('Workbench layout', () => {
 		return (node.data as ISerializedNode[]).map(shape);
 	}
 
-	const configurations: ILayoutConfiguration[] = [];
-	for (const sideBar of [Position.LEFT, Position.RIGHT]) {
-		for (const panel of [Position.BOTTOM, Position.TOP, Position.LEFT, Position.RIGHT]) {
-			for (const alignment of ['center', 'justify', 'left', 'right'] satisfies PanelAlignment[]) {
-				configurations.push({ sideBar, panel, alignment });
-			}
-		}
-	}
-
 	function createGridLayout(configuration: ILayoutConfiguration, saved?: ISavedLayout, laidOut = true) {
 		const { layout, views, descriptor, save, focus, visibility } = createLayout(configuration, saved);
 		const grid = store.add(SerializableGrid.deserialize(descriptor, { fromJSON: ({ type }: { type: Parts }) => views.get(type)! }, { proportionalLayout: false }));
@@ -273,6 +264,41 @@ suite('Workbench layout', () => {
 			['activitybar', 'sidebar', ['editor', 'panel'], 'auxiliarybar'],
 			'statusbar',
 		]);
+	});
+
+	test('the grid keeps its shape as the side bar and the panel move', () => {
+		const { layout, middle } = createGridLayout({ sideBar: Position.LEFT, panel: Position.BOTTOM, alignment: 'center' });
+		const setSideBarPosition = (position: Position) => (Reflect.get(layout, 'setSideBarPosition') as (position: Position) => void).call(layout, position);
+		const steps: Record<string, unknown> = {};
+		setSideBarPosition(Position.RIGHT);
+		steps.sideBarRight = middle();
+		layout.setPanelPosition(Position.RIGHT);
+		steps.panelRight = middle();
+		setSideBarPosition(Position.LEFT);
+		steps.sideBarLeft = middle();
+		layout.setPanelPosition(Position.LEFT);
+		steps.panelLeft = middle();
+		layout.setPanelPosition(Position.TOP);
+		steps.panelTop = middle();
+		layout.setPanelAlignment('justify');
+		steps.justified = middle();
+		assert.deepStrictEqual(steps, {
+			sideBarRight: ['auxiliarybar', ['editor', 'panel'], 'sidebar', 'activitybar'],
+			panelRight: ['auxiliarybar', 'editor', 'panel', 'sidebar', 'activitybar'],
+			sideBarLeft: ['activitybar', 'sidebar', 'editor', 'panel', 'auxiliarybar'],
+			panelLeft: ['activitybar', 'sidebar', 'panel', 'editor', 'auxiliarybar'],
+			panelTop: ['activitybar', 'sidebar', ['panel', 'editor'], 'auxiliarybar'],
+			justified: ['activitybar', ['panel', ['sidebar', 'editor', 'auxiliarybar']]],
+		});
+	});
+
+	test('the grid hiding a visible editor area while the panel is hidden opens the panel', () => {
+		const { layout, views } = createGridLayout({ sideBar: Position.LEFT, panel: Position.BOTTOM, alignment: 'center' });
+		layout.setPartHidden(true, Parts.PANEL_PART);
+
+		views.get(Parts.EDITOR_PART)!.setVisible(false);
+
+		assert.deepStrictEqual({ editor: layout.isVisible(Parts.EDITOR_PART), panel: layout.isVisible(Parts.PANEL_PART) }, { editor: false, panel: true });
 	});
 
 	test('the auxiliary bar hides Maximize while any claim is held, and tells only as it starts and stops', () => {

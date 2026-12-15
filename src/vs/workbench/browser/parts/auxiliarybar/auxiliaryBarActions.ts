@@ -206,8 +206,7 @@ registerAction2(class extends SwitchCompositeViewAction {
 // --- Maximized Mode
 
 /**
- * Whether the secondary side bar may be maximized: not while the chat part is shown, and not while a view container opts out.
- * This narrows the rule that keyed on the chat part being enabled: a chat part that is only registered is not in use.
+ * Whether the secondary side bar may be maximized: not while a view container opts out.
  */
 const CAN_MAXIMIZE = AuxiliaryBarMaximizeHiddenContext.negate();
 
