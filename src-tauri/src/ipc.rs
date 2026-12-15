@@ -156,7 +156,7 @@ fn send(channel: Option<Channel<InvokeResponseBody>>, event: &serde_json::Value)
 
 #[tauri::command]
 pub fn vscode_hello(window: WebviewWindow, windows: State<'_, Windows>, main: State<'_, Main>, native_host: State<'_, Arc<NativeHost>>, menubar: State<'_, Arc<Menubar>>, pty: State<'_, Arc<crate::services::pty_host::Channel>>, on_message: Channel<InvokeResponseBody>) -> Result<(), String> {
-	let id = windows.id(window.label()).ok_or_else(|| format!("unknown window '{}'", window.label()))?;
+	windows.id(window.label()).ok_or_else(|| format!("unknown window '{}'", window.label()))?;
 	let ctx = format!("window:{}", window.label());
 	let runtime = match tauri::async_runtime::handle() {
 		tauri::async_runtime::RuntimeHandle::Tokio(handle) => handle,
@@ -231,33 +231,6 @@ pub fn vscode_send(app: tauri::AppHandle, channel: String, args: Vec<serde_json:
 		// Debug builds only: the preload forwards console errors here (W28).
 		"vscode:rendererLog" => eprintln!("[renderer] {}", args.iter().map(|a| a.as_str().map_or_else(|| a.to_string(), str::to_owned)).collect::<Vec<_>>().join(" ")),
 		_ => eprintln!("Tenacity: ignoring IPC message on unported channel '{channel}' {args:?}"),
-	}
-}
-
-impl Main {
-	/// The default profile (profiles UI is stripped): `toUserDataProfile` in userDataProfile.ts.
-	/// Built alone so `vscode_hello` doesn't pay for the whole window config (it walks `out/` in dev).
-	pub fn profile(&self) -> serde_json::Value {
-		let user = self.user_data_dir.join("User");
-		let file_uri = crate::window_config::file_uri;
-		serde_json::json!({
-			"id": "__default__profile__",
-			"name": "Default",
-			"isDefault": true,
-			"location": file_uri(&user),
-			"globalStorageHome": file_uri(&user.join("globalStorage")),
-			"settingsResource": file_uri(&user.join("settings.json")),
-			"keybindingsResource": file_uri(&user.join("keybindings.json")),
-			"tasksResource": file_uri(&user.join("tasks.json")),
-			"snippetsHome": file_uri(&user.join("snippets")),
-			"promptsHome": file_uri(&user.join("prompts")),
-			// Upstream (node/userDataProfile.ts): `<extensionsPath>/extensions.json`, extensionsPath = ~/<dataFolderName>/extensions.
-			"extensionsResource": file_uri(&dirs::home_dir().unwrap_or_default().join(self.product["dataFolderName"].as_str().unwrap_or_default()).join("extensions/extensions.json")),
-			"mcpResource": file_uri(&user.join("mcp.json")),
-			"languageModelsResource": file_uri(&user.join("chatLanguageModels.json")),
-			"agentPluginsHome": file_uri(&user.join("agent-plugins")),
-			"cacheHome": file_uri(&self.user_data_dir.join("CachedProfilesData/__default__profile__")),
-		})
 	}
 }
 
@@ -356,4 +329,3 @@ mod tests {
 		assert_eq!(*seen_b.lock().unwrap(), ["2"]);
 	}
 }
-
