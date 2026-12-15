@@ -71,6 +71,12 @@ mod tests {
 		std::env::temp_dir().join(format!("tenacity-{name}-{}-{nanos}.sock", std::process::id()))
 	}
 
+	/// A leftover file at the socket path with nobody listening. Not made by binding a listener and dropping
+	/// it: a child process spawned by a parallel test inherits that fd until exec, so connect() would succeed.
+	fn stale_file(path: &Path) {
+		std::fs::File::create(path).unwrap();
+	}
+
 	#[test]
 	fn message_round_trip() {
 		assert_eq!(parse(r#"{"folder":"/a/b"}"#), Some(Some(PathBuf::from("/a/b"))));
@@ -89,7 +95,7 @@ mod tests {
 	#[test]
 	fn stale_socket_is_replaced() {
 		let path = socket("stale");
-		drop(UnixListener::bind(&path).unwrap()); // leaves the file behind, nobody listening
+		stale_file(&path);
 		assert!(matches!(claim(&path), Ok(Claim::First(_))));
 		std::fs::remove_file(&path).unwrap();
 		std::fs::remove_file(path.with_extension("sock.lock")).unwrap();
@@ -98,7 +104,7 @@ mod tests {
 	#[test]
 	fn simultaneous_launches_have_one_first() {
 		let path = socket("race");
-		drop(UnixListener::bind(&path).unwrap()); // stale: every launch sees AddrInUse, then a failed connect
+		stale_file(&path);
 		let barrier = std::sync::Arc::new(std::sync::Barrier::new(8));
 		let claims: Vec<_> = (0..8)
 			.map(|_| {
