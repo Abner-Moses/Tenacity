@@ -348,6 +348,9 @@ impl Shared {
 	/// Upstream's `onDidProcessExit` handler: tell listeners, then start a new host, at most
 	/// `MAX_RESTARTS + 1` times (upstream checks `_restartCount <= MaxRestarts` before counting).
 	fn host_exited(self: &Arc<Self>, dead: &Arc<Client>, code: i32) {
+		// `restartPtyHost` sets `retired` under the slot lock, so checking under it too means a restart
+		// either already owns the replacement and its start event, or has not begun.
+		let mut slot = self.client.lock().unwrap();
 		if dead.state.lock().unwrap().retired {
 			return;
 		}
@@ -355,7 +358,6 @@ impl Shared {
 		if self.restarts.fetch_add(1, Ordering::Relaxed) > MAX_RESTARTS {
 			return eprintln!("[ptyHost] terminated unexpectedly with code {code}, giving up");
 		}
-		let mut slot = self.client.lock().unwrap();
 		// A call may already have started the replacement; listeners still need onPtyHostStart, after the exit.
 		if slot.as_ref().is_some_and(|c| Arc::ptr_eq(c, dead)) {
 			match self.start() {
@@ -403,16 +405,25 @@ impl ServerChannel for Channel {
 		if command == "restartPtyHost" {
 			// Upstream `restartPtyHost`: dispose and start, no exit event, not counted as a crash.
 			let mut slot = self.shared.client.lock().unwrap();
-			if let Some(old) = slot.take() {
+			let old = slot.take();
+			if let Some(old) = &old {
 				old.state.lock().unwrap().retired = true;
-				old.kill();
 			}
 			let started = self.shared.start().map(|client| *slot = Some(client));
 			drop(slot);
 			if started.is_ok() {
 				fire(&self.shared.on_start, Ipc::Undefined);
 			}
-			return futures::future::ready(started.map(|_| Ipc::Undefined)).boxed();
+			return async move {
+				// Upstream `_disposePtyHost`: `shutdownAll` first so the old host ends its shells instead of orphaning them.
+				// shortcut: bounded 2 s wait, then SIGKILL; upstream fires and forgets.
+				if let Some(old) = old {
+					let _ = tokio::time::timeout(std::time::Duration::from_secs(2), old.call(PTY_HOST, "shutdownAll", Ipc::Undefined)).await;
+					old.kill();
+				}
+				started.map(|_| Ipc::Undefined)
+			}
+			.boxed();
 		}
 		match self.client() {
 			Ok(client) => client.call(PTY_HOST, command, arg),
