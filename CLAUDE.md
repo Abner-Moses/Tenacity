@@ -228,7 +228,7 @@ node scripts/audit-electron-usage.mjs > docs/electron-api-inventory.md
 
 ## Toolchain
 
-- Node **24.22.3** (`.nvmrc`; any 24.x at or above it works, e.g. `brew install node@24`, keg-only), pnpm via corepack (`corepack enable`), Rust stable (≥ 1.85, edition 2024).
+- Node **24.22.3** (`.nvmrc`; any 24.x at or above it works, e.g. `brew install node@24`, keg-only), pnpm via corepack (`corepack enable`), Rust stable (≥ 1.89, edition 2024; `File::lock` in launch.rs).
 - macOS: Xcode command-line tools. Nothing else is needed for Tauri.
 - CI: `.github/workflows/macos.yml` (cargo test + build on macos-latest). The repo is private,
   so macOS minutes bill at 10×. Keep the workflow lean and path-filtered.
