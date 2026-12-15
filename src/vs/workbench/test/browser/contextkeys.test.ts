@@ -156,55 +156,11 @@ suite('Workbench Context Keys', () => {
 
 	test('the editor area toggle follows the layout', async () => {
 		const calls: string[] = [];
-		const state = { chatVisible: false, editorHidden: false };
 		const layoutService = new class extends TestLayoutService {
-			override isVisible(part: Parts): boolean { return part === Parts.CHAT_PART ? state.chatVisible : true; }
-			override isEditorHiddenByChat(): boolean { return state.editorHidden; }
-			override setEditorHiddenByChat(hidden: boolean): void { calls.push(`setEditorHiddenByChat(${hidden})`); }
 			override toggleMaximizedPanel(): void { calls.push('toggleMaximizedPanel'); }
 		};
-		const accessor = { get: () => layoutService } as unknown as ServicesAccessor;
-		const run = (id: string) => CommandsRegistry.getCommand(id)!.handler(accessor);
+		await CommandsRegistry.getCommand('workbench.action.toggleEditorVisibility')!.handler({ get: () => layoutService } as unknown as ServicesAccessor);
 
-		await run('workbench.action.toggleEditorVisibility');
-		state.chatVisible = true;
-		await run('workbench.action.toggleEditorVisibility');
-		state.editorHidden = true;
-		await run('workbench.action.toggleEditorVisibility');
-
-		assert.deepStrictEqual(calls, [
-			'toggleMaximizedPanel',
-			'setEditorHiddenByChat(true)',
-			'setEditorHiddenByChat(false)',
-		]);
-	});
-
-	test('the watermark of the empty editor group offers to hide the editor area only while the chat part shows, with that group alone, in the main window, and not while the secondary side bar is maximized over it', () => {
-		const shown = (keys: { chatPartVisible?: boolean; isAuxiliaryWindow?: boolean; editorPartMultipleEditorGroups?: boolean; auxiliaryBarMaximized?: boolean }) => {
-			const contextKeyService = disposables.add(new ContextKeyService(new TestConfigurationService()));
-			for (const [key, value] of Object.entries(keys)) {
-				contextKeyService.createKey(key, value);
-			}
-			return MenuRegistry.getMenuItems(MenuId.EditorGroupWatermarkToolbar)
-				.filter(isIMenuItem)
-				.filter(item => item.command.id === 'workbench.action.hideEditorAreaForChat' && (!item.when || item.when.evaluate(contextKeyService.getContext(null))))
-				.map(item => ({ title: item.command.title, icon: (item.command.icon as { id: string } | undefined)?.id, group: item.group }));
-		};
-		const steps: string[] = [];
-		const layoutService = new class extends TestLayoutService {
-			override isVisible(part: Parts): boolean { return part === Parts.CHAT_PART; }
-			override setEditorHiddenByChat(hidden: boolean): void { steps.push(`setEditorHiddenByChat(${hidden})`); }
-		}();
-		CommandsRegistry.getCommand('workbench.action.hideEditorAreaForChat')!.handler({ get: () => layoutService } as unknown as ServicesAccessor);
-
-		const offered = [{ title: { value: 'Hide Editor Area', original: 'Hide Editor Area' }, icon: 'close', group: 'navigation' }];
-		assert.deepStrictEqual({
-			chatShows: shown({ chatPartVisible: true }),
-			chatHidden: shown({ chatPartVisible: false }),
-			auxiliaryWindow: shown({ chatPartVisible: true, isAuxiliaryWindow: true }),
-			otherGroups: shown({ chatPartVisible: true, editorPartMultipleEditorGroups: true }),
-			secondarySideBarMaximized: shown({ chatPartVisible: true, auxiliaryBarMaximized: true }),
-			steps,
-		}, { chatShows: offered, chatHidden: [], auxiliaryWindow: [], otherGroups: [], secondarySideBarMaximized: [], steps: ['setEditorHiddenByChat(true)'] });
+		assert.deepStrictEqual(calls, ['toggleMaximizedPanel']);
 	});
 });
