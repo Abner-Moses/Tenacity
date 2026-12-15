@@ -193,8 +193,8 @@ pub fn vscode_hello(window: WebviewWindow, windows: State<'_, Windows>, main: St
 	server.register("menubar", Arc::new(crate::services::menubar::Channel(menubar.inner().clone())));
 	server.register("localPty", pty.inner().clone());
 	server.register("url", Arc::new(crate::services::url::Channel(window.app_handle().clone())));
-	// A reload sends `vscode:hello` again; replacing the server drops it once its in-flight calls
-	// finish, and dropping it ends its subscriptions.
+	// A reload sends `vscode:hello` again; replacing the server drops it (in-flight calls hold no
+	// server reference), and dropping it aborts its calls and subscriptions.
 	windows.connect(window.label(), channel, Some(server));
 	// URLs that arrived before the workbench connected (cold start from `open tenacity://...`).
 	crate::services::url::flush(window.app_handle());
