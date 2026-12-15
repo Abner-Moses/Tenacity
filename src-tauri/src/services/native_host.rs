@@ -388,14 +388,14 @@ impl NativeHost {
 			// Like Electron's shell.openExternal, only a URL (with a scheme) opens; a parsed URL never starts with `-`.
 			"openExternal" => {
 				let url = tauri::Url::parse(&str_arg(1)).map_err(|e| CallError::message(e.to_string()))?;
-				json!(std::process::Command::new("open").arg(url.as_str()).status().is_ok_and(|s| s.success()))
+				json!(std::process::Command::new("open").arg("--").arg(url.as_str()).status().is_ok_and(|s| s.success()))
 			}
 			"showItemInFolder" => {
 				let path = str_arg(1);
 				if !Path::new(&path).is_absolute() {
 					return Err(CallError::message(format!("not an absolute path: {path}")));
 				}
-				none(drop(std::process::Command::new("open").arg("-R").arg(path).status()))
+				none(drop(std::process::Command::new("open").arg("-R").arg("--").arg(path).status()))
 			}
 			// NSFileManager like Electron's shell.trashItem; the default (Finder via osascript) needs Automation permission.
 			"moveItemToTrash" => {
