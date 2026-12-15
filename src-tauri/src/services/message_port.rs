@@ -64,13 +64,33 @@ fn socket_dir(user_data: &Path, name: &str) -> io::Result<PathBuf> {
 	Ok(dir)
 }
 
+/// Deletes `<pid>-*.sock` files whose process is gone (left by a crash or hard exit).
+/// shortcut: swept once per process and only in the first window's dir; a dir that only a later
+/// `socket_dir` fallback picks is not swept until the next run.
+fn remove_stale(dir: &Path) {
+	let Ok(entries) = std::fs::read_dir(dir) else { return };
+	for entry in entries.flatten() {
+		let name = entry.file_name();
+		let Some(pid) = name.to_str().and_then(|n| n.strip_suffix(".sock")?.split('-').next()?.parse::<i32>().ok()) else { continue };
+		// SAFETY: signal 0 only checks existence; EPERM means the pid is alive (another user's).
+		let gone = unsafe { libc::kill(pid, 0) } != 0 && io::Error::last_os_error().raw_os_error() == Some(libc::ESRCH);
+		if gone {
+			let _ = std::fs::remove_file(entry.path());
+		}
+	}
+}
+
 /// Binds a socket with a random name (see `Port::path`) and returns right away. A background thread accepts one peer;
 /// frames it sends go to `to_renderer`, which disconnects when the port closes. Bytes passed to
 /// `Port::send` before the peer connects are queued.
 pub fn open(user_data: &Path, to_renderer: Sender<Vec<u8>>) -> io::Result<Port> {
-	let name = format!("{}.sock", &uuid::Uuid::new_v4().simple().to_string()[..12]);
+	// The pid prefix lets a later run tell which leftover sockets are dead.
+	let name = format!("{}-{}.sock", std::process::id(), &uuid::Uuid::new_v4().simple().to_string()[..8]);
+	let dir = socket_dir(user_data, &name)?;
+	static SWEPT: std::sync::Once = std::sync::Once::new();
+	SWEPT.call_once(|| remove_stale(&dir));
 	// No remove_file before bind: a name collision must fail, not replace a live socket.
-	let path = socket_dir(user_data, &name)?.join(name);
+	let path = dir.join(name);
 	let listener = UnixListener::bind(&path)?;
 	listener.set_nonblocking(true)?;
 	let (to_peer, from_renderer) = mpsc::channel::<Vec<u8>>();
@@ -188,6 +208,21 @@ mod tests {
 	fn open_in(dir: &Path) -> (Port, Receiver<Vec<u8>>) {
 		let (tx, rx) = mpsc::channel();
 		(open(dir, tx).unwrap(), rx)
+	}
+
+	#[test]
+	fn stale_sockets_are_removed_live_ones_kept() {
+		let dir = std::env::temp_dir().join(format!("tn-stale-{}", std::process::id()));
+		std::fs::create_dir_all(&dir).unwrap();
+		let live = dir.join(format!("{}-aaaa.sock", std::process::id()));
+		let dead = dir.join("2147483646-bbbb.sock");
+		let other = dir.join("notes.txt");
+		for f in [&live, &dead, &other] {
+			std::fs::write(f, "").unwrap();
+		}
+		remove_stale(&dir);
+		assert!(live.exists() && other.exists() && !dead.exists());
+		std::fs::remove_dir_all(&dir).unwrap();
 	}
 
 	#[test]

@@ -34,7 +34,8 @@ use super::node::{DANGEROUS_ENV, node_path};
 
 pub struct PtyHost {
 	child: Child,
-	writer: Mutex<UnixStream>,
+	/// Queue for the writer thread: a full socket buffer must not block the caller (the main thread).
+	writer: mpsc::Sender<Vec<u8>>,
 	/// Messages the child sent with `process.send`. Take it once with `receiver.take()`.
 	pub receiver: Option<Receiver<Value>>,
 }
@@ -44,7 +45,7 @@ impl PtyHost {
 	pub fn send(&self, message: &Value) -> std::io::Result<()> {
 		let mut line = serde_json::to_vec(message)?;
 		line.push(b'\n');
-		self.writer.lock().unwrap().write_all(&line)
+		self.writer.send(line).map_err(|_| std::io::ErrorKind::BrokenPipe.into())
 	}
 }
 
@@ -124,8 +125,18 @@ fn spawn_node(args: &[String], env: &[(&str, &str)]) -> std::io::Result<PtyHost>
 		forward("stderr", p);
 	}
 
+	let (to_host, outgoing) = mpsc::channel::<Vec<u8>>();
+	let mut writer = parent.try_clone()?;
+	std::thread::spawn(move || {
+		// Ends when the PtyHost (the sender) is dropped or the child is gone.
+		while let Ok(line) = outgoing.recv() {
+			if writer.write_all(&line).is_err() {
+				break;
+			}
+		}
+	});
 	let (tx, rx) = mpsc::channel();
-	let reader = parent.try_clone()?;
+	let reader = parent;
 	std::thread::spawn(move || {
 		for line in BufReader::new(reader).lines().map_while(Result::ok) {
 			match serde_json::from_str(&line) {
@@ -139,7 +150,7 @@ fn spawn_node(args: &[String], env: &[(&str, &str)]) -> std::io::Result<PtyHost>
 		}
 	});
 
-	Ok(PtyHost { child, writer: Mutex::new(parent), receiver: Some(rx) })
+	Ok(PtyHost { child, writer: to_host, receiver: Some(rx) })
 }
 
 const PTY_HOST: &str = "ptyHost";
@@ -151,6 +162,8 @@ struct State {
 	calls: HashMap<i32, oneshot::Sender<Result<Ipc, CallError>>>,
 	events: HashMap<i32, fmpsc::UnboundedSender<Ipc>>,
 	dead: bool,
+	/// Killed by `restartPtyHost`: its exit is not a crash.
+	retired: bool,
 }
 
 /// A client of the host's channels (upstream's `ChannelClient` over `ipc.cp.ts`).
@@ -188,8 +201,13 @@ impl Client {
 	}
 
 	fn handle(&self, message: &Value) {
-		let Some(bytes) = message.as_str().and_then(|s| STANDARD.decode(s).ok()) else { return };
-		let Ok(response) = Response::decode(&bytes) else { return };
+		let Some(bytes) = message.as_str().and_then(|s| STANDARD.decode(s).ok()) else {
+			return eprintln!("[ptyHost] bad frame: not a base64 string");
+		};
+		let response = match Response::decode(&bytes) {
+			Ok(r) => r,
+			Err(e) => return eprintln!("[ptyHost] bad frame: {e:?}"),
+		};
 		let mut state = self.state.lock().unwrap();
 		match response {
 			Response::Initialize => {
@@ -219,7 +237,7 @@ impl Client {
 		}
 	}
 
-	fn call(&self, channel: &str, name: &str, arg: Ipc) -> BoxFuture<'static, Result<Ipc, CallError>> {
+	fn call(self: &Arc<Self>, channel: &str, name: &str, arg: Ipc) -> BoxFuture<'static, Result<Ipc, CallError>> {
 		let id = self.next_id.fetch_add(1, Ordering::Relaxed);
 		let (tx, rx) = oneshot::channel();
 		{
@@ -230,7 +248,12 @@ impl Client {
 			state.calls.insert(id, tx);
 		}
 		self.send(&Request::Promise { id, channel: channel.into(), name: name.into(), arg });
-		async move { rx.await.unwrap_or_else(|_| Err(gone())) }.boxed()
+		let cancel = Cancel { id, client: self.clone() };
+		async move {
+			let _cancel = cancel;
+			rx.await.unwrap_or_else(|_| Err(gone()))
+		}
+		.boxed()
 	}
 
 	fn listen(self: &Arc<Self>, channel: &str, name: &str, arg: Ipc) -> Result<EventStream, CallError> {
@@ -259,6 +282,20 @@ fn gone() -> CallError {
 fn reply(state: &mut State, id: i32, result: Result<Ipc, CallError>) {
 	if let Some(tx) = state.calls.remove(&id) {
 		let _ = tx.send(result);
+	}
+}
+
+/// Dropping a pending call (the renderer cancelled it) sends `PromiseCancel`, as `ChannelClient` does.
+struct Cancel {
+	id: i32,
+	client: Arc<Client>,
+}
+
+impl Drop for Cancel {
+	fn drop(&mut self) {
+		if self.client.state.lock().unwrap().calls.remove(&self.id).is_some() {
+			self.client.send(&Request::PromiseCancel { id: self.id });
+		}
 	}
 }
 
@@ -308,21 +345,23 @@ impl Shared {
 		Ok(Client::connect(host, Box::new(move |dead, code| shared.host_exited(dead, code))))
 	}
 
-	/// Upstream `_handleUnexpectedExit` + `_startPtyHost`: tell listeners, then start a new host.
+	/// Upstream's `onDidProcessExit` handler: tell listeners, then start a new host, at most
+	/// `MAX_RESTARTS + 1` times (upstream checks `_restartCount <= MaxRestarts` before counting).
 	fn host_exited(self: &Arc<Self>, dead: &Arc<Client>, code: i32) {
-		fire(&self.on_exit, Ipc::Int(code));
-		let n = self.restarts.fetch_add(1, Ordering::Relaxed) + 1;
-		if n > MAX_RESTARTS {
+		if dead.state.lock().unwrap().retired {
 			return;
+		}
+		fire(&self.on_exit, Ipc::Int(code));
+		if self.restarts.fetch_add(1, Ordering::Relaxed) > MAX_RESTARTS {
+			return eprintln!("[ptyHost] terminated unexpectedly with code {code}, giving up");
 		}
 		let mut slot = self.client.lock().unwrap();
-		// A call may already have replaced the dead host.
-		if !slot.as_ref().is_some_and(|c| Arc::ptr_eq(c, dead)) {
-			return;
-		}
-		match self.start() {
-			Ok(client) => *slot = Some(client),
-			Err(e) => return eprintln!("[ptyHost] restart failed: {e:?}"),
+		// A call may already have started the replacement; listeners still need onPtyHostStart, after the exit.
+		if slot.as_ref().is_some_and(|c| Arc::ptr_eq(c, dead)) {
+			match self.start() {
+				Ok(client) => *slot = Some(client),
+				Err(e) => return eprintln!("[ptyHost] restart failed: {e:?}"),
+			}
 		}
 		drop(slot);
 		fire(&self.on_start, Ipc::Undefined);
@@ -362,11 +401,18 @@ impl Channel {
 impl ServerChannel for Channel {
 	fn call(&self, _ctx: &str, command: &str, arg: Ipc) -> BoxFuture<'static, Result<Ipc, CallError>> {
 		if command == "restartPtyHost" {
-			// The reader sees the child exit and runs the exit/restart path.
-			if let Some(client) = self.shared.client.lock().unwrap().as_ref() {
-				client.kill();
+			// Upstream `restartPtyHost`: dispose and start, no exit event, not counted as a crash.
+			let mut slot = self.shared.client.lock().unwrap();
+			if let Some(old) = slot.take() {
+				old.state.lock().unwrap().retired = true;
+				old.kill();
 			}
-			return futures::future::ready(Ok(Ipc::Undefined)).boxed();
+			let started = self.shared.start().map(|client| *slot = Some(client));
+			drop(slot);
+			if started.is_ok() {
+				fire(&self.shared.on_start, Ipc::Undefined);
+			}
+			return futures::future::ready(started.map(|_| Ipc::Undefined)).boxed();
 		}
 		match self.client() {
 			Ok(client) => client.call(PTY_HOST, command, arg),
@@ -423,11 +469,40 @@ mod tests {
 		assert_eq!(events.next().await, Some(Ipc::Int(7)));
 	}
 
-	#[test]
-	fn restarts_are_capped() {
-		let shared = Channel::with_spawner(Box::new(|| Err(std::io::Error::other("no")))).shared;
-		shared.restarts.store(MAX_RESTARTS, Ordering::Relaxed);
-		assert!(shared.restarts.fetch_add(1, Ordering::Relaxed) + 1 > MAX_RESTARTS);
+	/// Waits until `client`'s child has exited and the reader marked it dead.
+	async fn until_dead(client: &Client) {
+		while !client.state.lock().unwrap().dead {
+			tokio::time::sleep(Duration::from_millis(20)).await;
+		}
+	}
+
+	/// After six crashes (upstream's count) a dead host is not replaced.
+	#[tokio::test]
+	async fn restarts_are_capped() {
+		let channel = Channel::with_spawner(Box::new(|| spawn_node(&["-e".into(), "".into()], &[])));
+		let dead = Client::connect(channel.shared.spawner.as_ref()().unwrap(), Box::new(|_, _| {}));
+		tokio::time::timeout(Duration::from_secs(20), until_dead(&dead)).await.unwrap();
+		*channel.shared.client.lock().unwrap() = Some(dead);
+		channel.shared.restarts.store(MAX_RESTARTS + 1, Ordering::Relaxed);
+		let err = channel.call("", "getDefaultSystemShell", Ipc::Undefined).await.unwrap_err();
+		assert!(format!("{err:?}").contains("kept crashing"), "{err:?}");
+	}
+
+	/// A requested restart starts a new host and fires onPtyHostStart, but is no crash: no
+	/// onPtyHostExit and no count.
+	#[tokio::test]
+	async fn manual_restart_is_not_a_crash() {
+		let channel = Channel::with_spawner(Box::new(|| spawn_node(&["-e".into(), "setInterval(()=>{},1000)".into()], &[])));
+		let mut exit = channel.listen("", "onPtyHostExit", Ipc::Undefined).unwrap();
+		let mut start = channel.listen("", "onPtyHostStart", Ipc::Undefined).unwrap();
+		let first = channel.client().unwrap();
+		channel.call("", "restartPtyHost", Ipc::Undefined).await.unwrap();
+		assert_eq!(start.next().await, Some(Ipc::Undefined));
+		let t = Duration::from_secs(20);
+		tokio::time::timeout(t, until_dead(&first)).await.unwrap();
+		assert!(tokio::time::timeout(Duration::from_millis(500), exit.next()).await.is_err());
+		assert_eq!(channel.shared.restarts.load(Ordering::Relaxed), 0);
+		assert!(!Arc::ptr_eq(&first, &channel.client().unwrap()));
 	}
 
 	/// The first child exits with code 3 without answering; the second answers.
