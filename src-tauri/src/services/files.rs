@@ -603,7 +603,7 @@ fn read_stream(path: &Path, opts: &Json, sender: &UnboundedSender<Value>) -> Res
 			return Ok(());
 		}
 		let mut buf = vec![0; size];
-		let n = read_at(&file, &mut buf, pos).map_err(|e| io_error(e, path))?;
+		let n = file.read_at(&mut buf, pos).map_err(|e| io_error(e, path))?;
 		if n == 0 {
 			return Ok(());
 		}
