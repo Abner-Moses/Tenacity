@@ -3508,6 +3508,7 @@ dependencies = [
  "libc",
  "md5",
  "notify",
+ "objc2",
  "percent-encoding",
  "rusqlite",
  "serde_json",

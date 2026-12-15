@@ -56,10 +56,11 @@ impl Main {
 		Some(path)
 	}
 
-	pub fn window_config(&self, window_id: u32, folder: Option<&Path>, dark: bool) -> Value {
+	/// The default profile (profiles UI is stripped): `toUserDataProfile` in userDataProfile.ts.
+	/// Built alone so `vscode_hello` doesn't pay for the whole window config (it walks `out/` in dev).
+	pub fn profile(&self) -> serde_json::Value {
 		let user = self.user_data_dir.join("User");
-		// Default profile only (profiles UI is stripped): `toUserDataProfile` in userDataProfile.ts.
-		let profile = json!({
+		serde_json::json!({
 			"id": "__default__profile__",
 			"name": "Default",
 			"isDefault": true,
@@ -76,7 +77,12 @@ impl Main {
 			"languageModelsResource": file_uri(&user.join("chatLanguageModels.json")),
 			"agentPluginsHome": file_uri(&user.join("agent-plugins")),
 			"cacheHome": file_uri(&self.user_data_dir.join("CachedProfilesData/__default__profile__")),
-		});
+		})
+	}
+
+	pub fn window_config(&self, window_id: u32, folder: Option<&Path>, dark: bool) -> Value {
+		let user = self.user_data_dir.join("User");
+		let profile = self.profile();
 		let (release, hostname) = uname();
 		json!({
 			"_": [],
@@ -253,6 +259,13 @@ mod tests {
 		let t = std::time::UNIX_EPOCH + std::time::Duration::from_micros(1_700_000_000_123_456);
 		assert_eq!(folder_id("/tmp/a", Some(t)), "59876e323b0d12aa04d32b7558d2731e");
 		assert_eq!(folder_id("/tmp/a", None), "4a95409c024057266531d5bf11909beb");
+	}
+
+	#[test]
+	fn window_config_embeds_the_default_profile() {
+		let main = Main { app_root: PathBuf::new(), product: json!({}), user_data_dir: PathBuf::from("/u"), logs_path: PathBuf::new(), machine_id: String::new() };
+		assert_eq!(main.window_config(1, None, false)["profiles"]["profile"], main.profile());
+		assert_eq!(main.profile()["settingsResource"]["path"], "/u/User/settings.json");
 	}
 
 	#[test]
