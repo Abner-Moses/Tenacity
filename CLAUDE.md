@@ -172,6 +172,52 @@ Read these before changing anything:
    `main: port storage channel`, `python: add ty language server`). Each commit leaves the
    tree green for the checks below.
 
+## Repo rules: small, simple, secure, open-source ready (owner's rules, 2026-12-15)
+
+**Ponytail first (the most important rule).** Every agent, every task, uses the `ponytail` skill: the
+smallest complete change, delete before you add, no speculative code. If a rule below seems to need
+more code, the smaller option wins.
+
+**Skills to use**
+- `ponytail:ponytail`: always (coding, fixing, reviewing). `ponytail:ponytail-review` for reviews,
+  `ponytail:ponytail-audit` at each level gate to find bloat and dead code.
+- `pragmatic-programmer`: tracer bullets, DRY, small verified steps.
+- `superpowers:systematic-debugging` for any bug; `superpowers:verification-before-completion` before
+  saying anything is done (run the gates, show the result).
+- `security-review` on every change to IPC channels, the `vscode-file` protocol, URL handling, process
+  spawning, file access or Tauri capabilities; `security-audit` at each level gate.
+- `ecc:rust-review` / `ecc:typescript-reviewer` agents for senior reviews.
+
+**Keep the repo small and useful**
+- After a branch is merged and pushed, the lead removes its worktree (`git worktree remove`) and deletes
+  it (`git branch -d`, which refuses unmerged work). Keep at most ~10 live branches. Agents never leave
+  `wip` work only on their machine (push a `wip/` branch).
+- Never commit: build output (`out/`, `target/`, `.build/`), `node_modules` or their symlinks, logs,
+  scratch files, editor state, large binaries. New generated files go in `.gitignore` in the same commit.
+- Delete what's dead when you find it: unused files, assets, settings, tests of removed features.
+  No new dependency for a few lines of code; remove a dependency when its last user goes.
+- Docs say each fact once (DRY). Finished review notes and logs move to `docs/reviews/` or get deleted.
+
+**Security (every change)**
+- Validate at every trust boundary: IPC arguments from the renderer, `tenacity://` URLs, paths
+  (normalize, allowed roots), anything from extensions or the network. Fail closed.
+- No secrets, tokens or keys in the repo, ever. Credentials only through the OS keychain (3.6).
+- Tauri capabilities and the CSP stay least-privilege; never widen them without a WORKAROUNDS row.
+- Spawned processes get explicit args (`--` before user input), never a shell string.
+- Run `cargo audit` and `pnpm audit` at each level gate; fix or record every high finding.
+
+**Open-source ready (it will be published one day)**
+- Keep the MIT license and Microsoft's notices (`LICENSE.txt`, `ThirdPartyNotices.txt`); new third-party
+  code gets its notice in the same commit.
+- Write code, comments, docs and commit messages for outside readers: no personal names, emails,
+  machine paths (`/Users/...`), private URLs or internal chat in tracked files. Use `<repo>` / `~` instead.
+- Before publishing: run the `ecc:opensource-sanitizer` agent (secrets, PII, internal references) and
+  add README / CONTRIBUTING / SECURITY.md (the `ecc:opensource-packager` agent).
+
+**Finish line.** When ROADMAP Level 9 is done, the owner runs an **ultrareview** with Claude Code
+(`/code-review ultra` on the main branch: a multi-agent cloud review, user-triggered and billed; agents
+can't start it). Its findings are fixed like the 2026-12-06 review, then the repo is sanitized and published.
+
 ## Repository layout
 
 ```
