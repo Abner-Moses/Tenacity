@@ -18,7 +18,7 @@ use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex};
 
 use futures::channel::mpsc::{UnboundedSender, unbounded};
-use futures::future::{BoxFuture, FutureExt, ready};
+use futures::future::{BoxFuture, FutureExt};
 use futures::stream::StreamExt;
 use percent_encoding::{AsciiSet, NON_ALPHANUMERIC, percent_decode_str, utf8_percent_encode};
 use serde_json::{Value as Json, json};
@@ -30,17 +30,33 @@ const KEY: &str = "history.recentlyOpenedPathsList";
 const MAX_TOTAL_RECENT_ENTRIES: usize = 500;
 const COMMON_FILES_FILTER: [&str; 3] = ["COMMIT_EDITMSG", "MERGE_MSG", "git-rebase-todo"];
 
-pub struct Channel {
+/// Shared with the `call` futures, which run SQLite I/O off the main thread.
+pub struct Channel(Arc<Inner>);
+
+pub struct Inner {
 	storage: Arc<storage::Channel>,
 	/// `<userData>/Workspaces`: untitled workspaces are never added to the list.
 	untitled_home: PathBuf,
+	// shortcut: the change event reaches only this window (one Channel per `vscode_hello`, W35); share one Channel in app state with 3.12.
 	listeners: Mutex<Vec<UnboundedSender<Value>>>,
+	/// Serializes load -> modify -> save, so the window-start `add_recent` and a renderer add can't lose an entry.
+	lock: Mutex<()>,
+}
+
+impl std::ops::Deref for Channel {
+	type Target = Inner;
+	fn deref(&self) -> &Inner {
+		&self.0
+	}
 }
 
 impl Channel {
 	pub fn new(storage: Arc<storage::Channel>, user_data_dir: &Path) -> Self {
-		Self { storage, untitled_home: user_data_dir.join("Workspaces"), listeners: Mutex::default() }
+		Self(Arc::new(Inner { storage, untitled_home: user_data_dir.join("Workspaces"), listeners: Mutex::default(), lock: Mutex::default() }))
 	}
+}
+
+impl Inner {
 
 	fn load(&self) -> Result<Vec<Json>, CallError> {
 		let raw = self.storage.handle("getValue", json!({ "key": KEY, "applicationShared": true }))?;
@@ -62,6 +78,7 @@ impl Channel {
 	}
 
 	fn handle(&self, command: &str, args: Json) -> Result<Json, CallError> {
+		let _guard = self.lock.lock().unwrap_or_else(|e| e.into_inner());
 		Ok(match command {
 			"getRecentlyOpened" => to_wire(&self.load()?),
 			"addRecentlyOpened" => {
@@ -92,7 +109,14 @@ impl Channel {
 
 impl ServerChannel for Channel {
 	fn call(&self, _ctx: &str, command: &str, arg: Value) -> BoxFuture<'static, Result<Value, CallError>> {
-		ready(self.handle(command, arg.into_json()).map(Value::from_json)).boxed()
+		// shortcut: each call is its own spawn_blocking and the Mutex is not FIFO, so un-awaited calls (add then remove) may apply out of order; use one worker queue if the workbench ever relies on it.
+		let (inner, command) = (self.0.clone(), command.to_owned());
+		async move {
+			tauri::async_runtime::spawn_blocking(move || inner.handle(&command, arg.into_json()).map(Value::from_json))
+				.await
+				.map_err(|e| CallError::message(e.to_string()))?
+		}
+		.boxed()
 	}
 
 	fn listen(&self, _ctx: &str, event: &str, _arg: Value) -> Result<EventStream, CallError> {

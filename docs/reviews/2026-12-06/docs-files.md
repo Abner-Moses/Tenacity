@@ -7,3 +7,13 @@
 
 ## Follow-up outside this group
 - native_host.rs:385 (`moveItemToTrash`) still calls `trash::delete` (Finder/osascript). Apply the same 3 lines as files.rs "delete" (TrashContext + DeleteMethod::NsFileManager).
+
+## Also done in this branch (no doc text needed)
+- `stat`/unlock/write errors use the owner write bit only (mode & 0o200), like upstream.
+- workspaces: a `Mutex<()>` serializes load -> modify -> save; `write` uses `checked_add`; file watcher uses `symlink_metadata` so dangling links are not DELETED.
+- Windows/Linux `cfg` leftovers removed from files.rs.
+
+## Senior review follow-ups
+- `read` clamps to the remaining size only for regular files (FIFOs/devices report size 0); a metadata error is returned, not treated as 0.
+- EXDEV fallback: a symlink moved over an existing file on another volume fails EEXIST (in the `shortcut:` comment).
+- workspaces: concurrent un-awaited calls may apply out of order (Mutex not FIFO); `shortcut:` comment added.

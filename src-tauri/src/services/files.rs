@@ -16,6 +16,7 @@
 use std::collections::HashMap;
 use std::fs::{self, File};
 use std::io::{self, ErrorKind};
+use std::os::unix::fs::{FileExt, PermissionsExt};
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicI32, Ordering};
 use std::sync::{Arc, Mutex};
@@ -66,9 +67,14 @@ fn io_error(error: io::Error, path: &Path) -> CallError {
 	fs_error(code, format!("{error}: '{}'", path.display()))
 }
 
+/// Upstream `FilePermission.Locked`: the owner has no write bit (`(mode & 0o200) === 0`).
+fn locked(meta: &fs::Metadata) -> bool {
+	meta.permissions().mode() & 0o200 == 0
+}
+
 /// `toFileSystemProviderWriteError`: a permission error on a read-only file means "write locked".
 fn write_error(error: io::Error, path: &Path) -> CallError {
-	let locked = error.kind() == ErrorKind::PermissionDenied && fs::metadata(path).is_ok_and(|m| m.permissions().readonly());
+	let locked = error.kind() == ErrorKind::PermissionDenied && fs::metadata(path).is_ok_and(|m| locked(&m));
 	if locked { fs_error("EntryWriteLocked", format!("{error}: '{}'", path.display())) } else { io_error(error, path) }
 }
 
@@ -116,11 +122,10 @@ fn stat(path: &Path) -> io::Result<Json> {
 	});
 	// `FilePermission`: Locked = 2, Executable = 4.
 	let mut permissions = 0;
-	if meta.permissions().readonly() {
+	if locked(meta) {
 		permissions |= 2;
 	}
-	#[cfg(unix)]
-	if std::os::unix::fs::PermissionsExt::mode(&meta.permissions()) & 0o111 != 0 {
+	if meta.permissions().mode() & 0o111 != 0 {
 		permissions |= 4;
 	}
 	if permissions != 0 {
@@ -133,10 +138,9 @@ fn file_type(path: &Path) -> io::Result<i32> {
 	Ok(stat(path)?["type"].as_i64().unwrap_or(0) as i32)
 }
 
-/// macOS and Windows file systems are case-insensitive by default (upstream: `PathCaseSensitive`
-/// only on Linux).
+// shortcut: macOS only, the file system is case-insensitive by default (upstream: `PathCaseSensitive` only on Linux).
 fn same_path_ignoring_case(a: &Path, b: &Path) -> bool {
-	!cfg!(target_os = "linux") && a.to_string_lossy().to_lowercase() == b.to_string_lossy().to_lowercase()
+	a.to_string_lossy().to_lowercase() == b.to_string_lossy().to_lowercase()
 }
 
 /// `validateMoveCopy`: checks the source, the overwrite rules, and clears a target that can't be
@@ -174,7 +178,6 @@ fn delete(path: &Path, recursive: bool) -> io::Result<()> {
 /// `Promises.copy` with `preserveSymlinks: true`.
 fn copy(from: &Path, to: &Path) -> io::Result<()> {
 	let meta = fs::symlink_metadata(from)?;
-	#[cfg(unix)]
 	if meta.file_type().is_symlink() {
 		return std::os::unix::fs::symlink(fs::read_link(from)?, to);
 	}
@@ -189,16 +192,19 @@ fn copy(from: &Path, to: &Path) -> io::Result<()> {
 	fs::copy(from, to).map(|_| ())
 }
 
+/// `Promises.rename`: across volumes (EXDEV) copy, then delete the source.
+// shortcut: the copy keeps symlinks (upstream resolves them when crossing devices) and a symlink moved over an existing file on another volume fails EEXIST, fine for moves.
+fn rename(from: &Path, to: &Path) -> io::Result<()> {
+	fs::rename(from, to).or_else(|e| if e.kind() == ErrorKind::CrossesDevices { copy(from, to).and_then(|()| delete(from, true)) } else { Err(e) })
+}
+
 /// `open` for writing: `w` (truncate/create) or `a`, after `unlock` makes a read-only file writable.
 fn open_for_write(path: &Path, opts: &Json) -> Result<File, CallError> {
 	if opts["unlock"] == true
 		&& let Ok(meta) = fs::metadata(path)
-		&& meta.permissions().readonly()
+		&& locked(&meta)
 	{
-		let mut permissions = meta.permissions();
-		#[allow(clippy::permissions_set_readonly_false)] // what upstream does: chmod u+w
-		permissions.set_readonly(false);
-		let _ = fs::set_permissions(path, permissions);
+		let _ = fs::set_permissions(path, fs::Permissions::from_mode(meta.permissions().mode() | 0o200)); // upstream: chmod u+w
 	}
 	let append = opts["append"] == true;
 	File::options().write(true).create(true).append(append).truncate(!append).open(path).map_err(|e| write_error(e, path))
@@ -229,28 +235,6 @@ fn write_file(path: &Path, content: &[u8], opts: &Json) -> Result<(), CallError>
 	}
 	let mut file = open_for_write(path, opts)?;
 	file.write_all(content).and_then(|()| file.sync_data()).map_err(|e| write_error(e, path))
-}
-
-#[cfg(unix)]
-fn read_at(file: &File, buf: &mut [u8], pos: u64) -> io::Result<usize> {
-	std::os::unix::fs::FileExt::read_at(file, buf, pos)
-}
-#[cfg(windows)]
-fn read_at(file: &File, buf: &mut [u8], pos: u64) -> io::Result<usize> {
-	std::os::windows::fs::FileExt::seek_read(file, buf, pos)
-}
-#[cfg(unix)]
-fn write_at(file: &File, buf: &[u8], pos: u64) -> io::Result<()> {
-	std::os::unix::fs::FileExt::write_all_at(file, buf, pos)
-}
-#[cfg(windows)]
-fn write_at(file: &File, mut buf: &[u8], mut pos: u64) -> io::Result<()> {
-	while !buf.is_empty() {
-		let n = std::os::windows::fs::FileExt::seek_write(file, buf, pos)?;
-		buf = &buf[n..];
-		pos += n as u64;
-	}
-	Ok(())
 }
 
 /// The blocking part of `call`, run off the IPC thread.
@@ -321,8 +305,13 @@ fn run(command: &str, args: &[Value], handles: &Handles, next_handle: &AtomicI32
 		}
 		"read" => {
 			let file = handle(0)?;
-			let mut buf = vec![0; arg_u64(args, 2) as usize];
-			let n = read_at(&file, &mut buf, arg_u64(args, 1)).map_err(|e| fs_error("Unknown", e.to_string()))?;
+			let pos = arg_u64(args, 1);
+			// Never allocate past the end of the file or 64 MiB: a huge length would abort the process.
+			// Only a regular file has a meaningful size: FIFOs and devices report 0.
+			let meta = file.metadata().map_err(|e| fs_error("Unknown", e.to_string()))?;
+			let remaining = if meta.is_file() { meta.len().saturating_sub(pos) } else { u64::MAX };
+			let mut buf = vec![0; arg_u64(args, 2).min(remaining).min(64 << 20) as usize];
+			let n = file.read_at(&mut buf, pos).map_err(|e| fs_error("Unknown", e.to_string()))?;
 			buf.truncate(n);
 			Value::Array(vec![Value::VSBuffer(buf), Value::Int(n as i32)])
 		}
@@ -330,8 +319,8 @@ fn run(command: &str, args: &[Value], handles: &Handles, next_handle: &AtomicI32
 			let file = handle(0)?;
 			let data = arg_bytes(args, 2);
 			let (offset, length) = (arg_u64(args, 3) as usize, arg_u64(args, 4) as usize);
-			let data = data.get(offset..offset + length).ok_or_else(|| CallError::message("write: range out of bounds"))?;
-			write_at(&file, data, arg_u64(args, 1)).map_err(|e| fs_error("Unknown", e.to_string()))?;
+			let data = offset.checked_add(length).and_then(|end| data.get(offset..end)).ok_or_else(|| CallError::message("write: range out of bounds"))?;
+			file.write_all_at(data, arg_u64(args, 1)).map_err(|e| fs_error("Unknown", e.to_string()))?;
 			Value::Int(length as i32)
 		}
 		"mkdir" => {
@@ -345,7 +334,10 @@ fn run(command: &str, args: &[Value], handles: &Handles, next_handle: &AtomicI32
 			if opts["useTrash"] == true {
 				// electron-main override: `shell.trashItem`, failures are `Unknown`.
 				let name = path.file_name().unwrap_or_default().to_string_lossy();
-				trash::delete(&path).map_err(|e| fs_error("Unknown", format!("Failed to move '{name}' to the trash ({e})")))?;
+				// NSFileManager trashItemAtURL like Electron, not the default osascript-to-Finder (needs Apple Events permission).
+				let mut trash = trash::TrashContext::new();
+				trash::macos::TrashContextExtMacos::set_delete_method(&mut trash, trash::macos::DeleteMethod::NsFileManager);
+				trash.delete(&path).map_err(|e| fs_error("Unknown", format!("Failed to move '{name}' to the trash ({e})")))?;
 			} else {
 				delete(&path, opts["recursive"] == true).map_err(|e| io_error(e, &path))?;
 			}
@@ -358,7 +350,11 @@ fn run(command: &str, args: &[Value], handles: &Handles, next_handle: &AtomicI32
 			}
 			let is_copy = command == "copy";
 			validate_move_copy(&from, &to, is_copy, arg_json(args, 2)["overwrite"] == true, command == "renameFileAtomic")?;
-			let result = if is_copy { copy(&from, &to) } else { fs::rename(&from, &to) };
+			let result = match command {
+				"copy" => copy(&from, &to),
+				"rename" => rename(&from, &to),
+				_ => fs::rename(&from, &to), // upstream `renameAtomic`: no copy fallback
+			};
 			result.map_err(|e| io_error(e, &from))?;
 			Value::Undefined
 		}
@@ -385,7 +381,7 @@ fn change_type(kind: &EventKind, path: &Path) -> Option<i32> {
 		EventKind::Access(_) => None,
 		// FSEvents merges flags (created+removed): a file that is gone now is a delete, whatever
 		// kind notify reported, otherwise coalescing would cancel Create+Remove.
-		_ if !path.exists() => Some(2),
+		_ if fs::symlink_metadata(path).is_err() => Some(2), // a dangling link still exists
 		EventKind::Create(_) => Some(1),
 		EventKind::Modify(notify::event::ModifyKind::Data(_) | notify::event::ModifyKind::Metadata(_)) => Some(0),
 		// Renames and unknown kinds: the path is there now.
@@ -609,7 +605,7 @@ fn read_stream(path: &Path, opts: &Json, sender: &UnboundedSender<Value>) -> Res
 			return Ok(());
 		}
 		let mut buf = vec![0; size];
-		let n = read_at(&file, &mut buf, pos).map_err(|e| io_error(e, path))?;
+		let n = file.read_at(&mut buf, pos).map_err(|e| io_error(e, path))?;
 		if n == 0 {
 			return Ok(());
 		}
@@ -663,6 +659,11 @@ mod tests {
 
 		let Value::Object(st) = call(&c, "stat", vec![uri(&file)]).unwrap() else { panic!() };
 		assert_eq!((st["type"].as_i64(), st["size"].as_u64()), (Some(1), Some(5)));
+		// Locked follows the owner's write bit only, like upstream.
+		fs::set_permissions(&file, fs::Permissions::from_mode(0o464)).unwrap();
+		let Value::Object(st) = call(&c, "stat", vec![uri(&file)]).unwrap() else { panic!() };
+		assert_eq!(st["permissions"].as_i64(), Some(2));
+		fs::set_permissions(&file, fs::Permissions::from_mode(0o644)).unwrap();
 		assert!(st["mtime"].as_u64().unwrap() > 1_600_000_000_000);
 		assert_eq!(error_name(call(&c, "stat", vec![uri(&dir.join("missing"))])), "EntryNotFound (FileSystemError)");
 		assert_eq!(error_name(call(&c, "readFile", vec![uri(&dir)])), "EntryIsADirectory (FileSystemError)");
@@ -674,6 +675,11 @@ mod tests {
 		call(&c, "close", vec![fd]).unwrap();
 		let fd = call(&c, "open", vec![uri(&dir.join("b.bin")), opts(json!({ "create": false }))]).unwrap();
 		assert_eq!(call(&c, "read", vec![fd.clone(), Value::Int(1), Value::Int(10)]).unwrap(), Value::Array(vec![Value::VSBuffer(b"bc".to_vec()), Value::Int(2)]));
+		// A huge length is clamped to the file size instead of aborting on allocation.
+		let huge = Value::Object(json!(1e15));
+		assert_eq!(call(&c, "read", vec![fd.clone(), Value::Int(1), huge.clone()]).unwrap(), Value::Array(vec![Value::VSBuffer(b"bc".to_vec()), Value::Int(2)]));
+		// offset + length overflowing is a range error, not a panic.
+		assert!(call(&c, "write", vec![fd.clone(), Value::Int(0), Value::VSBuffer(b"x".to_vec()), Value::Int(1), huge]).is_err());
 		call(&c, "close", vec![fd]).unwrap();
 
 		// mkdir / readdir / copy / rename / delete
