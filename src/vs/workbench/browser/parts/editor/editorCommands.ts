@@ -1487,7 +1487,7 @@ export class MoveModalEditorToMainWindowAction extends Action2 {
 				id: MenuId.ModalEditorTitle,
 				group: 'navigation',
 				order: 0,
-				when: ContextKeyExpr.and(EditorPartModalCanMoveToEditorAreaContext)
+				when: EditorPartModalCanMoveToEditorAreaContext
 			}
 		});
 	}

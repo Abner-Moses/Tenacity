@@ -22,7 +22,7 @@ import { IPaneCompositePartService } from '../../services/panecomposite/browser/
 import { ToggleAuxiliaryBarAction } from '../parts/auxiliarybar/auxiliaryBarActions.js';
 import { TogglePanelAction } from '../parts/panel/panelActions.js';
 import { ICommandService } from '../../../platform/commands/common/commands.js';
-import { AuxiliaryBarVisibleContext, PanelAlignmentContext, PanelVisibleContext, SideBarVisibleContext, FocusedViewContext, InEditorZenModeContext, IsMainEditorCenteredLayoutContext, MainEditorAreaVisibleContext, ChatPartVisibleContext, EditorAreaHiddenByChatContext, IsMainWindowFullscreenContext, PanelPositionContext, IsAuxiliaryWindowFocusedContext, TitleBarStyleContext, IsAuxiliaryWindowContext, EditorPartMultipleEditorGroupsContext, AuxiliaryBarMaximizedContext, CustomMenuBarVisibleContext, LayoutModeContext } from '../../common/contextkeys.js';
+import { AuxiliaryBarVisibleContext, PanelAlignmentContext, PanelVisibleContext, SideBarVisibleContext, FocusedViewContext, InEditorZenModeContext, IsMainEditorCenteredLayoutContext, MainEditorAreaVisibleContext, IsMainWindowFullscreenContext, PanelPositionContext, IsAuxiliaryWindowFocusedContext, TitleBarStyleContext, IsAuxiliaryWindowContext, CustomMenuBarVisibleContext, LayoutModeContext } from '../../common/contextkeys.js';
 import { Codicon } from '../../../base/common/codicons.js';
 import { ThemeIcon } from '../../../base/common/themables.js';
 import { DisposableStore } from '../../../base/common/lifecycle.js';
@@ -74,7 +74,7 @@ registerAction2(class extends Action2 {
 				...localize2('toggleCenteredLayout', "Toggle Centered Layout"),
 				mnemonicTitle: localize({ key: 'miToggleCenteredLayout', comment: ['&& denotes a mnemonic'] }, "&&Centered Layout"),
 			},
-			precondition: ContextKeyExpr.and(IsAuxiliaryWindowFocusedContext.toNegated()),
+			precondition: IsAuxiliaryWindowFocusedContext.toNegated(),
 			category: Categories.View,
 			f1: true,
 			toggled: IsMainEditorCenteredLayoutContext,
@@ -235,7 +235,7 @@ MenuRegistry.appendMenuItem(MenuId.MenubarAppearanceMenu, {
 		id: ToggleSidebarPositionAction.ID,
 		title: localize({ key: 'miMoveSidebarRight', comment: ['&& denotes a mnemonic'] }, "&&Move Primary Side Bar Right")
 	},
-	when: ContextKeyExpr.and(ContextKeyExpr.notEquals('config.workbench.sideBar.location', 'right')),
+	when: ContextKeyExpr.notEquals('config.workbench.sideBar.location', 'right'),
 	order: 2
 });
 
@@ -245,13 +245,11 @@ MenuRegistry.appendMenuItem(MenuId.MenubarAppearanceMenu, {
 		id: ToggleSidebarPositionAction.ID,
 		title: localize({ key: 'miMoveSidebarLeft', comment: ['&& denotes a mnemonic'] }, "&&Move Primary Side Bar Left")
 	},
-	when: ContextKeyExpr.and(ContextKeyExpr.equals('config.workbench.sideBar.location', 'right')),
+	when: ContextKeyExpr.equals('config.workbench.sideBar.location', 'right'),
 	order: 2
 });
 
 // --- Toggle Editor Visibility
-
-const EDITOR_AREA_CHAT_CASE = ContextKeyExpr.or(ChatPartVisibleContext, EditorAreaHiddenByChatContext);
 
 class ToggleEditorVisibilityAction extends Action2 {
 
@@ -269,64 +267,18 @@ class ToggleEditorVisibilityAction extends Action2 {
 			toggled: MainEditorAreaVisibleContext,
 			precondition: ContextKeyExpr.and(
 				IsAuxiliaryWindowFocusedContext.toNegated(),
-				ContextKeyExpr.or(
-					EDITOR_AREA_CHAT_CASE,
-					// the workbench grid currently prevents us from supporting panel maximization with non-center panel alignment
-					ContextKeyExpr.or(PanelAlignmentContext.isEqualTo('center'), PanelPositionContext.notEqualsTo('bottom'))
-				)
-			),
-			menu: {
-				id: MenuId.MenubarAppearanceMenu,
-				group: '2_workbench_layout',
-				order: 6,
-				when: ContextKeyExpr.and(EDITOR_AREA_CHAT_CASE)
-			}
+				// the workbench grid currently prevents us from supporting panel maximization with non-center panel alignment
+				ContextKeyExpr.or(PanelAlignmentContext.isEqualTo('center'), PanelPositionContext.notEqualsTo('bottom'))
+			)
 		});
 	}
 
 	run(accessor: ServicesAccessor): void {
 		const layoutService = accessor.get(IWorkbenchLayoutService);
-		if (layoutService.isEditorHiddenByChat() || layoutService.isVisible(Parts.CHAT_PART)) {
-			layoutService.setEditorHiddenByChat(!layoutService.isEditorHiddenByChat());
-		} else {
-			layoutService.toggleMaximizedPanel();
-		}
+		layoutService.toggleMaximizedPanel();
 	}
 }
 registerAction2(ToggleEditorVisibilityAction);
-
-/**
- * Hides the editor area while the chat part shows, from the toolbar of the watermark of its only editor group once that group
- * is empty: the group's own toolbar does not show while it is the only one.
- */
-registerAction2(class HideEditorAreaForChatAction extends Action2 {
-
-	static readonly ID = 'workbench.action.hideEditorAreaForChat';
-
-	constructor() {
-		super({
-			id: HideEditorAreaForChatAction.ID,
-			title: localize2('hideEditorAreaForChat', "Hide Editor Area"),
-			icon: Codicon.close,
-			f1: false,
-			precondition: ChatPartVisibleContext,
-			menu: {
-				id: MenuId.EditorGroupWatermarkToolbar,
-				group: 'navigation',
-				order: 10,
-				// Not while the secondary side bar is maximized, over the editor area
-				when: ContextKeyExpr.and(ChatPartVisibleContext, IsAuxiliaryWindowContext.negate(), EditorPartMultipleEditorGroupsContext.negate(), AuxiliaryBarMaximizedContext.negate())
-			}
-		});
-	}
-
-	run(accessor: ServicesAccessor): void {
-		const layoutService = accessor.get(IWorkbenchLayoutService);
-		if (layoutService.isVisible(Parts.CHAT_PART)) {
-			layoutService.setEditorHiddenByChat(true);
-		}
-	}
-});
 
 MenuRegistry.appendMenuItem(MenuId.MenubarViewMenu, {
 	group: '2_appearance',
@@ -493,7 +445,7 @@ export abstract class AbstractSetShowTabsAction extends Action2 {
 			id,
 			title,
 			category: Categories.View,
-			precondition: ContextKeyExpr.and(precondition),
+			precondition: precondition,
 			metadata: description ? { description } : undefined,
 			f1: true
 		});
@@ -598,7 +550,7 @@ MenuRegistry.appendMenuItem(MenuId.MenubarAppearanceMenu, {
 	title: localize('tabBar', "Tab Bar"),
 	group: '3_workbench_layout_move',
 	order: 10,
-	when: ContextKeyExpr.and(InEditorZenModeContext.negate())
+	when: InEditorZenModeContext.negate()
 });
 
 // --- Show Editor Actions in Title Bar
@@ -612,7 +564,7 @@ export class EditorActionsTitleBarAction extends Action2 {
 			id: EditorActionsTitleBarAction.ID,
 			title: localize2('moveEditorActionsToTitleBar', "Move Editor Actions to Title Bar"),
 			category: Categories.View,
-			precondition: ContextKeyExpr.and(ContextKeyExpr.equals(`config.${LayoutSettings.EDITOR_ACTIONS_LOCATION}`, EditorActionsLocation.TITLEBAR).negate()),
+			precondition: ContextKeyExpr.equals(`config.${LayoutSettings.EDITOR_ACTIONS_LOCATION}`, EditorActionsLocation.TITLEBAR).negate(),
 			metadata: { description: localize2('moveEditorActionsToTitleBarDescription', "Move Editor Actions from the tab bar to the title bar") },
 			f1: true
 		});
@@ -663,7 +615,7 @@ export class HideEditorActionsAction extends Action2 {
 			id: HideEditorActionsAction.ID,
 			title: localize2('hideEditorActons', "Hide Editor Actions"),
 			category: Categories.View,
-			precondition: ContextKeyExpr.and(ContextKeyExpr.equals(`config.${LayoutSettings.EDITOR_ACTIONS_LOCATION}`, EditorActionsLocation.HIDDEN).negate()),
+			precondition: ContextKeyExpr.equals(`config.${LayoutSettings.EDITOR_ACTIONS_LOCATION}`, EditorActionsLocation.HIDDEN).negate(),
 			metadata: { description: localize2('hideEditorActonsDescription', "Hide Editor Actions in the tab and title bar") },
 			f1: true
 		});
@@ -687,7 +639,7 @@ export class ShowEditorActionsAction extends Action2 {
 			id: ShowEditorActionsAction.ID,
 			title: localize2('showEditorActons', "Show Editor Actions"),
 			category: Categories.View,
-			precondition: ContextKeyExpr.and(ContextKeyExpr.equals(`config.${LayoutSettings.EDITOR_ACTIONS_LOCATION}`, EditorActionsLocation.HIDDEN)),
+			precondition: ContextKeyExpr.equals(`config.${LayoutSettings.EDITOR_ACTIONS_LOCATION}`, EditorActionsLocation.HIDDEN),
 			metadata: { description: localize2('showEditorActonsDescription', "Make Editor Actions visible.") },
 			f1: true
 		});

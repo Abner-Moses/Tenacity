@@ -104,17 +104,6 @@ owns the standard desktop workbench synchronization. Registered as a workbench c
   2. warns once per label about ignored `when` clauses (`warnedWhenLabels` guard),
   3. delegates payload synchronization and deduplicated failure reporting to the shared client.
 
-**`src/vs/sessions/contrib/openAgentsWindow/electron-browser/openAgentsWindow.contribution.ts`**
-is the narrow Agents Window owner. It runs the shared selection over the complete resolved
-keybinding list before retaining only direct `workbench.action.toggleSidebarVisibility`,
-`workbench.action.agentsLauncher` and `workbench.action.chat.attachAppWindowScreenshot` candidates. This preserves global first-binding-wins semantics when another command claims the same accelerator.
-It synchronizes immediately after `WorkbenchPhase.AfterRestored`, debounces later keybinding
-updates, and skips unchanged payloads. The Agents owner suppresses duplicate ignored-`when`
-warnings but reports OS registration failures because it may be the only open feedback surface.
-
-The Agents-specific ownership and profile contract is specified in
-[`src/vs/sessions/SYSTEM_WIDE_KEYBINDING.md`](../../../../sessions/SYSTEM_WIDE_KEYBINDING.md).
-
 **`src/vs/workbench/electron-browser/window.ts`** — handles the `vscode:runAction` IPC in the
 renderer. For `request.from === 'systemWideKeybinding'` it runs the command with **exactly** the
 args configured in `keybindings.json` — unlike the `menu`/`mouse` senders it does **not** append a
@@ -174,9 +163,6 @@ registrations. Wired up in `src/vs/code/electron-main/app.ts` with the real Elec
   path fires only its own event, so both are needed. On `ILifecycleMainService.onWillShutdown` and
   on dispose it unregisters everything. When the last window closes on macOS (the app keeps
   running), all system-wide accelerators are released; previously they stayed registered but inert.
-  An open Agents Window still owns the Open Agents Window, Show Agents Launcher and Attach Screenshot of
-  App Window bindings after all editor windows close (see
-  [`src/vs/sessions/SYSTEM_WIDE_KEYBINDING.md`](../../../../sessions/SYSTEM_WIDE_KEYBINDING.md)).
 
 ### How the `systemWide` flag is plumbed
 
@@ -229,9 +215,6 @@ The boolean travels from `keybindings.json` to `ResolvedKeybindingItem`:
 - `src/vs/workbench/contrib/keybindings/test/electron-browser/systemWideKeybindings.test.ts` — the
   pure `selectSystemWideKeybindings`: eligibility filtering, unsupported (chords/modifiers),
   duplicates.
-- `src/vs/sessions/contrib/openAgentsWindow/test/electron-browser/openAgentsWindow.contribution.test.ts`
-  — post-selection Open Agents Window filtering, argument preservation, payload deduplication and
-  clearing, registration-failure reporting, and the command-only Agents registration.
 - `keybindingIO.test.ts` / `keybindingEditing.test.ts` — round-trip of the `systemWide` flag through
   parse/serialize.
 

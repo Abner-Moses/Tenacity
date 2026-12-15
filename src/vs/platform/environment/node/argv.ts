@@ -513,7 +513,7 @@ export function buildStdinMessage(executableName: string): string {
 	if (isWindows) {
 		example = `echo Hello World | ${executableName} -`;
 	} else {
-		example = `ps aux | grep code | ${executableName} -`;
+		example = `ps aux | grep tenacity | ${executableName} -`;
 	}
 
 	return localize('stdinUsage', "To read from stdin, append '-' (e.g. '{0}')", example);

@@ -35,7 +35,7 @@ MenuRegistry.appendMenuItem(MenuId.EditorTitle, {
 	title: localize('diffView', "Diff View"),
 	group: '1_diff',
 	order: 10,
-	when: ContextKeyExpr.and(ActiveEditorContext.isEqualTo(MultiDiffEditor.ID)),
+	when: ActiveEditorContext.isEqualTo(MultiDiffEditor.ID),
 });
 
 export class ToggleSyncSplitViewAction extends Action2 {
@@ -66,9 +66,7 @@ export class ToggleSyncSplitViewAction extends Action2 {
 	}
 }
 
-// The Agents window offers Toggle Details instead of Toggle Files, and contributes
-// the Files View & Position submenu to the editor title menu of its chat windows.
-const filesViewWhen = ContextKeyExpr.and(ActiveMultiDiffEditorHasFileListContext);
+const filesViewWhen = ActiveMultiDiffEditorHasFileListContext;
 
 // Toggle Files, with a dropdown that switches the list between a list and a tree, and puts it on either side of the diffs.
 MenuRegistry.appendMenuItem(MenuId.EditorTitle, {
