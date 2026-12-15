@@ -644,6 +644,139 @@ suite('AuthenticationQueryService Integration Tests', () => {
 		assert.strictEqual(ext2.lastUsed, undefined); // No usage
 	});
 
+	test('account removal cleans up all related data', () => {
+		const accountQuery = queryService.provider('github').account('user@example.com');
+
+		// Set up data across multiple services
+		accountQuery.extension('ext1').setAccessAllowed(true, 'Extension 1');
+		accountQuery.extension('ext1').addUsage(['read'], 'Extension 1');
+
+		// Verify data exists
+		assert.strictEqual(accountQuery.extension('ext1').isAccessAllowed(), true);
+		assert.strictEqual(accountQuery.extension('ext1').getUsage().length, 1);
+
+		// Remove account
+		accountQuery.remove();
+
+		// Verify all data is cleaned up
+		assert.strictEqual(accountQuery.extension('ext1').isAccessAllowed(), undefined);
+		assert.strictEqual(accountQuery.extension('ext1').getUsage().length, 0);
+	});
+
+	test('getAllAccountPreferences returns synchronously', () => {
+		// Register providers for the test
+		const githubProvider = createProvider({ id: 'github', label: 'GitHub' });
+		const azureProvider = createProvider({ id: 'azure', label: 'Azure' });
+		authService.registerAuthenticationProvider('github', githubProvider);
+		authService.registerAuthenticationProvider('azure', azureProvider);
+
+		const extensionQuery = queryService.extension('my-extension');
+
+		// Set preferences for different providers
+		extensionQuery.provider('github').setPreferredAccount({ id: 'user1', label: 'github-user@example.com' });
+		extensionQuery.provider('azure').setPreferredAccount({ id: 'user2', label: 'azure-user@example.com' });
+
+		// Get all preferences synchronously (no await needed)
+		const extensionPreferences = extensionQuery.getAllAccountPreferences();
+
+		assert.strictEqual(extensionPreferences.get('github'), 'github-user@example.com');
+		assert.strictEqual(extensionPreferences.get('azure'), 'azure-user@example.com');
+		assert.strictEqual(extensionPreferences.size, 2);
+	});
+
+	test('forEach methods work synchronously', () => {
+		const accountQuery = queryService.provider('github').account('user@example.com');
+
+		// Add some usage data first
+		accountQuery.extension('ext1').addUsage(['read'], 'Extension 1');
+		accountQuery.extension('ext2').addUsage(['write'], 'Extension 2');
+
+		// Test extensions forEach - no await needed
+		const extensionIds: string[] = [];
+		accountQuery.extensions().forEach(extensionQuery => {
+			extensionIds.push(extensionQuery.extensionId);
+		});
+
+		assert.strictEqual(extensionIds.length, 2);
+		assert.ok(extensionIds.includes('ext1'));
+		assert.ok(extensionIds.includes('ext2'));
+	});
+
+	test('remove method works synchronously', () => {
+		const accountQuery = queryService.provider('github').account('user@example.com');
+
+		// Set up data
+		accountQuery.extension('ext1').setAccessAllowed(true, 'Extension 1');
+
+		// Remove synchronously - no await needed
+		accountQuery.remove();
+
+		// Verify data is gone
+		assert.strictEqual(accountQuery.extension('ext1').isAccessAllowed(), undefined);
+	});
+
+	test('bulk operations work correctly', () => {
+		const accountQuery = queryService.provider('github').account('user@example.com');
+
+		// Set up multiple extensions with different access levels
+		accountQuery.extension('ext1').setAccessAllowed(true, 'Extension 1');
+		accountQuery.extension('ext2').setAccessAllowed(false, 'Extension 2');
+		accountQuery.extension('ext3').setAccessAllowed(true, 'Extension 3');
+
+		// Add usage for some extensions
+		accountQuery.extension('ext1').addUsage(['read'], 'Extension 1');
+		accountQuery.extension('ext3').addUsage(['write'], 'Extension 3');
+
+		// Test bulk enumeration
+		let extensionCount = 0;
+		let allowedCount = 0;
+		let usageCount = 0;
+
+		accountQuery.extensions().forEach(extensionQuery => {
+			extensionCount++;
+			if (extensionQuery.isAccessAllowed() === true) {
+				allowedCount++;
+			}
+			if (extensionQuery.getUsage().length > 0) {
+				usageCount++;
+			}
+		});
+
+		// Verify bulk operation results
+		assert.strictEqual(extensionCount, 3);
+		assert.strictEqual(allowedCount, 2); // ext1 and ext3
+		assert.strictEqual(usageCount, 2); // ext1 and ext3
+	});
+
+	test('account removal calls all appropriate cleanup methods', () => {
+		const accountQuery = queryService.provider('github').account('user@example.com');
+
+		// Set up some data first
+		accountQuery.extension('ext1').setAccessAllowed(true, 'Extension 1');
+		accountQuery.extension('ext1').addUsage(['read'], 'Extension 1');
+
+		// Clear call history to focus on removal calls
+		usageService.clearCallHistory();
+		accessService.clearCallHistory();
+
+		// Call remove
+		accountQuery.remove();
+
+		// Verify all cleanup methods were called
+		const extensionUsageRemoval = usageService.getCallsFor('removeAccountUsage');
+		const extensionAccessRemoval = accessService.getCallsFor('removeAllowedExtensions');
+
+		assert.strictEqual(extensionUsageRemoval.length, 1);
+		assert.strictEqual(extensionAccessRemoval.length, 1);
+
+		// Verify all calls use correct parameters
+		[extensionUsageRemoval[0], extensionAccessRemoval[0]].forEach(call => {
+			const [providerId, accountName] = call.args;
+			assert.strictEqual(providerId, 'github');
+			assert.strictEqual(accountName, 'user@example.com');
+		});
+	});
+
 	suite('Account entities query', () => {
 		test('hasAnyUsage returns false for clean account', () => {
 			const entitiesQuery = queryService.provider('github').account('clean@example.com').entities();
@@ -666,5 +799,62 @@ suite('AuthenticationQueryService Integration Tests', () => {
 			assert.strictEqual(entitiesQuery.hasAnyUsage(), true);
 		});
 
+		test('getEntityCount returns correct counts', () => {
+			const accountQuery = queryService.provider('github').account('user@example.com');
+
+			// Set up test data
+			accountQuery.extension('ext1').setAccessAllowed(true, 'Extension One');
+			accountQuery.extension('ext2').setAccessAllowed(true, 'Extension Two');
+
+			const counts = accountQuery.entities().getEntityCount();
+
+			assert.strictEqual(counts.extensions, 2);
+			assert.strictEqual(counts.total, 2);
+		});
+
+		test('getEntityCount returns zero for clean account', () => {
+			const counts = queryService.provider('github').account('clean@example.com').entities().getEntityCount();
+
+			assert.strictEqual(counts.extensions, 0);
+			assert.strictEqual(counts.total, 0);
+		});
+
+		test('removeAllAccess removes access for all entity types', () => {
+			const accountQuery = queryService.provider('github').account('user@example.com');
+
+			// Set up test data
+			accountQuery.extension('ext1').setAccessAllowed(true, 'Extension One');
+			accountQuery.extension('ext2').setAccessAllowed(true, 'Extension Two');
+
+			// Verify initial state
+			assert.strictEqual(accountQuery.extension('ext1').isAccessAllowed(), true);
+			assert.strictEqual(accountQuery.extension('ext2').isAccessAllowed(), true);
+
+			// Remove all access
+			accountQuery.entities().removeAllAccess();
+
+			// Verify all access is removed
+			assert.strictEqual(accountQuery.extension('ext1').isAccessAllowed(), false);
+			assert.strictEqual(accountQuery.extension('ext2').isAccessAllowed(), false);
+		});
+
+		test('forEach iterates over all entity types', () => {
+			const accountQuery = queryService.provider('github').account('user@example.com');
+
+			// Set up test data
+			accountQuery.extension('ext1').setAccessAllowed(true, 'Extension One');
+			accountQuery.extension('ext2').addUsage(['read'], 'Extension Two');
+
+			const visitedEntities: Array<{ id: string; type: 'extension' }> = [];
+			accountQuery.entities().forEach((entityId, entityType) => {
+				visitedEntities.push({ id: entityId, type: entityType });
+			});
+
+			// Should visit all entities that have usage or access
+			assert.deepStrictEqual(visitedEntities.sort((a, b) => a.id.localeCompare(b.id)), [
+				{ id: 'ext1', type: 'extension' },
+				{ id: 'ext2', type: 'extension' },
+			]);
+		});
 	});
 });

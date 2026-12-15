@@ -41,10 +41,6 @@ async function openLatestReleaseNotesInBrowser(accessor: ServicesAccessor) {
 	}
 }
 
-async function showReleaseNotes(accessor: ServicesAccessor, _version: string) {
-	await openLatestReleaseNotesInBrowser(accessor);
-}
-
 /**
  * Appends update-related menu items to the given menu. This registers menu items
  * for all update states (idle, checking, downloading, etc.) that show the current
@@ -309,7 +305,7 @@ export class UpdateContribution extends Disposable implements IWorkbenchContribu
 
 				const productVersion = this.updateService.state.update.productVersion;
 				if (productVersion) {
-					this.instantiationService.invokeFunction(accessor => showReleaseNotes(accessor, productVersion));
+					this.instantiationService.invokeFunction(accessor => openLatestReleaseNotesInBrowser(accessor));
 				}
 
 			});

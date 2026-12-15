@@ -103,7 +103,7 @@ export class TenacityMessagePort extends EventEmitter {
 	}
 
 	close(): void {
-		this.socket.destroy();
+		this.socket.end();
 	}
 }
 
@@ -135,7 +135,7 @@ export function installTenacityParentPort(): boolean {
 		if (port.lastError) {
 			console.error(`parentPort closed: ${port.lastError.message}`);
 		}
-		process.exit(0);
+		process.exit(port.lastError ? 1 : 0);
 	});
 	(process as unknown as { parentPort: ParentPort }).parentPort = port;
 	return true;
