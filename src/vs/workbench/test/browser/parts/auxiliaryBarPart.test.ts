@@ -15,7 +15,7 @@ import { Emitter } from '../../../../base/common/event.js';
 import { runWithFakedTimers } from '../../../../base/test/common/virtualScheduling/index.js';
 import { Codicon } from '../../../../base/common/codicons.js';
 import { isIMenuItem, MenuId, MenuRegistry } from '../../../../platform/actions/common/actions.js';
-import { AuxiliaryBarMaximizedContext, AuxiliaryBarMaximizeHiddenContext, ChatPartEnabledContext, ChatPartVisibleContext } from '../../../common/contextkeys.js';
+import { AuxiliaryBarMaximizedContext, AuxiliaryBarMaximizeHiddenContext } from '../../../common/contextkeys.js';
 import '../../../browser/parts/auxiliarybar/auxiliaryBarActions.js';
 import { DisposableStore, toDisposable } from '../../../../base/common/lifecycle.js';
 import { generateUuid } from '../../../../base/common/uuid.js';
@@ -201,17 +201,15 @@ suite('Auxiliary Bar - Responsive title actions', () => {
 suite('Auxiliary Bar - Maximize action', () => {
 	const store = ensureNoDisposablesAreLeakedInTestSuite();
 
-	interface IState { readonly claim: boolean; readonly maximized: boolean; readonly chatPartEnabled: boolean; readonly chatPartVisible: boolean }
+	interface IState { readonly claim: boolean; readonly maximized: boolean }
 
-	const normal: IState = { claim: false, maximized: false, chatPartEnabled: false, chatPartVisible: false };
+	const normal: IState = { claim: false, maximized: false };
 
 	/** Whether the title menu offers the toggle, and whether the maximize and toggle commands are enabled. */
 	function availability(state: IState) {
 		const contextKeyService = store.add(new ContextKeyService(new TestConfigurationService()));
 		AuxiliaryBarMaximizeHiddenContext.bindTo(contextKeyService).set(state.claim);
 		AuxiliaryBarMaximizedContext.bindTo(contextKeyService).set(state.maximized);
-		ChatPartEnabledContext.bindTo(contextKeyService).set(state.chatPartEnabled);
-		ChatPartVisibleContext.bindTo(contextKeyService).set(state.chatPartVisible);
 		const item = MenuRegistry.getMenuItems(MenuId.AuxiliaryBarTitle).filter(isIMenuItem).find(i => i.command.id === 'workbench.action.toggleMaximizedAuxiliaryBar');
 		const enabled = (id: string) => contextKeyService.contextMatchesRules(MenuRegistry.getCommand(id)?.precondition);
 		return {
@@ -221,23 +219,15 @@ suite('Auxiliary Bar - Maximize action', () => {
 		};
 	}
 
-	test('is offered normally, and when the chat part is only registered but not shown', () => {
-		assert.deepStrictEqual({
-			normal: availability(normal),
-			registeredButHidden: availability({ ...normal, chatPartEnabled: true }),
-		}, {
-			normal: { menu: true, maximize: true, toggle: true },
-			registeredButHidden: { menu: true, maximize: true, toggle: true },
-		});
+	test('is offered normally', () => {
+		assert.deepStrictEqual(availability(normal), { menu: true, maximize: true, toggle: true });
 	});
 
-	test('is not offered while the chat part is shown or the view container does not offer to maximize, except to restore while maximized', () => {
+	test('is not offered while the view container does not offer to maximize, except to restore while maximized', () => {
 		assert.deepStrictEqual({
-			chatPartVisible: availability({ ...normal, chatPartEnabled: true, chatPartVisible: true }),
 			claim: availability({ ...normal, claim: true }),
-			restoreWhileMaximized: availability({ ...normal, claim: true, chatPartEnabled: true, chatPartVisible: true, maximized: true }),
+			restoreWhileMaximized: availability({ ...normal, claim: true, maximized: true }),
 		}, {
-			chatPartVisible: { menu: false, maximize: false, toggle: false },
 			claim: { menu: false, maximize: false, toggle: false },
 			restoreWhileMaximized: { menu: true, maximize: false, toggle: true },
 		});

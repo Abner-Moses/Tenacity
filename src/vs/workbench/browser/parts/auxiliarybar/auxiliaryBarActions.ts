@@ -9,7 +9,7 @@ import { Action2, MenuId, MenuRegistry, registerAction2 } from '../../../../plat
 import { ContextKeyExpr } from '../../../../platform/contextkey/common/contextkey.js';
 import { registerIcon } from '../../../../platform/theme/common/iconRegistry.js';
 import { Categories } from '../../../../platform/action/common/actionCommonCategories.js';
-import { AuxiliaryBarMaximizeHiddenContext, AuxiliaryBarMaximizedContext, ChatPartVisibleContext, AuxiliaryBarVisibleContext, IsAuxiliaryWindowContext, SecondarySideBarVisibleContext } from '../../../common/contextkeys.js';
+import { AuxiliaryBarMaximizeHiddenContext, AuxiliaryBarMaximizedContext, AuxiliaryBarVisibleContext, IsAuxiliaryWindowContext, SecondarySideBarVisibleContext } from '../../../common/contextkeys.js';
 import { ViewContainerLocation, ViewContainerLocationToString } from '../../../common/views.js';
 import { ActivityBarPosition, IWorkbenchLayoutService, LayoutSettings, Parts } from '../../../services/layout/browser/layoutService.js';
 import { IPaneCompositePartService } from '../../../services/panecomposite/browser/panecomposite.js';
@@ -206,10 +206,9 @@ registerAction2(class extends SwitchCompositeViewAction {
 // --- Maximized Mode
 
 /**
- * Whether the secondary side bar may be maximized: not while the chat part is shown, and not while a view container opts out.
- * This narrows the rule that keyed on the chat part being enabled: a chat part that is only registered is not in use.
+ * Whether the secondary side bar may be maximized: not while a view container opts out.
  */
-const CAN_MAXIMIZE = ContextKeyExpr.and(ChatPartVisibleContext.negate(), AuxiliaryBarMaximizeHiddenContext.negate());
+const CAN_MAXIMIZE = AuxiliaryBarMaximizeHiddenContext.negate();
 
 class MaximizeAuxiliaryBar extends Action2 {
 
