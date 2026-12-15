@@ -44,6 +44,8 @@ Updated 2026-12-15 by Claude (Opus lead).
   - `claude/fix-ts`: R6 findings (Copilot walkthrough, About dialog, chat leftovers, restored tests, branding).
 - Worktrees for these branches: `.claude/worktrees/fix-<name>`. Agent worktrees can't `git reset --hard` (a hook blocks it), so the lead creates them with `git worktree add .claude/worktrees/fix-x -b claude/fix-x claude/3.10-windows`.
 - Not done: the Cloudflare `security-audit` skill run was stopped before it finished (R5 is a manual audit against the same checklist). `cargo audit` / `pnpm audit` have not been run.
+- After 4.2b: 4.3 shared process is NOT wired yet (app log: `ignoring IPC message on unported channel 'vscode:createSharedProcessChannelConnection'`); it is needed for the 4.6 gate (install from Open VSX). Owner wants the project finished before any branch cleanup (2026-12-15).
+- Branches (2026-12-15): 93 local branches / 87 worktrees, 83 fully merged into claude/3.10-windows. Owner said: finish the project first, clean up later. Safe cleanup when asked: remove the merged ones' worktrees, then `git branch -d` (refuses unmerged); leave the remote branches.
 - Housekeeping: drop the stale stash "wip: telemetry/experiments strip" and prune about 70 finished agent worktrees and branches (owner OK first).
 
 ## Template for "Now" (copy, fill every line)
