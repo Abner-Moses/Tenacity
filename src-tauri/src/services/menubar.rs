@@ -103,7 +103,7 @@ fn build(app: &AppHandle, data: &Json) -> tauri::Result<Menu<Wry>> {
 		&PredefinedMenuItem::hide_others(app, None)?,
 		&PredefinedMenuItem::show_all(app, None)?,
 		&PredefinedMenuItem::separator(app)?,
-		// shortcut: macOS only, the Dock's Quit and logout still send terminate: and skip the veto (tao has no applicationShouldTerminate).
+		// shortcut: macOS only, the Dock's Quit and logout reach the veto through `dock_quit` in lib.rs.
 		&MenuItemBuilder::with_id(QUIT_ID, format!("Quit {}", app.package_info().name)).accelerator("CmdOrCtrl+Q").build(app)?,
 	] {
 		app_menu.append(item)?;

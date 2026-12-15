@@ -200,7 +200,8 @@ pub fn run() {
 /// has no `applicationShouldTerminate:`, so AppKit would terminate at once and skip the unsaved-changes
 /// veto. This adds the method: it cancels the terminate and asks for `app.exit(0)`, which runs the veto
 /// (`ExitRequested`, lifecycle.rs) and then stops the event loop (tao uses `NSApp.stop`, not `terminate:`).
-// shortcut: macOS only, tao has no applicationShouldTerminate:
+// shortcut: macOS only, tao has no applicationShouldTerminate:. Always NSTerminateCancel, so on logout/restart/shutdown macOS aborts
+// the logout (the user logs out again after Tenacity quits); upgrade: NSTerminateLater + replyToApplicationShouldTerminate: from lifecycle's allow-exit path.
 #[cfg(target_os = "macos")]
 mod dock_quit {
 	use std::sync::OnceLock;
@@ -230,7 +231,11 @@ mod dock_quit {
 		// (NSUInteger return, "Q@:@"). Runs on the main thread in setup.
 		unsafe {
 			let imp: Imp = std::mem::transmute(should_terminate as extern "C-unwind" fn(_, _, _) -> _);
-			objc2::ffi::class_addMethod(class as *const AnyClass as *mut AnyClass, sel!(applicationShouldTerminate:), imp, c"Q@:@".as_ptr());
+			let added = objc2::ffi::class_addMethod(class as *const AnyClass as *mut AnyClass, sel!(applicationShouldTerminate:), imp, c"Q@:@".as_ptr());
+			if !added.as_bool() {
+				eprintln!("Tenacity: tao's app delegate already has applicationShouldTerminate:; Dock Quit skips the unsaved-changes check");
+				return;
+			}
 			// AppKit may cache which delegate methods exist when the delegate is set: set it again.
 			let ns_app: *mut AnyObject = msg_send![class!(NSApplication), sharedApplication];
 			let delegate: *mut AnyObject = msg_send![ns_app, delegate];
