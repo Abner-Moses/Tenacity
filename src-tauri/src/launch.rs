@@ -14,6 +14,11 @@ pub enum Claim {
 }
 
 pub fn claim(socket: &Path) -> std::io::Result<Claim> {
+	// Two launches at the same moment must not both see a stale socket and both become First.
+	// The lock only needs to cover the claim: once bound, the socket answers `connect`. flock is
+	// released by the kernel if the process dies.
+	let lock = std::fs::File::create(socket.with_extension("sock.lock"))?;
+	lock.lock()?;
 	match UnixListener::bind(socket) {
 		Ok(listener) => Ok(Claim::First(listener)),
 		Err(e) if e.kind() == std::io::ErrorKind::AddrInUse => match UnixStream::connect(socket) {
@@ -44,6 +49,8 @@ fn parse(line: &str) -> Option<Option<PathBuf>> {
 pub fn serve(listener: UnixListener, on_message: impl Fn(Option<PathBuf>) + Send + 'static) {
 	std::thread::spawn(move || {
 		for stream in listener.incoming().flatten() {
+			// A client that never writes must not block every later launch.
+			let _ = stream.set_read_timeout(Some(std::time::Duration::from_secs(5)));
 			let mut line = String::new();
 			if BufReader::new(stream).read_line(&mut line).is_ok() {
 				if let Some(folder) = parse(&line) {
@@ -85,6 +92,29 @@ mod tests {
 		drop(UnixListener::bind(&path).unwrap()); // leaves the file behind, nobody listening
 		assert!(matches!(claim(&path), Ok(Claim::First(_))));
 		std::fs::remove_file(&path).unwrap();
+		std::fs::remove_file(path.with_extension("sock.lock")).unwrap();
+	}
+
+	#[test]
+	fn simultaneous_launches_have_one_first() {
+		let path = socket("race");
+		drop(UnixListener::bind(&path).unwrap()); // stale: every launch sees AddrInUse, then a failed connect
+		let barrier = std::sync::Arc::new(std::sync::Barrier::new(8));
+		let claims: Vec<_> = (0..8)
+			.map(|_| {
+				let (path, barrier) = (path.clone(), barrier.clone());
+				std::thread::spawn(move || {
+					barrier.wait();
+					claim(&path).unwrap()
+				})
+			})
+			.collect::<Vec<_>>()
+			.into_iter()
+			.map(|t| t.join().unwrap())
+			.collect();
+		assert_eq!(claims.iter().filter(|c| matches!(c, Claim::First(_))).count(), 1);
+		std::fs::remove_file(&path).unwrap();
+		std::fs::remove_file(path.with_extension("sock.lock")).unwrap();
 	}
 
 	#[test]
@@ -97,5 +127,6 @@ mod tests {
 		send(stream, Some(Path::new("/x/y"))).unwrap();
 		assert_eq!(rx.recv_timeout(std::time::Duration::from_secs(5)).unwrap(), Some(PathBuf::from("/x/y")));
 		std::fs::remove_file(&path).unwrap();
+		std::fs::remove_file(path.with_extension("sock.lock")).unwrap();
 	}
 }

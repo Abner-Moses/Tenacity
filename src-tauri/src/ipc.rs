@@ -219,7 +219,7 @@ pub async fn vscode_invoke(window: WebviewWindow, main: State<'_, Main>, windows
 			let folder = windows.folder(window.label());
 			Ok(main.window_config(id, folder.as_deref(), window.theme().map_err(|e| e.to_string())? == tauri::Theme::Dark))
 		}
-		"vscode:fetchShellEnv" => Ok(serde_json::to_value(crate::shell_env::get()).unwrap()),
+		"vscode:fetchShellEnv" => Ok(serde_json::to_value(tauri::async_runtime::spawn_blocking(crate::shell_env::get).await.map_err(|e| e.to_string())?).unwrap()),
 		_ => Err(format!("Tenacity: IPC channel '{channel}' is not implemented yet")),
 	}
 }

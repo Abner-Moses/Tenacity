@@ -44,7 +44,8 @@ fn resolve() -> HashMap<String, String> {
 		}
 		Err(_) => {
 			eprintln!("shell env: {shell} took longer than 10 s, using the app's environment");
-			let _ = Command::new("kill").arg(pid.to_string()).status();
+			// SAFETY: plain syscall on the shell's pid; it is still our unreaped child, so the pid is not reused.
+			unsafe { libc::kill(pid as libc::pid_t, libc::SIGTERM) };
 			HashMap::new()
 		}
 	}
