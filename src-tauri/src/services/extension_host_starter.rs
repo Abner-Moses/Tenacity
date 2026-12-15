@@ -8,7 +8,7 @@ use std::io::Read;
 use std::os::unix::process::ExitStatusExt;
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
-use std::sync::atomic::{AtomicBool, AtomicU32, Ordering};
+use std::sync::atomic::{AtomicU32, Ordering};
 use std::sync::mpsc;
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
@@ -37,7 +37,7 @@ impl Listeners {
 
 struct Host {
 	pid: u32,
-	exited: Arc<AtomicBool>,
+	exited: Arc<Mutex<bool>>,
 }
 
 #[derive(Default)]
@@ -60,7 +60,7 @@ impl Inner {
 			.stderr(Stdio::piped())
 			.spawn()?;
 		let pid = child.id();
-		let exited = Arc::new(AtomicBool::new(false));
+		let exited = Arc::new(Mutex::new(false));
 		self.hosts.lock().unwrap().insert(id.to_string(), Some(Host { pid, exited: exited.clone() }));
 
 		let (done_tx, done_rx) = mpsc::channel::<()>();
@@ -83,8 +83,11 @@ impl Inner {
 		drop(done_tx);
 		let (listeners, id, hosts) = (self.listeners.clone(), id.to_string(), self.hosts.clone());
 		std::thread::spawn(move || {
+			// Wait without reaping, then flag under the lock, then reap: `signal` holding the lock with the flag
+			// unset therefore always hits our unreaped child, never a recycled pid.
+			wait_exit(pid);
+			*exited.lock().unwrap() = true;
 			let status = child.wait();
-			exited.store(true, Ordering::SeqCst);
 			// Deliver the output before the exit, but a grandchild holding a pipe open must not delay it past ~1 s.
 			let deadline = std::time::Instant::now() + Duration::from_secs(1);
 			for _ in 0..2 {
@@ -101,17 +104,34 @@ impl Inner {
 	}
 
 	/// The running host, if any. Unknown, unstarted and exited ids are all `None` (upstream: "already gone!").
-	fn host(&self, id: &str) -> Option<(u32, Arc<AtomicBool>)> {
+	fn host(&self, id: &str) -> Option<(u32, Arc<Mutex<bool>>)> {
 		let hosts = self.hosts.lock().unwrap();
 		hosts.get(id)?.as_ref().map(|h| (h.pid, h.exited.clone()))
 	}
 
 	fn kill(&self, id: &str) {
 		if let Some((pid, exited)) = self.host(id) {
-			if !exited.load(Ordering::SeqCst) {
-				unsafe { libc::kill(pid as i32, libc::SIGTERM) };
-			}
+			signal(pid, &exited);
 		}
+	}
+}
+
+/// SIGTERM unless the child was already flagged as exited (see the waiter thread in `spawn`).
+fn signal(pid: u32, exited: &Mutex<bool>) {
+	if !*exited.lock().unwrap() {
+		// SAFETY: the child is not yet reaped (the flag is set before reaping), so the pid is still ours.
+		unsafe { libc::kill(pid as i32, libc::SIGTERM) };
+	}
+}
+
+/// Blocks until `pid` has exited, leaving it unreaped for `Child::wait`.
+fn wait_exit(pid: u32) {
+	// SAFETY: `info` is plain output memory; WNOWAIT leaves the zombie in place.
+	unsafe {
+		let mut info: libc::siginfo_t = std::mem::zeroed();
+		while libc::waitid(libc::P_PID, pid as libc::id_t, &mut info, libc::WEXITED | libc::WNOWAIT) != 0
+			&& std::io::Error::last_os_error().kind() == std::io::ErrorKind::Interrupted
+		{}
 	}
 }
 
@@ -159,9 +179,7 @@ fn signal_name(s: i32) -> &'static str {
 impl Drop for Inner {
 	fn drop(&mut self) {
 		for host in self.hosts.lock().unwrap().values().flatten() {
-			if !host.exited.load(Ordering::SeqCst) {
-				unsafe { libc::kill(host.pid as i32, libc::SIGTERM) };
-			}
+			signal(host.pid, &host.exited);
 		}
 	}
 }
@@ -223,7 +241,7 @@ impl ServerChannel for Channel {
 				return async move {
 					let Some((_, exited)) = waited else { return Ok(Value::Undefined) };
 					let mut left = max;
-					while !exited.load(Ordering::SeqCst) && left > 0 {
+					while !*exited.lock().unwrap() && left > 0 {
 						tokio::time::sleep(Duration::from_millis(20)).await;
 						left = left.saturating_sub(20);
 					}
@@ -272,6 +290,16 @@ mod tests {
 		run(&inner, "1", "console.log('hi'); process.exit(3)");
 		assert_eq!(out.next().await, Some(Value::String("hi\n".into())));
 		assert_eq!(exit.next().await, Some(Value::Object(json!({ "code": 3, "signal": null }))));
+	}
+
+	/// Once the exit is flagged the pid may be recycled: `signal` must not touch it.
+	#[test]
+	fn no_signal_after_exit_is_flagged() {
+		let mut sleeper = std::process::Command::new("sleep").arg("30").spawn().unwrap();
+		signal(sleeper.id(), &Mutex::new(true));
+		assert!(sleeper.try_wait().unwrap().is_none());
+		signal(sleeper.id(), &Mutex::new(false));
+		assert!(sleeper.wait().unwrap().signal() == Some(libc::SIGTERM));
 	}
 
 	#[tokio::test]
