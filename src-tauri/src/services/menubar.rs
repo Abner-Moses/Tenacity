@@ -52,12 +52,25 @@ impl Menubar {
 			self.app.exit(0);
 			return;
 		}
+		let Some(label) = self.app.state::<crate::ipc::Windows>().focused() else {
+			// The app outlives its last window (macOS). Like upstream, only a short list acts with no window:
+			// new window / new untitled file open an empty window, Open Recent opens the entry in one.
+			// shortcut: Open Recent files (`file:`) open an empty window without the file, and Open Folder/Workspace
+			// pickers do nothing (upstream shows the picker); route them if users miss it.
+			let new_window = matches!(id, "cmd:workbench.action.newWindow" | "cmd:workbench.action.files.newUntitledFile");
+			if !(new_window || id.starts_with(OPEN_PREFIX) || id.starts_with(FILE_PREFIX)) || self.app.state::<crate::services::lifecycle::Lifecycle>().is_exiting() {
+				return;
+			}
+			let folder = id.strip_prefix(OPEN_PREFIX).map(Into::into);
+			if let Err(e) = crate::open_window(&self.app, folder) {
+				eprintln!("Tenacity: cannot open a window: {e}");
+			}
+			return;
+		};
 		// Upstream main opens recent entries itself: the window that has it open, else the focused window.
 		if let Some(path) = id.strip_prefix(OPEN_PREFIX) {
-			if let Some(label) = self.app.state::<crate::ipc::Windows>().focused() {
-				if let Err(e) = self.app.state::<Arc<crate::services::native_host::NativeHost>>().open_in(&label, path.into(), true) {
-					eprintln!("Tenacity: cannot open recent: {e}");
-				}
+			if let Err(e) = self.app.state::<Arc<crate::services::native_host::NativeHost>>().open_in(&label, path.into(), true) {
+				eprintln!("Tenacity: cannot open recent: {e}");
 			}
 			return;
 		}
@@ -251,7 +264,7 @@ impl ServerChannel for Channel {
 	fn call(&self, _ctx: &str, command: &str, arg: Value) -> BoxFuture<'static, Result<Value, CallError>> {
 		let result = match command {
 			"updateMenubar" => {
-				self.0.update(arg.into_json()[1].clone());
+				self.0.update(arg.into_json()[1].take());
 				Ok(Value::Undefined)
 			}
 			_ => Err(CallError::message(format!("Call not found: {command}"))),
