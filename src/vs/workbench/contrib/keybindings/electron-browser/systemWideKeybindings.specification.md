@@ -37,7 +37,7 @@ While VS Code is running (even unfocused), pressing that combination runs the co
 - **Desktop only.** The flag is inert on web/server (there is no `globalShortcut` there, and the
   contribution is `electron-browser`).
 - **Always on.** There is no setting to enable/disable it and no first-run dialog.
-- **Features can offer a one-click opt-in.** A chat tip built on `SystemWideKeybindingTip` (`src/vs/workbench/contrib/chat/electron-browser/systemWideKeybindingTip.ts`) writes a user keybinding with `"systemWide": true` through `IKeybindingEditingService`, after checking `selectSystemWideKeybindings` for conflicts. The Agents Window's tip offers Open Agents Window on `ctrl+cmd+a`, and chat offers the keybinding of Attach Screenshot of App Window once the user has attached such a screenshot. Features never register OS shortcuts themselves. The Agents window registers the system-wide keybindings of Open Agents Window, Show Agents Launcher and Attach Screenshot of App Window, so that they work while it is the only window open.
+- **Features can offer a one-click opt-in.** A chat tip built on `SystemWideKeybindingTip` (`src/vs/workbench/contrib/chat/electron-browser/systemWideKeybindingTip.ts`) writes a user keybinding with `"systemWide": true` through `IKeybindingEditingService`, after checking `selectSystemWideKeybindings` for conflicts. Chat offers the keybinding of Attach Screenshot of App Window once the user has attached such a screenshot. Features never register OS shortcuts themselves.
 
 The `systemWide` boolean is declared in the `keybindings.json` JSON schema in
 `src/vs/workbench/services/keybinding/browser/keybindingService.ts`.
@@ -51,7 +51,6 @@ existing native-host IPC channel.
 sequenceDiagram
     participant KB as IKeybindingService (renderer)
     participant C as SystemWideKeybindingsContribution (renderer)
-    participant A as OpenAgentsWindowSystemWideKeybindingContribution (Agents renderer)
     participant NH as NativeHostMainService (main)
     participant G as GlobalKeybindingsMainService (main)
     participant OS as Electron globalShortcut / OS
@@ -60,9 +59,6 @@ sequenceDiagram
     KB->>C: onDidUpdateKeybindings (also fires on layout change)
     C->>C: selectSystemWideKeybindings() (debounced 200ms)
     C->>NH: syncSystemWideKeybindings(payload)  [per window]
-    KB->>A: initial sync after restore / onDidUpdateKeybindings
-    A->>A: select all, then keep direct Open Agents Window bindings
-    A->>NH: syncSystemWideKeybindings(payload)  [Agents window]
     NH->>G: updateKeybindings(windowId, payload)
     G->>OS: register / unregister accelerators (union across windows)
     G-->>C: { failed: string[] }  (surfaced as a warning notification)
@@ -193,10 +189,7 @@ The boolean travels from `keybindings.json` to `ResolvedKeybindingItem`:
    a persistent conflict is reported once, not on every re-sync.
 6. **Stable trigger callback reading live state** — registering once per accelerator (rather than
    re-registering on every payload change) avoids races and stale command/args capture.
-7. **Narrow Agents Window ownership** — the Agents renderer reports only a globally selected direct
-   Open Agents Window binding. This keeps the shortcut registered after editor windows close without
-   making the Agents Window a dispatcher for unrelated commands.
-8. **Per-owner failure feedback** — registration failures are returned to each renderer that owns
+7. **Per-owner failure feedback** — registration failures are returned to each renderer that owns
    the accelerator. Each owner may surface the same warning, which ensures the error remains visible
    when only one renderer survives.
 
@@ -232,5 +225,5 @@ The boolean travels from `keybindings.json` to `ResolvedKeybindingItem`:
   eligibility logic.
 - Commands run by system-wide keybindings usually execute while VS Code is inactive or hidden, and
   `onTrigger` does not focus any window. A command that surfaces UI must focus its window with
-  `FocusMode.Force` (as `workbench.action.focusWindow` and Open Agents Window do), because
+  `FocusMode.Force` (as `workbench.action.focusWindow` does), because
   `FocusMode.Transfer` is a no-op for a hidden app on macOS.
