@@ -30,7 +30,7 @@ fn boot_info(app_root: &std::path::Path) -> serde_json::Value {
 	serde_json::json!({
 		"platform": match std::env::consts::OS { "macos" => "darwin", "windows" => "win32", os => os },
 		"arch": node_arch(),
-		"env": std::env::vars().collect::<std::collections::HashMap<_, _>>(),
+		"env": std::env::vars_os().map(|(k, v)| (k.to_string_lossy().into_owned(), v.to_string_lossy().into_owned())).collect::<std::collections::HashMap<_, _>>(),
 		"execPath": std::env::current_exe().ok(),
 		"appRoot": app_root,
 		// No `electron` key, on purpose: platform.ts then treats us as native but not Electron.
