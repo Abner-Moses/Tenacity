@@ -64,7 +64,7 @@ type Sink = Arc<dyn Fn(Vec<u8>) + Send + Sync>;
 pub struct ChannelServer {
 	ctx: String,
 	channels: Mutex<HashMap<String, Arc<dyn ServerChannel>>>,
-	active: Mutex<HashMap<i32, AbortHandle>>,
+	active: Arc<Mutex<HashMap<i32, AbortHandle>>>,
 	/// Calls main made to the renderer's channels, waiting for their response frame.
 	pending: Mutex<HashMap<i32, oneshot::Sender<Result<Value, CallError>>>>,
 	next_id: AtomicI32,
@@ -78,7 +78,7 @@ impl ChannelServer {
 		let server = Arc::new(ChannelServer {
 			ctx: ctx.into(),
 			channels: Mutex::default(),
-			active: Mutex::default(),
+			active: Arc::default(),
 			pending: Mutex::default(),
 			next_id: AtomicI32::new(1),
 			sink: Arc::new(sink),
@@ -167,7 +167,10 @@ impl ChannelServer {
 			return self.send(error_response(id, error));
 		};
 		let future = channel.call(&self.ctx, command, arg);
-		let server = Arc::clone(self);
+		// The sink and the map, not the server: a call that never resolves would keep the server
+		// alive forever, and only `Drop` aborts tasks.
+		let sink = Arc::clone(&self.sink);
+		let active_map = Arc::clone(&self.active);
 		// Hold the map lock across spawn + insert so the task can't finish and remove its id
 		// before the id is inserted.
 		let mut active = self.active.lock().unwrap();
@@ -176,8 +179,13 @@ impl ChannelServer {
 				Ok(data) => Response::PromiseSuccess { id, data },
 				Err(error) => error_response(id, error),
 			};
-			server.active.lock().unwrap().remove(&id);
-			server.send(response);
+			// Remove only our own entry: a reused id may already belong to a newer task.
+			let mut active = active_map.lock().unwrap();
+			if active.get(&id).is_some_and(|h| h.id() == tokio::task::id()) {
+				active.remove(&id);
+			}
+			drop(active);
+			sink(response.encode());
 		});
 		Self::track(&mut active, id, task.abort_handle());
 	}
@@ -212,7 +220,7 @@ fn error_response(id: i32, error: CallError) -> Response {
 
 impl Drop for ChannelServer {
 	fn drop(&mut self) {
-		for (_, handle) in self.active.get_mut().unwrap().drain() {
+		for (_, handle) in self.active.lock().unwrap().drain() {
 			handle.abort();
 		}
 	}
@@ -227,6 +235,7 @@ mod tests {
 
 	struct Echo;
 
+	static HANGING: Mutex<Vec<oneshot::Receiver<()>>> = Mutex::new(Vec::new());
 	static FOREVER: Mutex<Vec<futures::channel::mpsc::UnboundedSender<Value>>> = Mutex::new(Vec::new());
 
 	impl ServerChannel for Echo {
@@ -372,5 +381,32 @@ mod tests {
 		})
 		.await
 		.expect("subscriptions end when the server drops");
+	}
+
+	#[tokio::test]
+	async fn dropping_the_server_ends_never_resolving_calls() {
+		let (server, mut rx) = setup().await;
+		rx.recv().await.unwrap();
+		server.handle(&Request::Promise { id: 7, channel: "echo".into(), name: "hang".into(), arg: Value::Undefined }.encode()).unwrap();
+		let weak = Arc::downgrade(&server);
+		let observers: Vec<_> = std::mem::take(&mut *HANGING.lock().unwrap());
+		drop(server);
+		assert!(weak.upgrade().is_none(), "the pending call must not keep the server alive");
+		for o in observers {
+			tokio::time::timeout(Duration::from_secs(1), o).await.expect("call is aborted").unwrap_err();
+		}
+	}
+
+	#[tokio::test]
+	async fn a_finished_old_call_keeps_the_reused_ids_new_entry() {
+		let (server, mut rx) = setup().await;
+		rx.recv().await.unwrap();
+		let req = |name: &str| Request::Promise { id: 3, channel: "echo".into(), name: name.into(), arg: Value::Int(1) }.encode();
+		server.handle(&req("slow")).unwrap();
+		server.handle(&req("slow")).unwrap();
+		assert_eq!(server.active.lock().unwrap().len(), 1);
+		server.handle(&req("echo")).unwrap();
+		assert_eq!(rx.recv().await.unwrap(), Response::PromiseSuccess { id: 3, data: Value::Int(1) });
+		assert!(server.active.lock().unwrap().is_empty());
 	}
 }
