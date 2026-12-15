@@ -55,8 +55,8 @@ fn int(i: i32) -> Value {
 	Value::Int(i)
 }
 
-fn bad(what: &str) -> DecodeError {
-	DecodeError::Json(format!("malformed header: {what}"))
+fn bad(what: &'static str) -> DecodeError {
+	DecodeError::Header(what)
 }
 
 /// Reads `header[index]` as an int.
@@ -96,6 +96,10 @@ impl Request {
 
 	pub fn decode(bytes: &[u8]) -> Result<Request, DecodeError> {
 		let (h, body) = split(bytes)?;
+		Self::from_parts(h, body)
+	}
+
+	pub(crate) fn from_parts(h: Vec<Value>, body: Value) -> Result<Request, DecodeError> {
 		Ok(match header_int(&h, 0)? {
 			100 => Request::Promise { id: header_int(&h, 1)?, channel: header_str(&h, 2)?, name: header_str(&h, 3)?, arg: body },
 			101 => Request::PromiseCancel { id: header_int(&h, 1)? },
@@ -111,10 +115,14 @@ impl Response {
 		match self {
 			Response::Initialize => frame(Value::Array(vec![int(200)]), Value::Undefined),
 			Response::PromiseSuccess { id, data } => frame(Value::Array(vec![int(201), int(*id)]), data.clone()),
-			Response::PromiseError { id, error } => frame(
-				Value::Array(vec![int(202), int(*id)]),
-				Value::Object(json!({ "message": error.message, "name": error.name, "stack": error.stack })),
-			),
+			Response::PromiseError { id, error } => {
+				// Upstream sends `stack: undefined`, which JSON.stringify leaves out.
+				let mut body = json!({ "message": error.message, "name": error.name });
+				if let Some(stack) = &error.stack {
+					body["stack"] = json!(stack);
+				}
+				frame(Value::Array(vec![int(202), int(*id)]), Value::Object(body))
+			}
 			Response::PromiseErrorObj { id, data } => frame(Value::Array(vec![int(203), int(*id)]), data.clone()),
 			Response::EventFire { id, data } => frame(Value::Array(vec![int(204), int(*id)]), data.clone()),
 		}
@@ -122,6 +130,10 @@ impl Response {
 
 	pub fn decode(bytes: &[u8]) -> Result<Response, DecodeError> {
 		let (h, body) = split(bytes)?;
+		Self::from_parts(h, body)
+	}
+
+	pub(crate) fn from_parts(h: Vec<Value>, body: Value) -> Result<Response, DecodeError> {
 		Ok(match header_int(&h, 0)? {
 			200 => Response::Initialize,
 			201 => Response::PromiseSuccess { id: header_int(&h, 1)?, data: body },
@@ -171,6 +183,14 @@ mod tests {
 		] {
 			assert_eq!(Response::decode(&r.encode()).unwrap(), r);
 		}
+	}
+
+	#[test]
+	fn error_without_stack_leaves_it_out() {
+		let r = Response::PromiseError { id: 1, error: ErrorData { message: "m".into(), name: "N".into(), stack: None } };
+		let (_, body) = split(&r.encode()).unwrap();
+		assert_eq!(body, Value::Object(json!({"message": "m", "name": "N"})));
+		assert_eq!(Response::decode(&[4, 0, 0]), Err(DecodeError::Header("expected int")));
 	}
 
 	#[test]

@@ -129,16 +129,19 @@ impl ChannelServer {
 	/// context string first and its own `ChannelServer`'s `Initialize`; neither needs an answer
 	/// (upstream's main reads the first and hands the second to a client Rust doesn't have).
 	pub fn handle(self: &Arc<Self>, bytes: &[u8]) -> Result<(), DecodeError> {
-		match Value::decode(&mut Reader::new(bytes))? {
+		let mut reader = Reader::new(bytes);
+		let header = match Value::decode(&mut reader)? {
 			Value::String(_) => return Ok(()),
-			Value::Array(header) => match header.first().and_then(Value::as_int) {
-				Some(200) => return Ok(()),
-				Some(201..=204) => return Ok(self.on_response(Response::decode(bytes)?)),
-				_ => {}
-			},
+			Value::Array(header) => header,
+			_ => return Err(DecodeError::Header("header is not an array")),
+		};
+		let body = Value::decode(&mut reader)?;
+		match header.first().and_then(Value::as_int) {
+			Some(200) => return Ok(()),
+			Some(201..=204) => return Ok(self.on_response(Response::from_parts(header, body)?)),
 			_ => {}
 		}
-		match Request::decode(bytes)? {
+		match Request::from_parts(header, body)? {
 			Request::Promise { id, channel, name, arg } => self.on_promise(id, &channel, &name, arg),
 			Request::EventListen { id, channel, name, arg } => self.on_listen(id, &channel, &name, arg),
 			Request::PromiseCancel { id } | Request::EventDispose { id } => {
@@ -148,6 +151,14 @@ impl ChannelServer {
 			}
 		}
 		Ok(())
+	}
+
+	/// Tracks a request's task. Upstream overwrites a repeated id and orphans the old request;
+	/// we abort the old one so its task can't run forever.
+	fn track(active: &mut HashMap<i32, AbortHandle>, id: i32, handle: AbortHandle) {
+		if let Some(old) = active.insert(id, handle) {
+			old.abort();
+		}
 	}
 
 	fn on_promise(self: &Arc<Self>, id: i32, channel_name: &str, command: &str, arg: Value) {
@@ -168,7 +179,7 @@ impl ChannelServer {
 			server.active.lock().unwrap().remove(&id);
 			server.send(response);
 		});
-		active.insert(id, task.abort_handle());
+		Self::track(&mut active, id, task.abort_handle());
 	}
 
 	fn on_listen(self: &Arc<Self>, id: i32, channel_name: &str, event: &str, arg: Value) {
@@ -180,13 +191,15 @@ impl ChannelServer {
 			Ok(stream) => stream,
 			Err(e) => return eprintln!("ipc: '{channel_name}' can't listen to '{event}': {e:?}"),
 		};
-		let server = Arc::clone(self);
+		// The sink, not the server: an endless stream holding the server would keep it alive
+		// forever, and only `Drop` aborts subscriptions.
+		let sink = Arc::clone(&self.sink);
 		let task = self.runtime.spawn(async move {
 			while let Some(data) = stream.next().await {
-				server.send(Response::EventFire { id, data });
+				sink(Response::EventFire { id, data }.encode());
 			}
 		});
-		self.active.lock().unwrap().insert(id, task.abort_handle());
+		Self::track(&mut self.active.lock().unwrap(), id, task.abort_handle());
 	}
 }
 
@@ -214,6 +227,8 @@ mod tests {
 
 	struct Echo;
 
+	static FOREVER: Mutex<Vec<futures::channel::mpsc::UnboundedSender<Value>>> = Mutex::new(Vec::new());
+
 	impl ServerChannel for Echo {
 		fn call(&self, ctx: &str, command: &str, arg: Value) -> BoxFuture<'static, Result<Value, CallError>> {
 			let ctx = ctx.to_owned();
@@ -235,6 +250,11 @@ mod tests {
 		fn listen(&self, _ctx: &str, event: &str, _arg: Value) -> Result<EventStream, CallError> {
 			match event {
 				"onTick" => Ok(futures::stream::iter([1, 2, 3].map(Value::Int)).boxed()),
+				"onForever" => {
+					let (tx, rx) = futures::channel::mpsc::unbounded();
+					FOREVER.lock().unwrap().push(tx);
+					Ok(rx.boxed())
+				}
 				other => Err(CallError::message(format!("Unknown event: {other}"))),
 			}
 		}
@@ -330,5 +350,27 @@ mod tests {
 		for i in 1..=3 {
 			assert_eq!(rx.recv().await.unwrap(), Response::EventFire { id: 5, data: Value::Int(i) });
 		}
+	}
+
+	#[tokio::test]
+	async fn dropping_the_server_ends_endless_subscriptions() {
+		let (server, mut rx) = setup().await;
+		rx.recv().await.unwrap();
+		let listen = |id| Request::EventListen { id, channel: "echo".into(), name: "onForever".into(), arg: Value::Undefined }.encode();
+		server.handle(&listen(6)).unwrap();
+		// A repeated id aborts the earlier subscription.
+		server.handle(&listen(6)).unwrap();
+		let senders: Vec<_> = std::mem::take(&mut *FOREVER.lock().unwrap());
+		assert_eq!(senders.len(), 2);
+		senders[1].unbounded_send(Value::Int(1)).unwrap();
+		assert_eq!(rx.recv().await.unwrap(), Response::EventFire { id: 6, data: Value::Int(1) });
+		drop(server);
+		tokio::time::timeout(Duration::from_secs(1), async {
+			while !senders.iter().all(|s| s.is_closed()) {
+				tokio::task::yield_now().await;
+			}
+		})
+		.await
+		.expect("subscriptions end when the server drops");
 	}
 }
