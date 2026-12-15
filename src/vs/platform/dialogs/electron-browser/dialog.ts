@@ -18,7 +18,7 @@ export function createNativeAboutDialogDetails(productService: IProductService, 
 
 	const getDetails = (useAgo: boolean): string => {
 		return localize('aboutDetail',
-			"Version: {0}\nCommit: {1}\nDate: {2}\nOS: {3}",
+			"Take control\nVersion: {0}\nCommit: {1}\nDate: {2}\nOS: {3}\nBased on Code - OSS by Microsoft, licensed under the MIT License.",
 			version,
 			productService.commit || 'Unknown',
 			productService.date ? `${productService.date}${useAgo ? ' (' + fromNow(new Date(productService.date), true) + ')' : ''}` : 'Unknown',

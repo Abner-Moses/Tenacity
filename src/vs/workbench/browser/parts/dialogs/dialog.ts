@@ -55,7 +55,7 @@ export function createWorkbenchDialogOptions(
 export function createBrowserAboutDialogDetails(productService: IProductService): { title: string; details: string; detailsToCopy: string } {
 	const detailString = (useAgo: boolean): string => {
 		return localize('aboutDetail',
-			"Version: {0}\nCommit: {1}\nDate: {2}\nBrowser: {3}",
+			"Take control\nVersion: {0}\nCommit: {1}\nDate: {2}\nBrowser: {3}\nBased on Code - OSS by Microsoft, licensed under the MIT License.",
 			productService.version || 'Unknown',
 			productService.commit || 'Unknown',
 			productService.date ? `${productService.date}${useAgo ? ' (' + fromNow(new Date(productService.date), true) + ')' : ''}` : 'Unknown',

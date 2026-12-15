@@ -76,6 +76,15 @@
 	flex: 1 100%;
 }
 
+.monaco-workbench:not(.hc-black):not(.hc-light) .part.editor > .content .gettingStartedContainer .product-name {
+	background: linear-gradient(90deg, #F26B1D, #E5383B);
+	-webkit-background-clip: text;
+	background-clip: text;
+	-webkit-text-fill-color: transparent;
+	color: transparent;
+	width: fit-content;
+}
+
 .monaco-workbench .part.editor > .content .gettingStartedContainer .subtitle {
 	margin-top: .6em;
 	font-size: 2em;
