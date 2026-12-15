@@ -6,26 +6,31 @@ each). The plan itself lives in `docs/ROADMAP.md`; don't duplicate it here.
 
 ## Now
 
-Updated 2026-12-06 by Claude (Opus lead).
+Updated 2026-12-15 by Claude (Opus lead).
 
-- Branch: `claude/3.10-windows` (tip after this docs commit). It holds 3.10 slices 1-4 plus all Level 4 work below; the main line `claude/great-johnson-yfcc6q` has the Level 4 Rust/Node slices but not 3.10 yet. Merge 3.10 into the main line after the owner's hand checks pass.
-- Done and reviewed: 3.10 multiple windows (registry, windows own folders, openWindow, per-window events, quit/close veto across windows); 4.1 Rust MessagePort broker; 4.2a extensionHostStarter channel (not registered yet); 4.3 Node MessagePort shim; 4.4 pty host + localPty bridge; 4.5 file watcher in Rust.
-- Gates on the combined tree: see the commit message of this docs commit.
+- Branch: `claude/3.10-windows` (tip after this docs commit). It holds 3.10 slices 1-4, all Level 4 work below and all 9 review-fix branches (merged 2026-12-15); the main line `claude/great-johnson-yfcc6q` has the Level 4 Rust/Node slices but not 3.10 yet. Merge 3.10 into the main line after the owner's hand checks pass.
+- Done and reviewed: 3.10 multiple windows (registry, windows own folders, openWindow, per-window events, quit/close veto across windows); 3.12 storage broadcast between windows; 4.1 Rust MessagePort broker; 4.2a extensionHostStarter channel (not registered yet); 4.3 Node MessagePort shim; 4.4 pty host + localPty bridge; 4.5 file watcher in Rust; the 2026-12-06 review fixes (below).
+- Gates on the merged tree (2026-12-15): typecheck 0; layers OK; compile OK; test-node 10,379 passing + only the 14 known "Extension Gallery Service" failures; cargo test 84 + 14 passed; cargo build 0 warnings.
 - Owner hand checks (scripted keystrokes don't reach the webview):
   1. File > New Window opens an empty window; open a different folder there; Reload keeps each window's folder.
   2. `tenacity <folder>` focuses the window that has it; another folder opens a new window. Dropping a folder on the Dock icon opens a new window.
   3. Close Folder empties only the calling window.
   4. Two windows with unsaved edits, Cmd+Q: each asks in turn; Cancel in either keeps both open.
   5. Close a background window with an unsaved edit: only it asks.
-  6. Close the last window: the app stays in the Dock; a Dock click opens an empty window. Also try Quit from the Dock menu with a dirty editor (it may skip the save prompt).
+  6. Close the last window: the app stays in the Dock; a Dock click opens an empty window. With no window, Cmd+W / Cmd+S do nothing; File > New Window and Open Recent > a folder open a window (W53).
+  10. Dock Quit with a dirty editor asks to save (W58, new `dock_quit` hook in lib.rs). If it doesn't, the hook didn't install: check stderr for the `applicationShouldTerminate` line. Known limit: logging out of macOS with Tenacity open aborts the logout once.
+  11. Two windows: change application-scoped state in A (e.g. a view's visibility); B follows without reload (3.12, W52).
+  12. Click a `tenacity://file/<path>` link (e.g. `open 'tenacity://file/tmp/x.txt'`): a Yes/No warning appears before it opens (W46).
+  13. Editor right-click > Paste and command-palette Paste insert the clipboard (triggerPaste, W29).
   7. Menu bar follows the focused window; maximize/full-screen affects only that window.
   8. Create and delete a file in the open folder from Finder: the explorer updates.
   9. Open a terminal (Ctrl+`): a shell starts, typing echoes; the profile dropdown lists zsh/bash; Developer: Restart Pty Host works.
-- Next task: finish the 2026-12-06 review fixes first (below), then 4.2b (register extensionHostStarter in src-tauri/src/ipc.rs vscode_hello and give the extension host its MessagePort), then the 4.6 gate.
+- Next task: ROADMAP 4.2b (register extensionHostStarter in src-tauri/src/ipc.rs vscode_hello and give the extension host its MessagePort via the 4.3 shim; ROADMAP has the brief), then the 4.6 gate. Facts from the review fixes that 4.2b needs: the tracer already logs `Unknown channel: extensionHostStarter` (that's this item); `ipc.tenacityPort.ts` now exits 1 when the socket had an error (`lastError`) and 0 on a clean end, so the starter's `{code, signal}` exit event must not treat code 1 after a normal window close as a crash; MessagePort sockets are now `<pid>-<8hex>.sock` (W50); extension host kill uses the waitid flag (W60).
+- Review follow-ups (low, not started; one item each, decide with the owner whether they go into ROADMAP): (a) layout CHAT_PART removal (~14 files, 600-900 lines, delicate: senior-reviewed item); (b) platform/github `connectors` removal (~10-15 files, 1,500+ lines, mostly deletions); (c) `systemWideKeybindings.specification.md` still mentions the Agents window; (d) killProcess maps every signal except SIGKILL to SIGTERM; (e) url.rs confirm dialog shows control characters from the path (replace with `?`); (f) pty: a crash just before restartPtyHost can fire onPtyHostStart twice; (g) old 12-hex port sockets are never swept; (h) restartPtyHost SIGKILLs without upstream's shutdownAll first (pre-existing); (i) vscode-ipc promise tasks still hold the server, so a never-resolving call keeps it alive after reload; (j) W14 (webviews) must widen the nav guard (lib.rs `on_navigation`) and the ACAO header (protocol.rs) for its loopback origin; (k) `launch::tests::stale_socket_is_replaced` failed once under load in two runs (passes alone): flaky.
+- Worktree setup for TS gates (lesson 2026-12-15): a fresh worktree needs the gitignored `.build/typings`, `build/node_modules`, and each `extensions/*/node_modules`, `.vscode/extensions/*/node_modules`, `test/*/node_modules` symlinked from the main checkout; never commit them.
 - 2026-12-06 full review (Opus, 6 reviewers): 73 findings, 4 high. Findings: `docs/reviews/2026-12-06/review-R1.md` … `review-R6.md` (R1 Rust core, R2 files/nativeHost/url/workspaces, R3 lifecycle/menubar/pty/exthost/ports, R4 vscode-ipc crate + preload + port shim, R5 security, R6 TS changes vs upstream). Fixers' doc notes: `docs/reviews/2026-12-06/docs-*.md`.
 - High findings: (1) vscode-ipc `server.rs:183-189` event subscriptions keep the ChannelServer alive, so they leak on every reload/close; (2) `lib.rs:62` no navigation guard: a top-level https page would get the preload and the whole env; (3) `url.rs:100-119` `tenacity://file/<path>` opens any path without upstream's prompt; (4) the Getting Started walkthrough still shows Copilot steps.
-- Confirmed bug: Dock Quit (and logout or AppleScript quit) skips the unsaved-changes veto, because tao 0.38 has no `applicationShouldTerminate:`. Cmd+Q is fine. The fix design is in the brief for `claude/fix-core`.
-- Review fixes were stopped mid-work (usage limit). Each branch has ONE unreviewed `wip:` commit on top of claude/3.10-windows and is pushed. None has been gated or reviewed. Next agent: per branch, finish its findings, run cargo test + build (TS: the four gates), get a senior review, then merge into claude/3.10-windows one at a time.
+- All four high findings and the Dock Quit bug are fixed. Review fixes DONE 2026-12-15: each branch was finished by a Sonnet developer, reviewed by an Opus senior (fix-lifecycle, fix-files, fix-storage, fix-core and fix-ts needed a follow-up commit), and merged one at a time:
   - `claude/fix-ipc`: vscode-ipc subscription leak, decode depth limit, double decode, stack:null, header error, duplicate request id.
   - `claude/fix-core`: lib.rs nav guard, Dock Quit veto, env vars_os, vscode_hello profile, win32/mobile leftovers.
   - `claude/fix-boot`: launch.rs lock + timeout, path normalize, async vscode-file protocol, allowed roots, ACAO, shell_env.
