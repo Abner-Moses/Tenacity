@@ -223,7 +223,7 @@ export const DEFAULT_WINDOWS_FONT_FAMILY = 'Consolas, \'Courier New\', monospace
 /**
  * @internal
  */
-export const DEFAULT_MAC_FONT_FAMILY = 'Menlo, Monaco, \'Courier New\', monospace';
+export const DEFAULT_MAC_FONT_FAMILY = '"SF Mono", ui-monospace, Menlo, Monaco, \'Courier New\', monospace';
 /**
  * @internal
  */
