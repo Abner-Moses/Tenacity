@@ -71,7 +71,13 @@ fn remove_stale(dir: &Path) {
 	let Ok(entries) = std::fs::read_dir(dir) else { return };
 	for entry in entries.flatten() {
 		let name = entry.file_name();
-		let Some(pid) = name.to_str().and_then(|n| n.strip_suffix(".sock")?.split('-').next()?.parse::<i32>().ok()) else { continue };
+		let stem = name.to_str().and_then(|n| n.strip_suffix(".sock"));
+		// Old format `<12 hex>.sock`: no live instance creates it any more.
+		if stem.is_some_and(|s| s.len() == 12 && s.bytes().all(|b| b.is_ascii_hexdigit())) {
+			let _ = std::fs::remove_file(entry.path());
+			continue;
+		}
+		let Some(pid) = stem.and_then(|s| s.split('-').next()?.parse::<i32>().ok()) else { continue };
 		// SAFETY: signal 0 only checks existence; EPERM means the pid is alive (another user's).
 		let gone = unsafe { libc::kill(pid, 0) } != 0 && io::Error::last_os_error().raw_os_error() == Some(libc::ESRCH);
 		if gone {
@@ -217,11 +223,12 @@ mod tests {
 		let live = dir.join(format!("{}-aaaa.sock", std::process::id()));
 		let dead = dir.join("2147483646-bbbb.sock");
 		let other = dir.join("notes.txt");
-		for f in [&live, &dead, &other] {
+		let old = dir.join("a1b2c3d4e5f6.sock");
+		for f in [&live, &dead, &other, &old] {
 			std::fs::write(f, "").unwrap();
 		}
 		remove_stale(&dir);
-		assert!(live.exists() && other.exists() && !dead.exists());
+		assert!(live.exists() && other.exists() && !dead.exists() && !old.exists());
 		std::fs::remove_dir_all(&dir).unwrap();
 	}
 
