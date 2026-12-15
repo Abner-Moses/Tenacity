@@ -39,7 +39,7 @@ suite('GitHub account client', () => {
 		}, {
 			authorization,
 			domains: [
-				'actions', 'authorization', 'checks', 'connectors', 'content', 'gist', 'issues', 'notifications',
+				'actions', 'authorization', 'checks', 'content', 'gist', 'issues', 'notifications',
 				'onDidChangeCredentials', 'onDidInvalidate', 'organizations', 'pullRequests', 'repositories', 'reviews', 'search', 'users',
 			],
 			runs: { total_count: 0, workflow_runs: [] },
@@ -62,14 +62,13 @@ suite('GitHub account client', () => {
 			},
 		};
 		const client = store.add(new AccountClient(authorization, {
-			rest: provider, graphql: provider, rawContent: provider, connectors: provider,
+			rest: provider, graphql: provider, rawContent: provider,
 		}, toDisposable(() => { })));
 		const repository = { owner: 'o', repo: 'r' };
 		const options: ApiRequestOptions = { caller: 'same.caller', priority: 'background' };
 		const operations = [
 			{ domain: 'actions', run: () => client.actions.listRuns(repository, cancellationToken(), options) },
 			{ domain: 'checks', run: () => client.checks.listRuns(repository, 'main', cancellationToken(), options) },
-			{ domain: 'connectors', run: () => client.connectors.getCatalog(cancellationToken(), options) },
 			{ domain: 'content', run: () => client.content.resolveRef(repository, 'main', cancellationToken(), options) },
 			{ domain: 'gists', run: () => client.gist.get('gist', cancellationToken(), options) },
 			{ domain: 'issues', run: () => client.issues.get(repository, 1, cancellationToken(), options) },

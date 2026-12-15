@@ -59,7 +59,6 @@ export class GitHubChannelClient implements ISharedProcessGitHubService {
 			const rawContent = new RemoteApiRequestProvider(this.channel, clientId, 'rawContent', clientToken);
 			const client = resolved ? new AccountClient(resolved, {
 				rest: provider, graphql, rawContent,
-				connectors: new RemoteApiRequestProvider(this.channel, clientId, 'connectors', clientToken),
 				onDidInvalidate: this.channel.listen('onDidInvalidate', { clientId }),
 				onDidChangeCredentials: this.channel.listen('onDidChangeCredentials', { clientId }),
 			}, lease) : new AnonymousClient(provider, rawContent, lease);
