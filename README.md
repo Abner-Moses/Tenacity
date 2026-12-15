@@ -1,6 +1,6 @@
 # Tenacity OSS
 
-A barebones, essential IDE by **Continuum**. It's the editor you know from VS Code, with the AI,
+A barebones, essential IDE by **Continuum**. It's built on the Code - OSS workbench, with the AI,
 cloud services and clutter removed, running on [Tauri](https://tauri.app) with a Rust core
 instead of Electron.
 
@@ -24,8 +24,8 @@ cargo run -p tenacity           # run the app
 
 Details: [`CLAUDE.md`](CLAUDE.md) and [`docs/`](docs/).
 
-## License
+## Credits and license
 
-MIT. Tenacity OSS is based on [Code - OSS](https://github.com/microsoft/vscode)
-(© Microsoft Corporation, MIT). See [`LICENSE.txt`](LICENSE.txt) and
-[`ThirdPartyNotices.txt`](ThirdPartyNotices.txt).
+Tenacity OSS is based on Code - OSS by Microsoft, licensed under the MIT License
+([source](https://github.com/microsoft/vscode)). Copyright (c) Microsoft Corporation. See
+[`LICENSE.txt`](LICENSE.txt) and [`ThirdPartyNotices.txt`](ThirdPartyNotices.txt).
