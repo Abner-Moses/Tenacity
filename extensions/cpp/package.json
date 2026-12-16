@@ -5,13 +5,26 @@
   "version": "10.0.0",
   "publisher": "vscode",
   "license": "MIT",
+  "main": "./out/cppMain",
+  "activationEvents": [
+    "onLanguage:c",
+    "onLanguage:cpp",
+    "onLanguage:objective-c",
+    "onLanguage:objective-cpp",
+    "workspaceContains:**/compile_commands.json"
+  ],
   "engines": {
     "vscode": "*"
   },
   "scripts": {
-    "update-grammar": "node ./build/update-grammars.js"
+    "update-grammar": "node ./build/update-grammars.js",
+    "compile": "pnpm exec gulp compile-extension:cpp",
+    "watch": "pnpm exec gulp watch-extension:cpp",
+    "test": "node --test src/test/*.test.ts"
   },
-  "categories": ["Programming Languages"],
+  "categories": [
+    "Programming Languages"
+  ],
   "contributes": {
     "languages": [
       {
@@ -111,15 +124,15 @@
       }
     ],
     "problemMatchers": [
-        {
-            "name": "nvcc",
-            "owner": "cuda-cpp",
-            "fileLocation": [
-                "relative",
-                "${workspaceFolder}"
-            ],
-            "pattern": "$nvcc-location"
-        }
+      {
+        "name": "nvcc",
+        "owner": "cuda-cpp",
+        "fileLocation": [
+          "relative",
+          "${workspaceFolder}"
+        ],
+        "pattern": "$nvcc-location"
+      }
     ],
     "snippets": [
       {
@@ -130,10 +143,45 @@
         "language": "cpp",
         "path": "./snippets/cpp.code-snippets"
       }
+    ],
+    "configuration": {
+      "title": "C/C++",
+      "properties": {
+        "tenacity.clangd.server.enable": {
+          "type": "boolean",
+          "default": true,
+          "description": "Start the clangd language server for C, C++ and Objective-C files."
+        },
+        "tenacity.clangd.server.path": {
+          "type": "string",
+          "default": "",
+          "scope": "machine",
+          "description": "Absolute path to the clangd executable. Empty: look in the Xcode command-line tools, Homebrew llvm, then PATH."
+        },
+        "tenacity.clangd.server.args": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "default": [],
+          "scope": "machine",
+          "description": "Extra arguments passed to clangd."
+        }
+      }
+    },
+    "commands": [
+      {
+        "command": "tenacity.clangd.restart",
+        "title": "Restart Language Server",
+        "category": "clangd"
+      }
     ]
   },
   "repository": {
     "type": "git",
     "url": "https://github.com/microsoft/vscode.git"
+  },
+  "dependencies": {
+    "vscode-languageclient": "^11.0.0"
   }
 }
