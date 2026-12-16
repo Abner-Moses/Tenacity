@@ -191,7 +191,6 @@ impl Drop for Inner {
 	}
 }
 
-/// The parent-port message that gives the host its port (`ports` are socket paths, see `ipc.tenacityPort.ts`).
 /// Where the Python extension finds the bundled Ruff and ty: `<repo>/.build/tools` in dev
 /// (scripts/fetch-python-tools.mjs), `<Resources>/tools` in a bundle. Unset when neither exists.
 /// shortcut: the bundle path assumes app_root is `<Resources>/app`; verify when Level 8 packaging lands.
@@ -199,6 +198,7 @@ fn tools_dir(app_root: &Path) -> Option<PathBuf> {
 	[app_root.join(".build/tools"), app_root.join("../tools")].into_iter().find(|p| p.is_dir()).and_then(|p| p.canonicalize().ok())
 }
 
+/// The parent-port message that gives the host its port (`ports` are socket paths, see `ipc.tenacityPort.ts`).
 fn parent_message(port_path: &Path) -> Vec<u8> {
 	json!({ "data": null, "ports": [port_path] }).to_string().into_bytes()
 }
