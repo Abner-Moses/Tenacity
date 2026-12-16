@@ -20,6 +20,7 @@ only as a rare highlight; gradients only for a few special effects. Slogan: **Ta
 ## Palette (builder may tune for contrast)
 - Official palette (2026-12-16: owner supplied the palette image; values read from it): S1 `#C46535`, S2 `#CB6F44`,
   S3 `#D28058`, S4 `#D79070`, S5 `#DB9F84`. Gradients run S1 to S5.
+- 2026-12-16: all UI icons orange (`icon.foreground`, activity bar; file-type icons and status bar text unchanged).
 - Dark theme: accent S2 (4.89:1 on `#191A1B`), links S4, link-active S5. Button/badge/status background `#B45D31`
   (S1 hue, darker: white on S1 is only 3.99:1; this is 4.61:1), hover `#9C512A`.
 - Light theme: accent, links and buttons `#A8572D` (S1 hue, darker for 4.5:1 on light greys), hover `#944D28`.
