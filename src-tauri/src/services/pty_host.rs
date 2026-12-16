@@ -71,7 +71,6 @@ pub fn spawn(app_root: &Path) -> std::io::Result<PtyHost> {
 	// per-setting values, which the Rust side does not read yet.
 	let env = [
 		("VSCODE_ESM_ENTRYPOINT", "vs/platform/terminal/node/ptyHostMain"),
-		("VSCODE_PIPE_LOGGING", "true"),
 		("VSCODE_VERBOSE_LOGGING", "true"),
 		("VSCODE_RECONNECT_GRACE_TIME", "10800000"),
 		("VSCODE_RECONNECT_SHORT_GRACE_TIME", "300000"),
