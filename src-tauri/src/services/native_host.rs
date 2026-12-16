@@ -637,6 +637,13 @@ impl ServerChannel for Channel {
 					host.buffers.lock().unwrap().insert(format, bytes);
 					return Ok(Value::Undefined);
 				}
+				// The window's NSView pointer as bytes, like Electron's getNativeWindowHandle on macOS.
+				"getNativeWindowHandle" => {
+					let window = host.window(&items.first().cloned().map_or(Json::Null, Value::into_json));
+					// Window getters wait for the main thread: stay off it.
+					let view = tauri::async_runtime::spawn_blocking(move || window.ok().and_then(|w| w.ns_view().ok()).map(|v| v as usize)).await.ok().flatten();
+					return Ok(view.map_or(Value::Undefined, |v| Value::VSBuffer(v.to_ne_bytes().to_vec())));
+				}
 				_ => {}
 			}
 			let args: Vec<Json> = items.into_iter().map(Value::into_json).collect();
