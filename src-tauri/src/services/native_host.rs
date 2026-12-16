@@ -520,7 +520,11 @@ impl NativeHost {
 
 /// The `vscode:openFiles` event for these files.
 pub(crate) fn open_files_event(paths: &[PathBuf]) -> Json {
-	let files: Vec<Json> = paths.iter().map(|p| json!({ "fileUri": crate::window_config::file_uri(p) })).collect();
+	ipaths_event(paths.iter().map(|p| crate::window_config::path_to_open(p, None)).collect())
+}
+
+/// The same event for ready-made `IPath`s (with selections).
+pub(crate) fn ipaths_event(files: Vec<Json>) -> Json {
 	json!({ "channel": "vscode:openFiles", "args": [{ "filesToOpenOrCreate": files }] })
 }
 
