@@ -6,7 +6,7 @@ import { execFile } from 'node:child_process';
 import * as os from 'node:os';
 import * as path from 'node:path';
 import * as vscode from 'vscode';
-import { LanguageClient, TransportKind } from 'vscode-languageclient/node';
+import { LanguageClient } from 'vscode-languageclient/node';
 import { findServer, isExecutable } from './serverLookup';
 
 const dontShowKey = 'rust.dontShowServerMissing';
@@ -54,12 +54,12 @@ async function start(context: vscode.ExtensionContext): Promise<void> {
 	client = new LanguageClient('rust', 'Rust Language Server', {
 		command,
 		args: config.get<string[]>('server.args', []),
-		transport: TransportKind.stdio,
 		options: { cwd: vscode.workspace.workspaceFolders?.[0]?.uri.fsPath },
 	}, {
 		documentSelector: [{ scheme: 'file', language: 'rust' }],
 	});
-	await client.start();
+	// A server that fails to start must not fail the extension's activation.
+	await client.start().catch(e => client?.outputChannel.appendLine(`Failed to start: ${e instanceof Error ? e.message : e}`));
 }
 
 async function stop(): Promise<void> {
