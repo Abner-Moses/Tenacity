@@ -33,41 +33,29 @@ impl Channel {
 		match command {
 			"getDefaultTerminalForPlatforms" => Ok(json!({ "windows": "cmd.exe", "linux": "xterm", "osx": DEFAULT_TERMINAL })),
 			"openTerminal" => {
-				let app = terminal_app(&args[0])?;
+				let app = terminal_app(arg(args, 0))?;
 				let mut cmd = Command::new("/usr/bin/open");
 				cmd.args(["-a", &app, "--"]);
-				if let Some(cwd) = args.get(1).and_then(Json::as_str) {
+				if let Some(cwd) = arg(args, 1).as_str() {
 					cmd.arg(directory(cwd)?);
 				}
 				run(cmd, &app).map(|_| Json::Null)
 			}
 			"runInTerminal" => {
-				let (title, dir, run_args, env, settings) = (&args[0], directory(str_of(&args[1])?)?, string_list(&args[2])?, &args[3], &args[4]);
-				let app = terminal_app(settings)?;
+				let (title, dir, run_args, env) = (arg(args, 0), directory(str_of(arg(args, 1))?)?, string_list(arg(args, 2))?, arg(args, 3));
+				let app = terminal_app(arg(args, 4))?;
 				let cmd = match app.as_str() {
 					DEFAULT_TERMINAL | "iTerm.app" => {
-						let mut cmd = Command::new("/usr/bin/osascript");
 						let helper = self.script(if app == DEFAULT_TERMINAL { "TerminalHelper" } else { "iTermHelper" });
-						cmd.arg(helper).arg("-t").arg(title.as_str().filter(|t| !t.is_empty()).unwrap_or(TITLE)).arg("-w").arg(&dir);
-						for a in &run_args {
-							cmd.arg("-a").arg(a);
-						}
-						// shortcut: passes only the requested variables (upstream also copies main's whole environment).
-						for (key, value) in env.as_object().into_iter().flatten() {
-							match value.as_str() {
-								Some(v) => cmd.arg("-e").arg(format!("{key}={v}")),
-								None => cmd.arg("-u").arg(key),
-							};
-						}
+						let mut cmd = Command::new("/usr/bin/osascript");
+						cmd.args(osascript_args(&helper, title.as_str().unwrap_or_default(), &dir, &run_args, env));
 						cmd
 					}
 					"Ghostty.app" => {
 						// -n: a new instance, or `open` ignores --args when Ghostty already runs.
 						let mut cmd = Command::new("/usr/bin/open");
 						cmd.args(["-na", "Ghostty.app", "--args"]).arg(format!("--working-directory={}", dir.display())).arg("--wait-after-command=true").arg("-e").args(&run_args);
-						for (key, value) in env.as_object().into_iter().flatten().filter_map(|(k, v)| Some((k, v.as_str()?))) {
-							cmd.env(key, value);
-						}
+						cmd.env_clear().envs(ghostty_env(std::env::vars(), env));
 						cmd
 					}
 					other => return Err(CallError::message(format!("'{other}' not supported"))),
@@ -77,6 +65,42 @@ impl Channel {
 			_ => Err(CallError::not_implemented("externalTerminal", command)),
 		}
 	}
+}
+
+fn arg(args: &[Json], i: usize) -> &Json {
+	args.get(i).unwrap_or(&Json::Null)
+}
+
+/// The `osascript` argv for the Terminal / iTerm helper script.
+/// shortcut: passes only the requested variables (upstream also copies main's whole environment).
+fn osascript_args(helper: &Path, title: &str, dir: &Path, args: &[String], env: &Json) -> Vec<String> {
+	let mut out = vec![helper.display().to_string(), "-t".into(), if title.is_empty() { TITLE } else { title }.into(), "-w".into(), dir.display().to_string()];
+	for a in args {
+		out.extend(["-a".into(), a.clone()]);
+	}
+	for (key, value) in env.as_object().into_iter().flatten() {
+		match value.as_str() {
+			Some(v) => out.extend(["-e".into(), format!("{key}={v}")]),
+			None => out.extend(["-u".into(), key.clone()]),
+		}
+	}
+	out
+}
+
+/// Main's environment minus the variables upstream's `getSanitizedEnvironment` drops
+/// (`ELECTRON_*`, `VSCODE_*` except a few), then the requested variables; `null` unsets.
+fn ghostty_env(base: impl Iterator<Item = (String, String)>, env: &Json) -> Vec<(String, String)> {
+	const KEEP: [&str; 5] = ["VSCODE_PORTABLE", "VSCODE_SHELL_LOGIN", "VSCODE_ENV_REPLACE", "VSCODE_ENV_APPEND", "VSCODE_ENV_PREPEND"];
+	let mut out: Vec<_> = base
+		.filter(|(k, _)| !(k.starts_with("ELECTRON_") && k.len() > 9) && !(k.starts_with("VSCODE_") && k.len() > 7 && !KEEP.contains(&k.as_str())))
+		.filter(|(k, _)| env.get(k.as_str()).is_none())
+		.collect();
+	for (key, value) in env.as_object().into_iter().flatten() {
+		if let Some(v) = value.as_str() {
+			out.push((key.clone(), v.to_owned()));
+		}
+	}
+	out
 }
 
 fn str_of(v: &Json) -> Result<&str, CallError> {
@@ -151,8 +175,23 @@ mod tests {
 		assert_eq!(terminal_app(&json!({})).unwrap(), "Terminal.app");
 		assert!(terminal_app(&json!({ "osxExec": "-a" })).is_err());
 		let c = Channel::new(PathBuf::new());
+		assert!(c.handle("runInTerminal", &[]).is_err());
+		assert!(c.handle("runInTerminal", &[json!("t"), json!("/tmp")]).is_err());
+
 		assert!(c.handle("runInTerminal", &[json!("t"), json!("/nope"), json!([]), json!({}), json!({})]).is_err());
 		assert!(c.handle("runInTerminal", &[json!("t"), json!("/tmp"), json!([]), json!({}), json!({ "osxExec": "Foo.app" })]).is_err());
 		assert!(c.handle("nope", &[]).is_err());
+	}
+
+	#[test]
+	fn builds_osascript_and_ghostty_argv() {
+		let args = osascript_args(Path::new("/h.scpt"), "", Path::new("/w"), &["a b".into()], &json!({ "K": "v", "U": null }));
+		assert_eq!(args, ["/h.scpt", "-t", TITLE, "-w", "/w", "-a", "a b", "-e", "K=v", "-u", "U"]);
+		let base = [("ELECTRON_RUN_AS_NODE", "1"), ("VSCODE_PID", "2"), ("VSCODE_PORTABLE", "p"), ("PATH", "/bin"), ("DROP", "x"), ("OVER", "o")]
+			.map(|(k, v)| (k.to_owned(), v.to_owned()));
+		let mut got = ghostty_env(base.into_iter(), &json!({ "DROP": null, "OVER": "n", "NEW": "1" }));
+		got.sort();
+		let want: Vec<_> = [("NEW", "1"), ("OVER", "n"), ("PATH", "/bin"), ("VSCODE_PORTABLE", "p")].map(|(k, v)| (k.to_owned(), v.to_owned())).into();
+		assert_eq!(got, want);
 	}
 }

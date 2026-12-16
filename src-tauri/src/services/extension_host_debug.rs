@@ -13,7 +13,9 @@ use vscode_ipc::{CallError, EventStream, ServerChannel, Value};
 const EVENTS: [&str; 4] = ["close", "reload", "terminate", "attach"];
 
 /// Windows share one hub, so a request in one window reaches the others' listeners.
-static LISTENERS: LazyLock<Mutex<Vec<(&'static str, UnboundedSender<Value>)>>> = LazyLock::new(Mutex::default);
+type Listeners = Vec<(&'static str, UnboundedSender<Value>)>;
+
+static LISTENERS: LazyLock<Mutex<Listeners>> = LazyLock::new(Mutex::default);
 
 fn fire(event: &str, payload: Json) {
 	LISTENERS.lock().unwrap().retain(|(name, tx)| *name != event || tx.unbounded_send(Value::from_json(payload.clone())).is_ok());
@@ -44,7 +46,10 @@ impl ServerChannel for Channel {
 	fn listen(&self, _ctx: &str, event: &str, _arg: Value) -> Result<EventStream, CallError> {
 		let name = EVENTS.iter().find(|e| **e == event).ok_or_else(|| CallError::message("Method not implemented."))?;
 		let (tx, rx) = unbounded();
-		LISTENERS.lock().unwrap().push((name, tx));
+		let mut listeners = LISTENERS.lock().unwrap();
+		// Drop listeners whose stream is gone; `fire` only prunes the ones of the event it fires.
+		listeners.retain(|(_, tx)| !tx.is_closed());
+		listeners.push((name, tx));
 		Ok(rx.boxed())
 	}
 }
