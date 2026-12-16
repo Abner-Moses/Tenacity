@@ -298,30 +298,36 @@ impl NativeHost {
 			"closeWindow" => none(window()?.close().map_err(err)?),
 			"reload" => {
 				let label = window()?.label().to_owned();
-				none(super::lifecycle::start(&self.app, super::lifecycle::Reason::Reload, Some(label.clone()), move |app| super::lifecycle::reload_window(app, &label)))
+				super::lifecycle::start(&self.app, super::lifecycle::Reason::Reload, Some(label.clone()), move |app| super::lifecycle::reload_window(app, &label));
+				Json::Null
 			}
-			"quit" => none(self.app.exit(0)),
+			"quit" => {
+				self.app.exit(0);
+				Json::Null
+			}
 			// Upstream's `exit` never asks the workbench.
 			"exit" => {
 				self.app.state::<super::lifecycle::Lifecycle>().allow_exit();
-				none(self.app.exit(arg(1).as_i64().unwrap_or(0) as i32))
+				self.app.exit(arg(1).as_i64().unwrap_or(0) as i32);
+				Json::Null
 			}
 			"relaunch" => {
 				// shortcut: the new process reopens only the calling window's folder; reopening every window comes with restore-windows.
 				let folder = windows.folder(window()?.label());
-				none(super::lifecycle::start(&self.app, super::lifecycle::Reason::Quit, None, move |app| {
+				super::lifecycle::start(&self.app, super::lifecycle::Reason::Quit, None, move |app| {
 				// Not `app.restart()`: it reuses the startup argv (reopens the startup folder) and the new
 				// process can claim the socket before this one exits. Free the socket, then spawn.
 				let main = app.state::<crate::window_config::Main>();
 				let _ = std::fs::remove_file(main.user_data_dir.join("tenacity.sock"));
-				if let Ok(exe) = std::env::current_exe() {
-					if let Err(e) = std::process::Command::new(exe).args(folder).spawn() {
-						eprintln!("tenacity: relaunch failed: {e}");
-					}
+				if let Ok(exe) = std::env::current_exe()
+					&& let Err(e) = std::process::Command::new(exe).args(folder).spawn()
+				{
+					eprintln!("tenacity: relaunch failed: {e}");
 				}
 				app.state::<super::lifecycle::Lifecycle>().allow_exit();
 				app.exit(0)
-			}))
+			});
+				Json::Null
 			}
 			"openDevTools" | "toggleDevTools" => {
 				let w = window()?;
@@ -330,7 +336,10 @@ impl NativeHost {
 			}
 			// shortcut: no-ops until the feature behind them is ported (custom title bar controls,
 			// macOS proxy icon / edited dot, splash cache, background throttling).
-			"notifyReady" => none(self.app.state::<super::lifecycle::Lifecycle>().set_ready(window()?.label(), true)),
+			"notifyReady" => {
+				self.app.state::<super::lifecycle::Lifecycle>().set_ready(window()?.label(), true);
+				Json::Null
+			}
 			"setDocumentEdited" | "updateWindowControls" | "setRepresentedFilename" | "saveWindowSplash" | "setBackgroundThrottling" => Json::Null,
 
 			// shortcut: macOS only, WKWebView always composites on the GPU.
@@ -395,7 +404,8 @@ impl NativeHost {
 				if !Path::new(&path).is_absolute() {
 					return Err(CallError::message(format!("not an absolute path: {path}")));
 				}
-				none(drop(std::process::Command::new("open").arg("-R").arg("--").arg(path).status()))
+				drop(std::process::Command::new("open").arg("-R").arg("--").arg(path).status());
+				Json::Null
 			}
 			// NSFileManager like Electron's shell.trashItem; the default (Finder via osascript) needs Automation permission.
 			"moveItemToTrash" => {
@@ -410,7 +420,10 @@ impl NativeHost {
 			"writeClipboardText" => none(pbcopy(&str_arg(1))?),
 			"triggerPaste" => none(self.app.run_on_main_thread(trigger_paste).map_err(err)?),
 			"readClipboardFindText" => json!(String::from_utf8_lossy(self.buffers.lock().unwrap().get(FIND).map_or(&[][..], |b| b))),
-			"writeClipboardFindText" => none(drop(self.buffers.lock().unwrap().insert(FIND.into(), str_arg(1).into_bytes()))),
+			"writeClipboardFindText" => {
+				drop(self.buffers.lock().unwrap().insert(FIND.into(), str_arg(1).into_bytes()));
+				Json::Null
+			}
 			"hasClipboard" => json!(self.buffers.lock().unwrap().contains_key(&str_arg(1))),
 
 			// Network

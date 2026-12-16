@@ -60,10 +60,10 @@ fn parse_reply(channel: &str) -> Option<(u64, bool)> {
 impl Lifecycle {
 	/// The workbench answered on one of the reply channels. Unknown or repeated answers do nothing.
 	pub fn resolve(&self, channel: &str) {
-		if let Some((token, answer)) = parse_reply(channel) {
-			if let Some((_, tx)) = self.pending.lock().unwrap().remove(&token) {
-				let _ = tx.send(answer);
-			}
+		if let Some((token, answer)) = parse_reply(channel)
+			&& let Some((_, tx)) = self.pending.lock().unwrap().remove(&token)
+		{
+			let _ = tx.send(answer);
 		}
 	}
 

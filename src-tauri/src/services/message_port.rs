@@ -179,9 +179,11 @@ impl Drop for Port {
 	}
 }
 
+type PortMap = HashMap<(String, String), (Arc<Port>, bool)>;
+
 /// Ports the renderer opened, by (window label, nonce), until their process exits.
 #[derive(Default)]
-pub struct Ports(Mutex<HashMap<(String, String), (Arc<Port>, bool)>>);
+pub struct Ports(Mutex<PortMap>);
 
 impl Ports {
 	pub fn remove(&self, label: &str, nonce: &str) {
