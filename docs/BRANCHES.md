@@ -1,6 +1,6 @@
 # BRANCHES: who works where (Claude vs Codex)
 
-One rule set for every person and every agent. Two lines of work, never mixed.
+One rule set for every contributor and every agent. Two lines of work, never mixed.
 
 ## The branches
 
@@ -58,7 +58,7 @@ Conflicts should be rare because the task lists are disjoint. If one happens in 
 doesn't own, take the main line's version: `git checkout origin/claude/great-johnson-yfcc6q -- <file>`,
 run the gates, note it in HANDOFF.
 
-## Review merge: Codex work into the main line (Claude Opus or the owner only)
+## Review merge: Codex work into the main line (Claude Opus or the maintainer only)
 
 ```bash
 git fetch origin

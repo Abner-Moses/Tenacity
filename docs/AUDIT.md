@@ -82,7 +82,7 @@ disappear with stripping.
 
 ## Step 6 checklist
 
-The manual gate for ROADMAP Level 3 (3.11), run by hand on macOS. Tick each line when it passes.
+The manual gate for ROADMAP Level 3 (3.11), run by hand on macOS (manual checks). Tick each line when it passes.
 
 - [ ] Menus work: every workbench menu shows in the native menu bar, and a shortcut runs its command.
 - [ ] Open and save dialogs work: File > Open File…, Open Folder… and Save As… show native dialogs.
