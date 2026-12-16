@@ -60,7 +60,7 @@ Done: IPC protocol (`crates/vscode-ipc`), `vscode_hello`/`vscode_message` bridge
 and `menubar` (native macOS menu). Verified on the stripped workbench: the window opens a folder, restores
 the editor, shows the native menu bar, and the tracer log has 0 `NotImplemented` lines.
 **Gate passed 2026-12-05 (ROADMAP 2.9, by hand):** edited `/tmp/t/a.py`, saved (the line is on disk),
-quit with Cmd+Q, relaunched: `/tmp/t` reopened with `a.py`. **Next: Level 4 (ROADMAP 4.2b); Level 3 code done, manual checks pending.** 2026-12-15: the 2026-12-06 review fixes and all known errors are fixed and merged into `claude/3.10-windows` (test-node 0 failing); details in `docs/HANDOFF.md` "Now".
+quit with Cmd+Q, relaunched: `/tmp/t` reopened with `a.py`. **Next: the ROADMAP 4.6 gate (Level 4 code done 2026-12-16); Level 3 manual checks pending.** 2026-12-15: the 2026-12-06 review fixes and all known errors are fixed and merged into `claude/3.10-windows` (test-node 0 failing); details in `docs/HANDOFF.md` "Now".
 The original plan, in order. After each one, reload the window and see how far the workbench gets.
 1. `vscode:windowConfig`: build `INativeWindowConfiguration` in Rust (see the upstream
    construction in `platform/windows/electron-main/windowImpl.ts` and `windowsMainService.ts`).

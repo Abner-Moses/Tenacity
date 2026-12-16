@@ -199,9 +199,10 @@ terminal opens the folder. Tick each line there when it passes.
   Progress 2026-12-06: Rust broker (message_port.rs) and Node shim (ipc.tenacityPort.ts, 4.3) done and tested; not wired to a process yet. Framing decision: one 4-byte length-prefixed codec on every port.
 - [ ] 4.2 Extension host. Spawn bundled Node with `out/bootstrap-fork.js --type=extensionHost`, using
   named-pipe mode in `src/vs/workbench/api/node/extensionHostProcess.ts`. Framing: `src/vs/base/parts/ipc/common/ipc.net.ts`.
-  Progress 2026-12-06: 4.2a done (extensionHostStarter.rs spawns/kills Node, env cleaned); 4.2b next: register the channel in ipc.rs vscode_hello and give the host its MessagePort via the 4.3 shim.
+  Progress 2026-12-16: 4.2a and 4.2b done and reviewed (channel registered; the host claims its renderer port from `Ports` by nonce, W63). Hand check in 4.6.
 - [ ] 4.3 Shared process. Run `src/vs/code/electron-utility/sharedProcess/sharedProcessMain.ts` under Node with
   a small `process.parentPort` polyfill (W13). Done when: an extension installs from Open VSX.
+  Progress 2026-12-16: done in code and reviewed (shared_process.rs, W64: one process per app, ready timeout, restart on demand, capped). Hand check in 4.6.
 - [ ] 4.4 Pty host. Run `src/vs/platform/terminal/node/ptyHostMain.ts` under Node with the same polyfill.
   Progress 2026-12-06: done in code (child-process path, localPty bridge, restart, profiles); manual check: a terminal runs a shell.
 - [x] 4.5 File watcher. Route the universal watcher to `src-tauri/src/services/files.rs` (`notify`), see W26. Done 2026-12-06.
