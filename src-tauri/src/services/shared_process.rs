@@ -10,14 +10,14 @@
 //!   port the preload opened (message_port.rs).
 //!
 //! shortcut: no `exit` lifecycle message at quit (the shared process exits when its parent socket
-//! closes, so its `onWillShutdown` listeners do not run); a crashed shared process is not
-//! restarted (windows asking for a connection get an error).
+//! closes, so its `onWillShutdown` listeners do not run).
 
 use std::io::{BufRead, BufReader, Read};
 use std::path::{Path, PathBuf};
 use std::process::{Child, Command, Stdio};
 use std::sync::mpsc::{self, Receiver};
 use std::sync::{Arc, Mutex};
+use std::time::Duration;
 
 use serde_json::{Value, json};
 use tauri::{AppHandle, Manager};
@@ -41,6 +41,14 @@ const CONNECTIONS: [(&str, &str); 2] = [
 pub fn response_channel(request: &str) -> Option<&'static str> {
 	CONNECTIONS.iter().find(|(req, _)| *req == request).map(|(_, res)| *res)
 }
+
+/// How long a window waits for `initDone`; a process that is alive but stuck would park it forever.
+#[cfg(not(test))]
+const READY_TIMEOUT: Duration = Duration::from_secs(60);
+#[cfg(test)]
+const READY_TIMEOUT: Duration = Duration::from_millis(50);
+/// Restarts after a crash per app run (like pty_host.rs `MAX_RESTARTS`); only on demand.
+const MAX_RESTARTS: u32 = 5;
 
 #[derive(Clone, PartialEq, Debug)]
 enum Stage {
@@ -104,18 +112,49 @@ impl Running {
 	}
 }
 
+/// Waits until the stage is Ready; Failed, a closed channel and the timeout are errors.
+async fn wait_ready(mut stage: watch::Receiver<Stage>, timeout: Duration) -> Result<(), String> {
+	let stage = tokio::time::timeout(timeout, stage.wait_for(|s| matches!(s, Stage::Ready | Stage::Failed(_))))
+		.await
+		.map_err(|_| format!("The shared process was not ready after {} s", timeout.as_secs_f32()))?
+		.map_err(|_| "The shared process exited".to_owned())?
+		.clone();
+	match stage {
+		Stage::Failed(e) => Err(format!("The shared process failed: {e}")),
+		_ => Ok(()),
+	}
+}
+
+/// Counts a restart; false once `MAX_RESTARTS` are used.
+fn may_restart(restarts: &mut u32) -> bool {
+	*restarts += 1;
+	*restarts <= MAX_RESTARTS
+}
+
 #[derive(Default)]
-pub struct SharedProcess(Mutex<Option<Arc<Running>>>);
+struct Slot {
+	running: Option<Arc<Running>>,
+	restarts: u32,
+}
+
+#[derive(Default)]
+pub struct SharedProcess(Mutex<Slot>);
 
 impl SharedProcess {
-	/// Starts the shared process on the first call (upstream: when the first window asks).
+	/// Starts the shared process on the first call (upstream: when the first window asks), and
+	/// again on a request after it crashed (at most `MAX_RESTARTS` times).
 	fn running(&self, app: &AppHandle) -> Result<Arc<Running>, String> {
-		let mut running = self.0.lock().unwrap();
-		if let Some(r) = &*running {
-			return Ok(r.clone());
+		let mut slot = self.0.lock().unwrap();
+		if let Some(r) = &slot.running {
+			if !matches!(*r.stage.borrow(), Stage::Failed(_)) {
+				return Ok(r.clone());
+			}
+			if !may_restart(&mut slot.restarts) {
+				return Err("The shared process kept crashing and was not restarted".into());
+			}
 		}
 		let r = start(app).map_err(|e| format!("Cannot start the shared process: {e}"))?;
-		*running = Some(r.clone());
+		slot.running = Some(r.clone());
 		Ok(r)
 	}
 
@@ -126,11 +165,7 @@ impl SharedProcess {
 		let running = self.running(app)?;
 		// Claim first: an unclaimed port is dropped after 60 s, and starting can take longer.
 		let port = app.state::<Arc<Ports>>().claim(label, nonce).await.ok_or("the window never opened its port")?;
-		let mut stage = running.stage.clone();
-		let stage = stage.wait_for(|s| matches!(s, Stage::Ready | Stage::Failed(_))).await.map_err(|_| "The shared process exited".to_owned())?.clone();
-		if let Stage::Failed(e) = stage {
-			return Err(format!("The shared process failed: {e}"));
-		}
+		wait_ready(running.stage.clone(), READY_TIMEOUT).await?;
 		running.parent.send(port_message(Value::from(response), port.path())).map_err(|e| e.to_string())?;
 		eprintln!("Tenacity: shared process connected to {label} ({response})");
 		Ok(())
@@ -267,6 +302,25 @@ mod tests {
 		assert_eq!(stage_of(&frame(json!({ "error": "boom" }))), Some(Stage::Failed("boom".into())));
 		assert_eq!(stage_of(&frame(json!({ "warning": "slow" }))), None);
 		assert_eq!(stage_of(b"not json"), None);
+	}
+
+	#[tokio::test]
+	async fn wait_ready_times_out_when_never_ready() {
+		let (tx, rx) = watch::channel(Stage::IpcReady);
+		assert!(wait_ready(rx.clone(), READY_TIMEOUT).await.unwrap_err().contains("not ready"));
+		tx.send(Stage::Ready).unwrap();
+		assert!(wait_ready(rx.clone(), READY_TIMEOUT).await.is_ok());
+		tx.send(Stage::Failed("boom".into())).unwrap();
+		assert!(wait_ready(rx, READY_TIMEOUT).await.unwrap_err().contains("boom"));
+	}
+
+	#[test]
+	fn restarts_are_capped() {
+		let mut n = 0;
+		for _ in 0..MAX_RESTARTS {
+			assert!(may_restart(&mut n));
+		}
+		assert!(!may_restart(&mut n));
 	}
 
 	#[test]
