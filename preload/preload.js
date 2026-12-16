@@ -127,9 +127,19 @@
 		ipcRenderer,
 		ipcMessagePort: {
 			acquire(responseChannel, nonce) {
-				// Not ported: the main process brokers MessagePorts (docs/PLAN.md, step 7).
 				validateIPC(responseChannel);
-				console.warn(`[tenacity] MessagePort acquisition is not implemented (${responseChannel}, ${nonce})`);
+				// The renderer end is a DOM MessagePort; Rust (message_port.rs) bridges its bytes to a Unix socket.
+				const { port1, port2 } = new MessageChannel();
+				const fromPeer = new Channel();
+				fromPeer.onmessage = frame => port2.postMessage(new Uint8Array(frame));
+				invoke('vscode_port_open', { nonce, onMessage: fromPeer }).catch(error => console.error('[tenacity] port open:', error));
+				// shortcut: one send at a time (like `send`) keeps messages ordered.
+				let queue = Promise.resolve();
+				port2.onmessage = e => {
+					const bytes = e.data instanceof Uint8Array ? e.data : new Uint8Array(e.data);
+					queue = queue.then(() => invoke('vscode_port_send', bytes, { headers: { nonce } })).catch(error => console.error('[tenacity] port send:', error));
+				};
+				window.postMessage(nonce, '*', [port1]);
 			}
 		},
 		webFrame: {
