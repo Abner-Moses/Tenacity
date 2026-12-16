@@ -13,7 +13,8 @@
 
 /* File and folder names keep the system font (the UI font is monospace) */
 .monaco-icon-label.file-icon,
-.monaco-icon-label.folder-icon {
+.monaco-icon-label.folder-icon,
+.monaco-icon-label.rootfolder-icon {
 	font-family: -apple-system, BlinkMacSystemFont, sans-serif;
 }
 
