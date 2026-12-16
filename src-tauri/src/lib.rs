@@ -134,6 +134,7 @@ pub fn run() {
 	tauri::Builder::default()
 		.plugin(tauri_plugin_dialog::init())
 		.manage(ipc::Windows::default())
+		.manage(std::sync::Arc::new(services::message_port::Ports::default()))
 		.manage(std::sync::Arc::new(services::pty_host::Channel::new(main.app_root.clone())))
 		.manage(main)
 		// Async: on macOS a sync handler runs on the main thread, and dev loads thousands of modules.
@@ -141,7 +142,7 @@ pub fn run() {
 			let roots = roots.clone();
 			tauri::async_runtime::spawn_blocking(move || responder.respond(protocol::handle(request, &roots)));
 		})
-		.invoke_handler(tauri::generate_handler![ipc::vscode_hello, ipc::vscode_message, ipc::vscode_invoke, ipc::vscode_send])
+		.invoke_handler(tauri::generate_handler![ipc::vscode_hello, ipc::vscode_message, ipc::vscode_invoke, ipc::vscode_send, services::message_port::vscode_port_open, services::message_port::vscode_port_send])
 		.manage(services::lifecycle::Lifecycle::default())
 		.manage(services::url::Urls::default())
 		.on_window_event(|window, event| {
