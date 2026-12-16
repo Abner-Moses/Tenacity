@@ -1,0 +1,66 @@
+/*---------------------------------------------------------------------------------------------
+ *  Copyright (c) Microsoft Corporation. All rights reserved.
+ *  Licensed under the MIT License. See License.txt in the project root for license information.
+ *--------------------------------------------------------------------------------------------*/
+import { execFile } from 'node:child_process';
+import { promisify } from 'node:util';
+import { commands, ExtensionContext, window, workspace } from 'vscode';
+import { LanguageClient, TransportKind } from 'vscode-languageclient/node';
+import { findServer } from './server';
+
+const HINT_KEY = 'tenacity.clangd.hideInstallHint';
+const run = promisify(execFile);
+let client: LanguageClient | undefined;
+
+export async function activate(context: ExtensionContext): Promise<void> {
+	context.subscriptions.push(commands.registerCommand('cpp.restartServer', () => client?.restart()));
+	if (workspace.isTrusted) {
+		await start(context);
+	} else {
+		context.subscriptions.push(workspace.onDidGrantWorkspaceTrust(() => start(context)));
+	}
+}
+
+async function start(context: ExtensionContext): Promise<void> {
+	const config = workspace.getConfiguration('tenacity.clangd');
+	if (client || !config.get<boolean>('server.enable', true)) {
+		return;
+	}
+
+	const known = ['/opt/homebrew/opt/llvm/bin/clangd'];
+	try {
+		// shortcut: macOS only. Apple's command-line tools ship clangd. xcode-select -p never prompts;
+		// xcrun --find would open the install dialog on every activation when the tools are missing.
+		await run('/usr/bin/xcode-select', ['-p'], { timeout: 5000 });
+		const { stdout } = await run('/usr/bin/xcrun', ['--find', 'clangd'], { timeout: 5000 });
+		known.unshift(stdout.trim());
+	} catch {
+		// no command-line tools: fall through to Homebrew and PATH
+	}
+
+	const command = findServer(config.get<string>('server.path', ''), known, process.env.PATH);
+	if (!command) {
+		if (!context.globalState.get<boolean>(HINT_KEY)) {
+			const dontShow = "Don't show again";
+			const pick = await window.showInformationMessage('clangd was not found. Install Xcode command-line tools (`xcode-select --install`) or `brew install llvm`.', dontShow);
+			if (pick === dontShow) {
+				await context.globalState.update(HINT_KEY, true);
+			}
+		}
+		return;
+	}
+
+	client = new LanguageClient('clangd', 'clangd', {
+		command,
+		args: config.get<string[]>('server.args', []),
+		transport: TransportKind.stdio,
+		options: { cwd: workspace.workspaceFolders?.[0]?.uri.fsPath },
+	}, {
+		documentSelector: ['c', 'cpp', 'objective-c', 'objective-cpp'].map(language => ({ scheme: 'file', language })),
+	});
+	await client.start();
+}
+
+export async function deactivate(): Promise<void> {
+	await client?.stop();
+}
