@@ -158,6 +158,11 @@
 	color: inherit;
 }
 
+/* Icons use the icon colour, except on items that paint their own background. */
+.monaco-workbench .part.statusbar > .items-container > .statusbar-item:not(.has-background-color):not(.warning-kind):not(.error-kind):not(.prominent-kind):not(.remote-kind):not(.offline-kind) span.codicon {
+	color: var(--vscode-icon-foreground);
+}
+
 .monaco-workbench .part.statusbar > .items-container > .statusbar-item a:active:not(.disabled) {
 	outline: 1px solid var(--vscode-contrastActiveBorder) !important;
 	outline-offset: -1px;
