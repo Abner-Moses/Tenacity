@@ -53,7 +53,12 @@ fn node_arch() -> &'static str {
 /// Opens a new workbench window on `folder` (a folder or `.code-workspace` file, or none for an
 /// empty window) and returns its label. Safe from any thread: the window is built on the main thread.
 pub fn open_window(app: &AppHandle, folder: Option<PathBuf>) -> tauri::Result<String> {
-	let (label, id) = app.state::<ipc::Windows>().add(folder);
+	open_window_with(app, folder, Vec::new())
+}
+
+/// Like `open_window`, and the window opens `files` (`IPath`s) at startup.
+pub fn open_window_with(app: &AppHandle, folder: Option<PathBuf>, files: Vec<serde_json::Value>) -> tauri::Result<String> {
+	let (label, id) = app.state::<ipc::Windows>().add(folder, files);
 	let main = app.state::<window_config::Main>();
 	let url = format!("vscode-file://vscode-app{}", main.workbench_html().display()).parse().map_err(tauri::Error::InvalidUrl)?;
 	let preload = PRELOAD.replace("__TENACITY_BOOT__", &boot_info(&main.app_root).to_string());
@@ -89,9 +94,28 @@ pub fn open_window(app: &AppHandle, folder: Option<PathBuf>) -> tauri::Result<St
 
 /// Like upstream: a folder already open in a window focuses that window, else it opens in a new one.
 pub fn open_folder(app: &AppHandle, folder: PathBuf) -> tauri::Result<()> {
-	match app.state::<ipc::Windows>().with_folder(&folder) {
-		Some(label) => focus(app, &label),
-		None => open_window(app, Some(folder)).map(drop),
+	open_launch(app, window_config::Launch { folder: Some(folder), files: Vec::new() })
+}
+
+/// A command line from this or a second launch: the folder as in `open_folder`, its files in that window; without a
+/// folder, files open in the focused window.
+fn open_launch(app: &AppHandle, launch: window_config::Launch) -> tauri::Result<()> {
+	let windows = app.state::<ipc::Windows>();
+	let Some(folder) = launch.folder else {
+		return match (launch.files.is_empty(), windows.focused()) {
+			(false, _) => Ok(windows.send_focused(&services::native_host::ipaths_event(launch.files))),
+			(true, Some(label)) => focus(app, &label),
+			(true, None) => Ok(()),
+		};
+	};
+	match windows.with_folder(&folder) {
+		Some(label) => {
+			if !launch.files.is_empty() {
+				windows.send_to(&label, &services::native_host::ipaths_event(launch.files));
+			}
+			focus(app, &label)
+		}
+		None => open_window_with(app, Some(folder), launch.files).map(drop),
 	}
 }
 
@@ -111,14 +135,14 @@ pub fn run() {
 	}
 	let root = app_root();
 	let main = window_config::Main::new(root.clone()).expect("user data folder is writable");
-	let folder = window_config::startup_folder().expect("current folder is readable");
+	let launch = window_config::parse_args(std::env::args().skip(1)).expect("current folder is readable");
 	// shortcut: macOS only (Unix socket). A second launch hands its folder to the running app.
 	let socket = main.user_data_dir.join("tenacity.sock");
 	// If the socket can't be bound (e.g. path over the 104-byte sun_path limit), run without single-instance.
 	let listener = match launch::claim(&socket) {
 		Ok(launch::Claim::First(listener)) => Some(listener),
 		Ok(launch::Claim::Running(stream)) => {
-			if let Err(e) = launch::send(stream, folder.as_deref()) {
+			if let Err(e) = launch::send(stream, &launch) {
 				eprintln!("tenacity: cannot hand the folder to the running app: {e}");
 				std::process::exit(1);
 			}
@@ -166,16 +190,12 @@ pub fn run() {
 			app.manage(services::native_host::NativeHost::new(app.handle().clone()));
 			app.manage(services::menubar::Menubar::new(app.handle().clone()));
 			app.on_menu_event(|app, event| app.state::<std::sync::Arc<services::menubar::Menubar>>().on_click(event.id().as_ref()));
-			open_window(app.handle(), folder)?;
+			open_window_with(app.handle(), launch.folder, launch.files)?;
 			let handle = app.handle().clone();
 			if let Some(listener) = listener {
-				launch::serve(listener, move |folder| {
+				launch::serve(listener, move |launch| {
 					// Upstream: a folder opens in a new window (or focuses the window that has it open); none focuses the last window.
-					let result = match folder {
-						Some(folder) => open_folder(&handle, folder),
-						None => handle.state::<ipc::Windows>().focused().map_or(Ok(()), |label| focus(&handle, &label)),
-					};
-					if let Err(e) = result {
+					if let Err(e) = open_launch(&handle, launch) {
 						eprintln!("Tenacity: cannot open the launched folder: {e}");
 					}
 				});

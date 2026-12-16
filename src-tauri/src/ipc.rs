@@ -23,6 +23,8 @@ struct Window {
 	id: u32,
 	/// The folder or `.code-workspace` file open in this window, if any.
 	folder: Option<PathBuf>,
+	/// `IPath`s the window opens at startup (`filesToOpenOrCreate`), taken by its first `vscode:windowConfig`.
+	files: Vec<serde_json::Value>,
 	/// How main sends named events to the window (set by each `vscode:hello`).
 	channel: Option<Channel<InvokeResponseBody>>,
 	server: Option<Arc<ChannelServer>>,
@@ -49,12 +51,12 @@ pub struct Windows(Mutex<Registry>);
 
 impl Windows {
 	/// Registers a new window showing `folder`; returns its Tauri label (`window-<id>`) and id.
-	pub fn add(&self, folder: Option<PathBuf>) -> (String, u32) {
+	pub fn add(&self, folder: Option<PathBuf>, files: Vec<serde_json::Value>) -> (String, u32) {
 		let mut r = self.0.lock().unwrap();
 		r.last_id += 1;
 		let id = r.last_id;
 		let label = format!("window-{id}");
-		r.by_label.insert(label.clone(), Window { id, folder, channel: None, server: None });
+		r.by_label.insert(label.clone(), Window { id, folder, files, channel: None, server: None });
 		(label, id)
 	}
 
@@ -88,6 +90,10 @@ impl Windows {
 
 	pub fn folder(&self, label: &str) -> Option<PathBuf> {
 		self.0.lock().unwrap().by_label.get(label).and_then(|w| w.folder.clone())
+	}
+
+	pub fn take_files(&self, label: &str) -> Vec<serde_json::Value> {
+		self.0.lock().unwrap().by_label.get_mut(label).map(|w| std::mem::take(&mut w.files)).unwrap_or_default()
 	}
 
 	pub fn set_folder(&self, label: &str, folder: Option<PathBuf>) {
@@ -221,7 +227,7 @@ pub async fn vscode_invoke(window: WebviewWindow, main: State<'_, Main>, windows
 		"vscode:windowConfig" => {
 			let id = windows.id(window.label()).ok_or_else(|| format!("unknown window '{}'", window.label()))?;
 			let folder = windows.folder(window.label());
-			Ok(main.window_config(id, folder.as_deref(), window.theme().map_err(|e| e.to_string())? == tauri::Theme::Dark))
+			Ok(main.window_config(id, folder.as_deref(), windows.take_files(window.label()), window.theme().map_err(|e| e.to_string())? == tauri::Theme::Dark))
 		}
 		"vscode:fetchShellEnv" => Ok(serde_json::to_value(tauri::async_runtime::spawn_blocking(crate::shell_env::get).await.map_err(|e| e.to_string())?).unwrap()),
 		_ => Err(format!("Tenacity: IPC channel '{channel}' is not implemented yet")),
@@ -260,8 +266,8 @@ mod tests {
 	#[test]
 	fn windows_add_numbers_from_one() {
 		let w = Windows::default();
-		assert_eq!(w.add(None), ("window-1".to_owned(), 1));
-		assert_eq!(w.add(None), ("window-2".to_owned(), 2));
+		assert_eq!(w.add(None, Vec::new()), ("window-1".to_owned(), 1));
+		assert_eq!(w.add(None, Vec::new()), ("window-2".to_owned(), 2));
 		assert_eq!(w.id("window-1"), Some(1));
 		assert_eq!(w.label(2).as_deref(), Some("window-2"));
 		assert_eq!(w.id("nope"), None);
@@ -271,19 +277,19 @@ mod tests {
 	#[test]
 	fn ids_are_never_reused() {
 		let w = Windows::default();
-		w.add(None);
-		let (b, _) = w.add(None);
+		w.add(None, Vec::new());
+		let (b, _) = w.add(None, Vec::new());
 		w.remove(&b);
-		assert_eq!(w.add(None).1, 3);
+		assert_eq!(w.add(None, Vec::new()).1, 3);
 	}
 
 	#[test]
 	fn labels_are_unique() {
 		let w = Windows::default();
-		let (a, _) = w.add(None);
-		let (b, _) = w.add(None);
+		let (a, _) = w.add(None, Vec::new());
+		let (b, _) = w.add(None, Vec::new());
 		w.remove(&b);
-		let (c, _) = w.add(None);
+		let (c, _) = w.add(None, Vec::new());
 		assert_ne!(a, c);
 		assert_ne!(b, c);
 		assert_eq!(w.labels(), [a, c]);
@@ -293,8 +299,8 @@ mod tests {
 	#[test]
 	fn windows_own_their_folders() {
 		let w = Windows::default();
-		let (a, _) = w.add(Some("/a".into()));
-		let (b, _) = w.add(None);
+		let (a, _) = w.add(Some("/a".into()), Vec::new());
+		let (b, _) = w.add(None, Vec::new());
 		assert_eq!(w.folder(&a), Some("/a".into()));
 		assert_eq!(w.folder(&b), None);
 		w.set_folder(&b, Some("/b".into()));
@@ -307,7 +313,7 @@ mod tests {
 	#[test]
 	fn remove_drops_entry() {
 		let w = Windows::default();
-		let (a, _) = w.add(None);
+		let (a, _) = w.add(None, Vec::new());
 		w.set_focused(&a);
 		w.remove(&a);
 		assert_eq!(w.id(&a), None);
@@ -318,8 +324,8 @@ mod tests {
 	#[test]
 	fn send_focused_picks_focused_window() {
 		let w = Windows::default();
-		let (a, _) = w.add(None);
-		let (b, _) = w.add(None);
+		let (a, _) = w.add(None, Vec::new());
+		let (b, _) = w.add(None, Vec::new());
 		let (ca, seen_a) = recorder();
 		let (cb, seen_b) = recorder();
 		w.connect(&a, ca, None);
