@@ -125,10 +125,30 @@ overrides:
   node-forge: ^1.4.1
   vite@>=8.0.0 <8.1.6: ^8.1.6
   proxy-addr: ^2.0.8
-  cross-spawn: ^7.1.1
+  npm-run-all2>cross-spawn: ^7.1.1
+  '@malept/cross-spawn-promise>cross-spawn': ^7.1.1
   body-parser@>=2.0.0 <2.4.0: ^2.4.0
   '@modelcontextprotocol/sdk': ^1.32.0
   ws@>=8.0.0 <8.23.0: ^8.23.0
+  micromatch@<4.0.8: ^4.0.8
+  '@octokit/request@<8.4.1': ^8.4.1
+  '@octokit/request-error@<5.1.1': ^5.1.1
+  hono: ^4.13.16
+  '@hono/node-server': ^2.1.3
+  ip-address@<10.7.4: ^10.7.4
+  fast-uri@<3.1.9: ^3.1.9
+  qs@<6.16.1: ^6.16.1
+  terser@<5.51.3: ^5.51.3
+  fast-xml-parser@<5.12.1: ^5.12.1
+  css-what@<8.1.0: ^8.1.0
+  katex@<0.18.2: ^0.18.2
+  diff@<8.0.3: ^8.0.3
+  serialize-javascript@<7.1.3: ^7.1.3
+  semver@>=7.0.0 <7.8.6: ^7.8.6
+  semver@>=6.0.0 <6.3.2: ^6.3.2
+  semver@<5.7.3: ^5.7.3
+  minimatch@>=7.0.0 <11.0.10: ^11.0.10
+  glob@>=9.0.0 <14.0.6: ^14.0.6
   axios>follow-redirects: ^1.16.2
   chrome-remote-interface>ws: ^7.5.14
   '@vscode/sqlite3>tar': ^8.0.2
