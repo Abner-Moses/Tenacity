@@ -154,13 +154,13 @@ fn send(channel: Option<Channel<InvokeResponseBody>>, event: &serde_json::Value)
 	}
 }
 
+// Tauri injects each `State` as its own argument, so the count is fixed by the services.
+#[allow(clippy::too_many_arguments)]
 #[tauri::command]
 pub fn vscode_hello(window: WebviewWindow, windows: State<'_, Windows>, main: State<'_, Main>, native_host: State<'_, Arc<NativeHost>>, menubar: State<'_, Arc<Menubar>>, pty: State<'_, Arc<crate::services::pty_host::Channel>>, ports: State<'_, Arc<crate::services::message_port::Ports>>, on_message: Channel<InvokeResponseBody>) -> Result<(), String> {
 	windows.id(window.label()).ok_or_else(|| format!("unknown window '{}'", window.label()))?;
 	let ctx = format!("window:{}", window.label());
-	let runtime = match tauri::async_runtime::handle() {
-		tauri::async_runtime::RuntimeHandle::Tokio(handle) => handle,
-	};
+	let tauri::async_runtime::RuntimeHandle::Tokio(runtime) = tauri::async_runtime::handle();
 	let channel = on_message.clone();
 	// A new page is not ready until it calls `nativeHost.notifyReady`.
 	window.state::<crate::services::lifecycle::Lifecycle>().reset(window.label());

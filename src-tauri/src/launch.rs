@@ -52,10 +52,10 @@ pub fn serve(listener: UnixListener, on_message: impl Fn(Option<PathBuf>) + Send
 			// A client that never writes must not block every later launch.
 			let _ = stream.set_read_timeout(Some(std::time::Duration::from_secs(5)));
 			let mut line = String::new();
-			if BufReader::new(stream).read_line(&mut line).is_ok() {
-				if let Some(folder) = parse(&line) {
-					on_message(folder);
-				}
+			if BufReader::new(stream).read_line(&mut line).is_ok()
+				&& let Some(folder) = parse(&line)
+			{
+				on_message(folder);
 			}
 		}
 	});

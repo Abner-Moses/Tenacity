@@ -172,9 +172,11 @@ struct Client {
 	state: Mutex<State>,
 }
 
+type OnExit = Box<dyn FnOnce(&Arc<Client>, i32) + Send>;
+
 impl Client {
 	/// `on_exit` runs on the reader thread once the child is gone and reaped, with its exit code.
-	fn connect(mut host: PtyHost, on_exit: Box<dyn FnOnce(&Arc<Client>, i32) + Send>) -> Arc<Client> {
+	fn connect(mut host: PtyHost, on_exit: OnExit) -> Arc<Client> {
 		let receiver = host.receiver.take().expect("receiver not taken yet");
 		let client = Arc::new(Client { host: Mutex::new(host), next_id: AtomicI32::new(1), state: Mutex::new(State { outbox: Some(Vec::new()), ..State::default() }) });
 		let reader = client.clone();

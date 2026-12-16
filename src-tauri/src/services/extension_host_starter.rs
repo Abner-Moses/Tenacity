@@ -26,9 +26,11 @@ use super::node::{DANGEROUS_ENV, node_path};
 
 const EVENTS: [&str; 4] = ["onDynamicStdout", "onDynamicStderr", "onDynamicMessage", "onDynamicExit"];
 
+type ListenerMap = HashMap<(&'static str, String), Vec<UnboundedSender<Value>>>;
+
 /// Event subscribers by (event, extension host id).
 #[derive(Default)]
-struct Listeners(Mutex<HashMap<(&'static str, String), Vec<UnboundedSender<Value>>>>);
+struct Listeners(Mutex<ListenerMap>);
 
 impl Listeners {
 	fn emit(&self, event: &'static str, id: &str, value: Value) {

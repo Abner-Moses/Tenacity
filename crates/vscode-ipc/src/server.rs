@@ -138,7 +138,10 @@ impl ChannelServer {
 		let body = Value::decode(&mut reader)?;
 		match header.first().and_then(Value::as_int) {
 			Some(200) => return Ok(()),
-			Some(201..=204) => return Ok(self.on_response(Response::from_parts(header, body)?)),
+			Some(201..=204) => {
+				self.on_response(Response::from_parts(header, body)?);
+				return Ok(());
+			}
 			_ => {}
 		}
 		match Request::from_parts(header, body)? {

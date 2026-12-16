@@ -34,10 +34,11 @@ pub fn open_urls(app: &AppHandle, urls: &[Url]) {
 	let windows = app.state::<Windows>();
 	let mut folders = folders.into_iter();
 	// Cold start only: the startup window is the only one and its workbench has not connected yet.
-	if windows.count() == 1 && !windows.connected() {
-		if let Some(label) = windows.focused().filter(|l| windows.folder(l).is_none()) {
-			windows.set_folder(&label, folders.next());
-		}
+	if windows.count() == 1
+		&& !windows.connected()
+		&& let Some(label) = windows.focused().filter(|l| windows.folder(l).is_none())
+	{
+		windows.set_folder(&label, folders.next());
 	}
 	for folder in folders {
 		if let Err(e) = crate::open_folder(app, folder) {
