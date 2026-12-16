@@ -732,6 +732,12 @@ importers:
         specifier: ^10.8.2
         version: 10.8.2
 
+  extensions/cpp:
+    dependencies:
+      vscode-languageclient:
+        specifier: ^11.0.0
+        version: 11.0.0
+
   extensions/css-language-features:
     dependencies:
       vscode-languageclient:
@@ -1252,6 +1258,12 @@ importers:
       sinon:
         specifier: ^12.0.1
         version: 12.0.1
+
+  extensions/python:
+    dependencies:
+      vscode-languageclient:
+        specifier: ^11.0.0
+        version: 11.0.0
 
   extensions/references-view:
     devDependencies:
