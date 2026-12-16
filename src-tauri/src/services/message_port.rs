@@ -350,6 +350,8 @@ mod tests {
 		assert!(ports.get("w", "n-2").is_none(), "unclaimed port dropped");
 		assert!(ports.get("w", "n-1").is_some(), "claimed port kept");
 		drop(claimed);
+		ports.remove("w", "n-1");
+		std::fs::remove_dir_all(dir).unwrap();
 	}
 
 	#[test]

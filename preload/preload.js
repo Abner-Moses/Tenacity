@@ -132,9 +132,8 @@
 				const { port1, port2 } = new MessageChannel();
 				const fromPeer = new Channel();
 				fromPeer.onmessage = frame => {
-					// An empty frame means the Rust side closed: close both DOM ends so the workbench sees the port die.
+					// An empty frame means the Rust side closed: stop sending to a closed port.
 					if (frame.byteLength === 0) {
-						port1.close();
 						port2.close();
 						return;
 					}

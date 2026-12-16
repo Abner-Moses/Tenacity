@@ -396,6 +396,7 @@ mod tests {
 		assert!(started.into_json()["pid"].as_u64().unwrap() > 0);
 		channel.call("", "waitForExit", Value::Array(vec![Value::String("1".into()), Value::Int(10_000)])).await.unwrap();
 		assert_ne!(next(&mut exit).await.into_json()["code"], 0);
+		let _ = std::fs::remove_dir_all(&channel.user_data);
 	}
 
 	#[tokio::test]
@@ -406,12 +407,14 @@ mod tests {
 		let channel = Channel::new(PathBuf::new(), file.clone(), "w".into(), Arc::default());
 		channel.call("", "createExtensionHost", Value::Array(vec![])).await.unwrap();
 		let (tx, _rx) = std::sync::mpsc::channel();
-		let port = message_port::open(&std::env::temp_dir().join(format!("tn-exthost-{}", std::process::id())), tx).unwrap();
+		let dir = std::env::temp_dir().join(format!("tn-exthost-fail-{}", std::process::id()));
+		let port = message_port::open(&dir, tx).unwrap();
 		channel.ports.insert_for_test("w", "n-1", port);
 		let opts = json!({ "env": {}, "responseNonce": "n-1" });
 		let started = channel.call("", "start", Value::Array(vec![Value::String("1".into()), Value::Object(opts)])).await;
 		assert!(started.is_err());
 		assert!(channel.ports.claim("w", "n-1").await.is_none(), "port removed");
 		std::fs::remove_file(file).unwrap();
+		let _ = std::fs::remove_dir_all(dir);
 	}
 }
