@@ -44,6 +44,7 @@ export const workspaceMembers = [
 	'extensions/php-language-features',
 	'extensions/python',
 	'extensions/references-view',
+	'extensions/rust',
 	'extensions/search-result',
 	'extensions/terminal-suggest',
 	'extensions/typescript-language-features',

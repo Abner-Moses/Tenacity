@@ -8,7 +8,15 @@
   "engines": {
     "vscode": "*"
   },
+  "main": "./out/rustMain",
+  "activationEvents": [
+    "onLanguage:rust",
+    "workspaceContains:**/Cargo.toml"
+  ],
   "scripts": {
+    "compile": "gulp compile-extension:rust",
+    "watch": "gulp watch-extension:rust",
+    "test": "node --test src/test/*.test.ts",
     "update-grammar": "node ./build/update-grammar.mjs"
   },
   "categories": ["Programming Languages"],
@@ -32,10 +40,56 @@
         "path": "./syntaxes/rust.tmLanguage.json",
         "scopeName": "source.rust"
       }
-    ]
+    ],
+    "commands": [
+      {
+        "command": "rust.restartServer",
+        "title": "%command.restartServer%",
+        "category": "Rust"
+      }
+    ],
+    "configuration": {
+      "title": "Rust",
+      "properties": {
+        "tenacity.rust.server.enable": {
+          "type": "boolean",
+          "default": true,
+          "description": "%config.server.enable%"
+        },
+        "tenacity.rust.server.path": {
+          "type": "string",
+          "default": "",
+          "scope": "machine",
+          "markdownDescription": "%config.server.path%"
+        },
+        "tenacity.rust.server.args": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "default": [],
+          "scope": "machine",
+          "description": "%config.server.args%"
+        }
+      }
+    }
   },
   "repository": {
     "type": "git",
     "url": "https://github.com/microsoft/vscode.git"
+  },
+  "dependencies": {
+    "vscode-languageclient": "^11.0.0"
+  },
+  "capabilities": {
+    "virtualWorkspaces": false,
+    "untrustedWorkspaces": {
+      "supported": "limited",
+      "description": "%capabilities.untrustedWorkspaces.description%",
+      "restrictedConfigurations": [
+        "tenacity.rust.server.path",
+        "tenacity.rust.server.args"
+      ]
+    }
   }
 }
