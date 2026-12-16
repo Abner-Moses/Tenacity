@@ -9,18 +9,30 @@ import { LanguageClient, TransportKind } from 'vscode-languageclient/node';
 import { findServer } from './server';
 
 const HINT_KEY = 'tenacity.clangd.hideInstallHint';
+const run = promisify(execFile);
 let client: LanguageClient | undefined;
 
 export async function activate(context: ExtensionContext): Promise<void> {
+	context.subscriptions.push(commands.registerCommand('cpp.restartServer', () => client?.restart()));
+	if (workspace.isTrusted) {
+		await start(context);
+	} else {
+		context.subscriptions.push(workspace.onDidGrantWorkspaceTrust(() => start(context)));
+	}
+}
+
+async function start(context: ExtensionContext): Promise<void> {
 	const config = workspace.getConfiguration('tenacity.clangd');
-	if (!config.get<boolean>('server.enable', true)) {
+	if (client || !config.get<boolean>('server.enable', true)) {
 		return;
 	}
 
-	// shortcut: macOS only, Apple's command-line tools ship clangd; ask xcrun where it is
 	const known = ['/opt/homebrew/opt/llvm/bin/clangd'];
 	try {
-		const { stdout } = await promisify(execFile)('/usr/bin/xcrun', ['--find', 'clangd']);
+		// shortcut: macOS only. Apple's command-line tools ship clangd. xcode-select -p never prompts;
+		// xcrun --find would open the install dialog on every activation when the tools are missing.
+		await run('/usr/bin/xcode-select', ['-p'], { timeout: 5000 });
+		const { stdout } = await run('/usr/bin/xcrun', ['--find', 'clangd'], { timeout: 5000 });
 		known.unshift(stdout.trim());
 	} catch {
 		// no command-line tools: fall through to Homebrew and PATH
@@ -46,7 +58,6 @@ export async function activate(context: ExtensionContext): Promise<void> {
 	}, {
 		documentSelector: ['c', 'cpp', 'objective-c', 'objective-cpp'].map(language => ({ scheme: 'file', language })),
 	});
-	context.subscriptions.push(commands.registerCommand('tenacity.clangd.restart', () => client?.restart()));
 	await client.start();
 }
 

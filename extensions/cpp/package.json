@@ -13,6 +13,16 @@
     "onLanguage:objective-cpp",
     "workspaceContains:**/compile_commands.json"
   ],
+  "capabilities": {
+    "untrustedWorkspaces": {
+      "supported": "limited",
+      "description": "%capabilities.untrustedWorkspaces.description%",
+      "restrictedConfigurations": [
+        "tenacity.clangd.server.path",
+        "tenacity.clangd.server.args"
+      ]
+    }
+  },
   "engines": {
     "vscode": "*"
   },
@@ -22,9 +32,7 @@
     "watch": "pnpm exec gulp watch-extension:cpp",
     "test": "node --test src/test/*.test.ts"
   },
-  "categories": [
-    "Programming Languages"
-  ],
+  "categories": ["Programming Languages"],
   "contributes": {
     "languages": [
       {
@@ -124,15 +132,15 @@
       }
     ],
     "problemMatchers": [
-      {
-        "name": "nvcc",
-        "owner": "cuda-cpp",
-        "fileLocation": [
-          "relative",
-          "${workspaceFolder}"
-        ],
-        "pattern": "$nvcc-location"
-      }
+        {
+            "name": "nvcc",
+            "owner": "cuda-cpp",
+            "fileLocation": [
+                "relative",
+                "${workspaceFolder}"
+            ],
+            "pattern": "$nvcc-location"
+        }
     ],
     "snippets": [
       {
@@ -150,13 +158,13 @@
         "tenacity.clangd.server.enable": {
           "type": "boolean",
           "default": true,
-          "description": "Start the clangd language server for C, C++ and Objective-C files."
+          "description": "%config.server.enable%"
         },
         "tenacity.clangd.server.path": {
           "type": "string",
           "default": "",
           "scope": "machine",
-          "description": "Absolute path to the clangd executable. Empty: look in the Xcode command-line tools, Homebrew llvm, then PATH."
+          "markdownDescription": "%config.server.path%"
         },
         "tenacity.clangd.server.args": {
           "type": "array",
@@ -165,14 +173,14 @@
           },
           "default": [],
           "scope": "machine",
-          "description": "Extra arguments passed to clangd."
+          "description": "%config.server.args%"
         }
       }
     },
     "commands": [
       {
-        "command": "tenacity.clangd.restart",
-        "title": "Restart Language Server",
+        "command": "cpp.restartServer",
+        "title": "%command.restartServer%",
         "category": "clangd"
       }
     ]
