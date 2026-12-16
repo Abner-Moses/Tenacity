@@ -216,10 +216,21 @@ impl Channel {
 		}
 		let nonce = opts["responseNonce"].as_str().filter(|n| message_port::valid_nonce(n)).ok_or_else(|| CallError::message("Extension host start needs a valid responseNonce"))?.to_string();
 		let renderer_port = ports.claim(&label, &nonce).await.ok_or_else(|| CallError::message("The window did not open the extension host's MessagePort"))?;
+		// A failed start must not leave the claimed port registered.
+		let started = Self::launch(&inner, &app_root, &user_data, &label, &ports, &id, &opts, &nonce, renderer_port);
+		if started.is_err() {
+			ports.remove(&label, &nonce);
+		}
+		started
+	}
+
+	#[allow(clippy::too_many_arguments)]
+	fn launch(inner: &Inner, app_root: &Path, user_data: &Path, label: &str, ports: &Arc<Ports>, id: &str, opts: &serde_json::Value, nonce: &str, renderer_port: Arc<message_port::Port>) -> Result<Value, CallError> {
 		// The host connects to this socket (its `process.parentPort`); it carries the renderer port's path, once.
 		// Closing it (when the host is gone) is also what ends a host whose app died.
+		// The receiver is dropped: nothing ever sends on the parent port from the host.
 		let (unused, _) = std::sync::mpsc::channel();
-		let parent = message_port::open(&user_data, unused).map_err(|e| CallError::message(format!("Cannot start extension host: {e}")))?;
+		let parent = message_port::open(user_data, unused).map_err(|e| CallError::message(format!("Cannot start extension host: {e}")))?;
 		parent.send(parent_message(renderer_port.path())).map_err(|e| CallError::message(format!("Cannot start extension host: {e}")))?;
 		// Only what the workbench passes (null/undefined = not set); never our own environment.
 		let mut env: Vec<(String, String)> =
@@ -236,14 +247,14 @@ impl Channel {
 			"--skipWorkspaceStorageLock".into(),
 		]);
 		let on_exit = {
-			let (ports, label, nonce) = (ports.clone(), label.clone(), nonce.clone());
+			let (ports, label, nonce) = (ports.clone(), label.to_owned(), nonce.to_owned());
 			// Holds the parent socket (and the renderer port) open exactly as long as the host runs.
 			Box::new(move || {
 				ports.remove(&label, &nonce);
 				drop((parent, renderer_port));
 			})
 		};
-		let pid = inner.spawn(&id, &node_path(), &args, &env, on_exit).map_err(|e| CallError::message(format!("Cannot start extension host: {e}")))?;
+		let pid = inner.spawn(id, &node_path(), &args, &env, on_exit).map_err(|e| CallError::message(format!("Cannot start extension host: {e}")))?;
 		Ok(Value::Object(json!({ "pid": pid })))
 	}
 }
