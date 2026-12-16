@@ -12,8 +12,10 @@ only as a rare highlight; gradients only for a few special effects. Slogan: **Ta
   the workbench progress bar. Nowhere else.
 - Slogan "Take control" replaces "Editing evolved" (Welcome page subtitle) and appears in the About dialog.
 - **The logo / app icon does not change** (`src-tauri/icons/`, any logo SVG).
-- Fonts: sans-serif only. UI stays Apple's system font (SF Pro). The editor and terminal default to
-  SF Mono via WebKit's `ui-monospace` (no font files added: the repo stays small).
+- Fonts (owner decision 2026-12-16): the editor/terminal font is unchanged from upstream (Menlo on
+  macOS). JetBrains Mono (OFL, Regular + Bold WOFF2, family `Tenacity Brand`) is used for branding
+  text only: the Welcome title, "Take control" subtitle and section headings. Everyday UI keeps the
+  system font (SF Pro).
 
 ## Palette (builder may tune for contrast)
 - Terracotta orange `#D97757` (primary accent), deep terracotta `#A8543A` (button background, white text >= 4.5:1),
