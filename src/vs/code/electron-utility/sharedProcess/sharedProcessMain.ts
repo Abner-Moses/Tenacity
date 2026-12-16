@@ -257,7 +257,7 @@ class SharedProcessMain extends Disposable implements IClientConnectionFilter {
 
 		// Request
 		const networkLogger = this._register(loggerService.createLogger(`network-shared`, { name: localize('networkk', "Network"), group: sharedLogGroup }));
-		// shortcut: Node's http stack, not Electron's `net` (no Chromium network stack: no system proxy/cert store); docs/WORKAROUNDS.md W64.
+		// shortcut: Node's http stack, not Electron's `net`: no macOS system proxy/PAC or proxy-auth prompt; uses http.proxy or HTTP(S)_PROXY/NO_PROXY (docs/WORKAROUNDS.md W64).
 		const requestService = new RequestService('local', configurationService, environmentService, this._register(new LogService(networkLogger)));
 		services.set(IRequestService, requestService);
 

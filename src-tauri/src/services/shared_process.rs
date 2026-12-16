@@ -124,12 +124,13 @@ impl SharedProcess {
 	/// window's preload opened (message_port.rs), with `response` as payload like upstream.
 	async fn connect_window(&self, app: &AppHandle, label: &str, nonce: &str, response: &str) -> Result<(), String> {
 		let running = self.running(app)?;
+		// Claim first: an unclaimed port is dropped after 60 s, and starting can take longer.
+		let port = app.state::<Arc<Ports>>().claim(label, nonce).await.ok_or("the window never opened its port")?;
 		let mut stage = running.stage.clone();
 		let stage = stage.wait_for(|s| matches!(s, Stage::Ready | Stage::Failed(_))).await.map_err(|_| "The shared process exited".to_owned())?.clone();
 		if let Stage::Failed(e) = stage {
 			return Err(format!("The shared process failed: {e}"));
 		}
-		let port = app.state::<Arc<Ports>>().claim(label, nonce).await.ok_or("the window never opened its port")?;
 		running.parent.send(port_message(Value::from(response), port.path())).map_err(|e| e.to_string())?;
 		eprintln!("Tenacity: shared process connected to {label} ({response})");
 		Ok(())
@@ -190,17 +191,23 @@ fn start(app: &AppHandle) -> std::io::Result<Arc<Running>> {
 	let app = app.clone();
 	let weak = Arc::downgrade(&running);
 	std::thread::spawn(move || {
+		let mut failed = false;
 		for frame in from_child {
 			match stage_of(&frame) {
 				Some(Stage::IpcReady) => {
 					let _ = stage_tx.send(Stage::IpcReady);
-					if let Some(r) = weak.upgrade() {
-						serve_main(&app, &r);
+					if let Some(r) = weak.upgrade()
+						&& let Err(e) = serve_main(&app, &r)
+					{
+						// Windows waiting for Ready get this error instead of hanging.
+						failed = true;
+						let _ = stage_tx.send(Stage::Failed(e));
 					}
 				}
-				Some(stage) => {
+				Some(stage) if !failed => {
 					let _ = stage_tx.send(stage);
 				}
+				Some(_) => {}
 				None => eprintln!("[sharedProcess] {}", String::from_utf8_lossy(&frame)),
 			}
 		}
@@ -212,12 +219,9 @@ fn start(app: &AppHandle) -> std::io::Result<Arc<Running>> {
 
 /// Upstream `sharedProcessClient`: the main process connects as client `main` and registers the
 /// channels the shared process calls through `mainProcessService`.
-fn serve_main(app: &AppHandle, running: &Running) {
+fn serve_main(app: &AppHandle, running: &Running) -> Result<(), String> {
 	let main = app.state::<Main>();
-	let (port, frames) = match running.connect(None) {
-		Ok(p) => p,
-		Err(e) => return eprintln!("Tenacity: cannot connect to the shared process: {e}"),
-	};
+	let (port, frames) = running.connect(None).map_err(|e| format!("cannot connect as main: {e}"))?;
 	let port = Arc::new(port);
 	// An IPC client sends its context first; `ChannelServer::new` then sends its Initialize.
 	let mut ctx = Vec::new();
@@ -241,6 +245,7 @@ fn serve_main(app: &AppHandle, running: &Running) {
 		}
 		drop(port);
 	});
+	Ok(())
 }
 
 #[cfg(test)]
