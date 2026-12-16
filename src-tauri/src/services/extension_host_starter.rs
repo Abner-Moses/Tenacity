@@ -192,6 +192,13 @@ impl Drop for Inner {
 }
 
 /// The parent-port message that gives the host its port (`ports` are socket paths, see `ipc.tenacityPort.ts`).
+/// Where the Python extension finds the bundled Ruff and ty: `<repo>/.build/tools` in dev
+/// (scripts/fetch-python-tools.mjs), `<Resources>/tools` in a bundle. Unset when neither exists.
+/// shortcut: the bundle path assumes app_root is `<Resources>/app`; verify when Level 8 packaging lands.
+fn tools_dir(app_root: &Path) -> Option<PathBuf> {
+	[app_root.join(".build/tools"), app_root.join("../tools")].into_iter().find(|p| p.is_dir()).and_then(|p| p.canonicalize().ok())
+}
+
 fn parent_message(port_path: &Path) -> Vec<u8> {
 	json!({ "data": null, "ports": [port_path] }).to_string().into_bytes()
 }
@@ -242,6 +249,9 @@ impl Channel {
 		env.push(("VSCODE_TENACITY_PARENT_PORT".into(), parent.path().to_string_lossy().into_owned()));
 		env.push(("VSCODE_ESM_ENTRYPOINT".into(), "vs/workbench/api/node/extensionHostProcess".into()));
 		env.push(("VSCODE_HANDLES_UNCAUGHT_ERRORS".into(), "true".into()));
+		if let Some(tools) = tools_dir(app_root) {
+			env.push(("TENACITY_TOOLS_DIR".into(), tools.to_string_lossy().into_owned()));
+		}
 		let mut args: Vec<String> = opts["execArgv"].as_array().into_iter().flatten().filter_map(|v| v.as_str().map(String::from)).collect();
 		args.extend([
 			app_root.join("out/bootstrap-fork.js").to_string_lossy().into_owned(),
@@ -331,6 +341,16 @@ mod tests {
 	fn test_channel() -> Channel {
 		let dir = std::env::temp_dir().join(format!("tn-exthost-{}", std::process::id()));
 		Channel::new(PathBuf::new(), dir, "w".into(), Arc::default())
+	}
+
+	#[test]
+	fn tools_dir_is_found_only_when_it_exists() {
+		let root = std::env::temp_dir().join(format!("tn-tools-{}", std::process::id()));
+		std::fs::create_dir_all(&root).unwrap();
+		assert_eq!(tools_dir(&root), None);
+		std::fs::create_dir_all(root.join(".build/tools")).unwrap();
+		assert_eq!(tools_dir(&root), Some(root.join(".build/tools").canonicalize().unwrap()));
+		std::fs::remove_dir_all(&root).unwrap();
 	}
 
 	#[test]
