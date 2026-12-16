@@ -2,7 +2,9 @@
 //! "Main-process services: upstream → Rust"). Each keeps upstream's channel, command and event
 //! names, argument and return shapes, and error names.
 
+pub mod extension_host_debug;
 pub mod extension_host_starter;
+pub mod external_terminal;
 pub mod files;
 pub mod keyboard_layout;
 pub mod lifecycle;
