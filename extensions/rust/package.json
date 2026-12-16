@@ -79,7 +79,7 @@
     "url": "https://github.com/microsoft/vscode.git"
   },
   "dependencies": {
-    "vscode-languageclient": "^11.0.0"
+    "vscode-languageclient": "^12.0.0"
   },
   "capabilities": {
     "virtualWorkspaces": false,
