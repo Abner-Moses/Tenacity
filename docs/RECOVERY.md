@@ -3,17 +3,17 @@
 Goal: no agent mistake, however large, costs more than re-running the work. Every reviewed good
 state is tagged; every agent commit is labelled; nothing is ever force-pushed.
 
-## What protects us
+## Safeguards
 
 | Rail | How |
 |---|---|
-| Safe tags | `safe/<date>-<who>` marks a state a strong reviewer (Claude Opus or the owner) checked, all gates green. First: `safe/2026-12-02-opus` (`f1317079`). List: `git tag -l 'safe/*'`. Only Claude Opus or the owner creates `safe/` tags. |
+| Safe tags | `safe/<date>-<who>` marks a state a strong reviewer (a Claude Opus session or the project maintainer) checked, all gates green. First: `safe/2026-12-02-opus` (`f1317079`). List: `git tag -l 'safe/*'`. Only a Claude Opus session or the maintainer creates `safe/` tags. |
 | Session tags | Codex tags the branch **before** each session: `git tag codex/start/<YYYY-MM-DD-HHMM> && git push origin --tags`. |
 | Labelled commits | Codex commits start with `[codex]`; the body names the model that wrote the change (`model: gpt-6.1-terra`). Find them: `git log --oneline --grep='^\[codex\]'`. |
 | Gates per commit | A commit is only made after all four gates pass, so every commit is a usable restore point. |
 | Never rewrite history | No `push --force`, no `reset --hard` on the shared branch, no rebase of pushed commits. Fixes are new commits or `git revert`. |
 | WIP on branches | Unfinished work lives on `wip/<item>` branches, never on the main branch. |
-| Owner action (recommended) | On GitHub, protect `claude/great-johnson-yfcc6q`: block force-pushes and deletion (Settings → Branches). |
+| Branch protection (recommended) | On GitHub, protect `claude/great-johnson-yfcc6q`: block force-pushes and deletion (Settings → Branches). |
 
 ## Level 1: one bad commit
 
@@ -44,7 +44,7 @@ git cherry-pick <sha>          # one at a time, oldest first; run the gates afte
                                # skip any commit that fails the gates or that review rejects
 git push origin recovery/<date>
 ```
-Then Claude Opus or the owner compares `recovery/<date>` with the shared branch, and the owner decides
+Then a Claude Opus session or the maintainer compares `recovery/<date>` with the shared branch and decides
 whether `recovery/<date>` becomes the work branch (then update the branch name in CLAUDE.md, AGENTS.md
 and HANDOFF.md in one commit). The old branch stays as history; never delete it.
 
@@ -63,4 +63,4 @@ CLAUDE.md as the test instead of typecheck.
 1. HANDOFF.md "Log": what went wrong, which commits, which level you used.
 2. If a rule would have prevented it, add that rule to AGENTS.md (Codex) or CLAUDE.md (Claude).
    Add rules only for mistakes that actually happened.
-3. Ask Claude Opus or the owner for a new `safe/` tag once the result is reviewed.
+3. Ask a Claude Opus session or the maintainer for a new `safe/` tag once the result is reviewed.

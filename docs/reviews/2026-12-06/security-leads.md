@@ -1,6 +1,6 @@
 # Security audit leads not yet checked (2026-12-06)
 
-These come from the coverage critic of the Cloudflare `security-audit` skill run. The run was stopped for the usage limit. Each lead is an area that no audit unit has checked yet. They are not confirmed findings.
+These come from the coverage critic of the Cloudflare `security-audit` skill run. The run stopped before finishing. Each lead is an area that no audit unit has checked yet. They are not confirmed findings.
 
 1. **Lifecycle veto tokens** (`ipc.rs` `vscode_send`, `lifecycle.rs` resolve/parse_reply).
    - `vscode_send` doesn't know which window sent a message.

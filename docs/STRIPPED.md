@@ -1,6 +1,6 @@
 # Strip checklist
 
-The owner wants a stripped, essential IDE: no AI, no Microsoft cloud services, none of the
+The goal is a stripped, essential IDE: no AI, no Microsoft cloud services, none of the
 extras listed below. **Remove = delete code**, then fix every compile error by deleting the code
 that depended on it (see CLAUDE.md rule 3). Tick items as they land, with the commit.
 
@@ -71,7 +71,7 @@ then run `pnpm run typecheck-client` and work through the errors. Most of the co
       downloaded at build time, not cloud services. Proposed: keep `js-debug` (it's the JS/TS
       debugger) and drop the other two.
 
-## 3. Other removals the owner chose
+## 3. Other removals
 - [x] Integrated browser: `platform/browserView`, `workbench/services/browserView`, `workbench/contrib/browserView`,
       `platform/webContentExtractor`, `extensions/simple-browser`.
 - [x] Screenshot tool: `workbench/contrib/screenshotTool`.
@@ -102,7 +102,7 @@ then run `pnpm run typecheck-client` and work through the errors. Most of the co
 
 ## Strip progress log
 
-Committed with the owner's "Pre Weekly" commit (35d3afc0). Helper approach: delete folders, drop import lines whose target file is gone,
+Group 1 landed in commit 35d3afc0. Helper approach: delete folders, drop import lines whose target file is gone,
 then fix `pnpm run typecheck-client` errors by deleting the dependent code.
 
 - 2026-12-01: Group 1 (AI) in `src/`: deleted all listed AI folders plus extra AI code: `platform/{artifactIntegrations,customizationMarketplace,sandbox,networkFilter}`,
@@ -132,13 +132,13 @@ then fix `pnpm run typecheck-client` errors by deleting the dependent code.
 - 2026-12-02: Process explorer deleted (`contrib/processExplorer`, `platform/process`, `services/process`) plus its main-process channel in `code/electron-main/app.ts`. Gates green as above.
 - 2026-12-02: deleted Settings Sync + Cloud Changes (9411f9e6), dataChannel/share/meteredConnection/emergencyAlert and the
   Electron update services (6d30077b), process explorer (ba5a7edc); each commit passed all four gates. Telemetry/experiments
-  is half done on branch `wip/telemetry-strip` (~10 typecheck errors). Cost: ~80k Sonnet tokens per item.
+  is half done on branch `wip/telemetry-strip` (~10 typecheck errors).
 - 2026-12-05: Level 1 finished on `claude/L1-strip-finish`, merged into `claude/great-johnson-yfcc6q`: telemetry/experiments/surveys/workspace tags
   (9b1cab4b), default account + managed-settings UI (0c55ab98), policy implementations + `@vscode/policy-watcher` (fce79080), 1DS deps
   (90254167, c8ee972c), remote UI (3e63c6aa), update UI reduced (0f69af51, e906c0f2). Groups 1-3 are done except the open boxes above
   (extension API inert namespaces, `chat.*` settings, `@microsoft/copilot-sdk`, which need a check); group 4 is per-channel work.
   Gates: typecheck 0, layers OK, compile OK, test-node only the 14 Gallery failures, cargo test 19 passed.
-- 2026-12-05 (owner's request "delete all dead code"): Settings Sync leftovers `isMachineScoped`, `SETTINGS_SYNC`,
+- 2026-12-05 (dead-code cleanup): Settings Sync leftovers `isMachineScoped`, `SETTINGS_SYNC`,
   `--do-not-sync`, `settingsSyncOptions` (23e98cd6); extensions grunt, gulp, jake, hlsl, shaderlab, razor, pug,
   groovy, julia, clojure, fsharp, vb, coffeescript (62d5b03a); Markdown rich-link cards + `linkPresentation` API
   (d7683bd1; commit-link opening kept, 11a317a2); `policiesData`, `FilePolicyService`, agents stubs,
