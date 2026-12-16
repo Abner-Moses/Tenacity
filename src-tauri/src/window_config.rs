@@ -126,11 +126,24 @@ impl Main {
 	}
 }
 
-/// What the command line asks for: a folder or `.code-workspace` file, and files (`IPath`s) to open in it.
+/// What the command line asks for: a folder or `.code-workspace` file, and files to open in it.
 #[derive(Debug, Default, PartialEq)]
 pub struct Launch {
 	pub folder: Option<PathBuf>,
-	pub files: Vec<Value>,
+	pub files: Vec<FileArg>,
+}
+
+/// A file from the command line with its `--goto` (line, column).
+#[derive(Debug, PartialEq)]
+pub struct FileArg {
+	pub path: PathBuf,
+	pub selection: Option<(u32, u32)>,
+}
+
+impl Launch {
+	pub fn ipaths(&self) -> Vec<Value> {
+		self.files.iter().map(|f| path_to_open(&f.path, f.selection)).collect()
+	}
 }
 
 /// `tenacity [--goto] [<folder|workspace>] [<file>...]`, like upstream's `windowsMainService`: an existing directory
@@ -144,10 +157,10 @@ pub fn parse_args(args: impl IntoIterator<Item = String>) -> std::io::Result<Lau
 	for arg in args.iter().filter(|a| !a.starts_with('-')) {
 		let (path, selection) = split_goto(arg, goto);
 		let path = absolute_folder(path)?;
-		if path.is_dir() || path.extension().is_some_and(|e| e == "code-workspace") {
+		if path.is_dir() || path.is_file() && path.extension().is_some_and(|e| e == "code-workspace") {
 			launch.folder.get_or_insert(path);
 		} else {
-			launch.files.push(path_to_open(&path, selection));
+			launch.files.push(FileArg { path, selection });
 		}
 	}
 	Ok(launch)
@@ -175,11 +188,11 @@ fn split_goto(arg: &str, goto: bool) -> (&str, Option<(u32, u32)>) {
 	}
 }
 
-/// `IPath` of a file to open: `{ fileUri, selection? }`.
+/// `IPath` of a file to open: `{ fileUri, options?: { selection } }` (`pathsToEditors` reads only `options`).
 pub fn path_to_open(path: &Path, selection: Option<(u32, u32)>) -> Value {
 	let mut ipath = json!({ "fileUri": file_uri(path) });
-	if let Some((line, column)) = selection {
-		ipath["selection"] = json!({ "startLineNumber": line, "startColumn": column });
+	if let Some((line, column)) = selection.filter(|(line, _)| *line > 0) {
+		ipath["options"] = json!({ "selection": { "startLineNumber": line, "startColumn": column.max(1) } });
 	}
 	ipath
 }
@@ -325,9 +338,12 @@ mod tests {
 		let missing = dir.join("new.txt");
 		let got = args(&["-n", "", &d, f, missing.to_str().unwrap(), "/x/w.code-workspace"]);
 		assert_eq!(got.folder, Some(dir.clone()));
-		assert_eq!(got.files, vec![path_to_open(&file, None), path_to_open(&missing, None)]);
+		assert_eq!(got.ipaths(), vec![path_to_open(&file, None), path_to_open(&missing, None), path_to_open(Path::new("/x/w.code-workspace"), None)]);
+		let ws = dir.join("w.code-workspace");
+		std::fs::write(&ws, "").unwrap();
+		assert_eq!(args(&[ws.to_str().unwrap(), &d]).folder, Some(ws));
 		assert_eq!(args(&[f]).folder, None);
-		assert_eq!(args(&["/x/w.code-workspace", &d]).folder, Some(PathBuf::from("/x/w.code-workspace")));
+		assert_eq!(args(&["/x/w.code-workspace"]).folder, None);
 		assert_eq!(args(&[]), Launch::default());
 		std::fs::remove_dir_all(dir).unwrap();
 	}
@@ -339,8 +355,9 @@ mod tests {
 		assert_eq!(split_goto("/x/a.ts:12:3", false), ("/x/a.ts:12:3", None));
 		assert_eq!(split_goto("/x/a.ts", true), ("/x/a.ts", None));
 		assert_eq!(split_goto("/x/a.ts:b", true), ("/x/a.ts:b", None));
-		let sel = path_to_open(Path::new("/x/a.ts"), Some((12, 3)))["selection"].clone();
+		let sel = path_to_open(Path::new("/x/a.ts"), Some((12, 3)))["options"]["selection"].clone();
 		assert_eq!(sel, json!({ "startLineNumber": 12, "startColumn": 3 }));
+		assert!(path_to_open(Path::new("/x/a.ts"), Some((0, 3))).get("options").is_none());
 	}
 
 	#[test]

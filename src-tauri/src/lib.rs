@@ -101,21 +101,25 @@ pub fn open_folder(app: &AppHandle, folder: PathBuf) -> tauri::Result<()> {
 /// folder, files open in the focused window.
 fn open_launch(app: &AppHandle, launch: window_config::Launch) -> tauri::Result<()> {
 	let windows = app.state::<ipc::Windows>();
+	let files = launch.ipaths();
 	let Some(folder) = launch.folder else {
 		return match (launch.files.is_empty(), windows.focused()) {
-			(false, _) => Ok(windows.send_focused(&services::native_host::ipaths_event(launch.files))),
+			// shortcut: a window that has not connected yet drops the event; fine for a window the user already sees.
+			(false, Some(_)) => Ok(windows.send_focused(&services::native_host::ipaths_event(files))),
+			// No window (the app keeps running on macOS): open an empty one with the files.
+			(false, None) => open_window_with(app, None, files).map(drop),
 			(true, Some(label)) => focus(app, &label),
 			(true, None) => Ok(()),
 		};
 	};
 	match windows.with_folder(&folder) {
 		Some(label) => {
-			if !launch.files.is_empty() {
-				windows.send_to(&label, &services::native_host::ipaths_event(launch.files));
+			if !files.is_empty() {
+				windows.send_to(&label, &services::native_host::ipaths_event(files));
 			}
 			focus(app, &label)
 		}
-		None => open_window_with(app, Some(folder), launch.files).map(drop),
+		None => open_window_with(app, Some(folder), files).map(drop),
 	}
 }
 
@@ -190,7 +194,7 @@ pub fn run() {
 			app.manage(services::native_host::NativeHost::new(app.handle().clone()));
 			app.manage(services::menubar::Menubar::new(app.handle().clone()));
 			app.on_menu_event(|app, event| app.state::<std::sync::Arc<services::menubar::Menubar>>().on_click(event.id().as_ref()));
-			open_window_with(app.handle(), launch.folder, launch.files)?;
+			open_window_with(app.handle(), launch.folder.clone(), launch.ipaths())?;
 			let handle = app.handle().clone();
 			if let Some(listener) = listener {
 				launch::serve(listener, move |launch| {
