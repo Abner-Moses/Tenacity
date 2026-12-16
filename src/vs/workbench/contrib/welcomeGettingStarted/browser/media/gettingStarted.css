@@ -77,6 +77,7 @@
 }
 
 .monaco-workbench:not(.hc-black):not(.hc-light) .part.editor > .content .gettingStartedContainer .product-name {
+	font-family: 'Tenacity Brand', var(--monaco-monospace-font), monospace;
 	background: linear-gradient(90deg, #D97757, #C25B4A);
 	-webkit-background-clip: text;
 	background-clip: text;
@@ -86,6 +87,7 @@
 }
 
 .monaco-workbench .part.editor > .content .gettingStartedContainer .subtitle {
+	font-family: 'Tenacity Brand', var(--monaco-monospace-font), monospace;
 	margin-top: .6em;
 	font-size: 2em;
 	display: block;
@@ -94,6 +96,10 @@
 .monaco-workbench.hc-black .part.editor > .content .gettingStartedContainer .subtitle,
 .monaco-workbench.hc-light .part.editor > .content .gettingStartedContainer .subtitle {
 	font-weight: 200;
+}
+
+.monaco-workbench .part.editor > .content .gettingStartedContainer .index-list > h2 {
+	font-family: 'Tenacity Brand', var(--monaco-monospace-font), monospace;
 }
 
 .monaco-workbench .part.editor > .content .gettingStartedContainer h2 {

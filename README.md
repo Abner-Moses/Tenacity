@@ -29,3 +29,5 @@ Details: [`CLAUDE.md`](CLAUDE.md) and [`docs/`](docs/).
 Tenacity OSS is based on Code - OSS by Microsoft, licensed under the MIT License
 ([source](https://github.com/microsoft/vscode)). Copyright (c) Microsoft Corporation. See
 [`LICENSE.txt`](LICENSE.txt) and [`ThirdPartyNotices.txt`](ThirdPartyNotices.txt).
+
+JetBrains Mono font © JetBrains, SIL Open Font License 1.1 (src/vs/workbench/browser/media/fonts/jetbrains-mono/OFL.txt)
