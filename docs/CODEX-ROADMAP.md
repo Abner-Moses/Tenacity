@@ -12,7 +12,7 @@ ROADMAP box, then the next item. If blocked: follow the loop breaker in AGENTS.m
 
 Suggested model per item (see AGENTS.md "Model routing"): **driver** = the model the main session
 runs; **delegate** = a subagent from `.codex/agents/`. Split each item over several small subagents
-(one sub-task each) so no single context grows large (owner's rule, AGENTS.md "Model routing").
+(one sub-task each) so no single context grows large (AGENTS.md "Model routing").
 
 ## Part A: finish the strip (ROADMAP 1.4–1.5)
 
@@ -44,7 +44,7 @@ runs; **delegate** = a subagent from `.codex/agents/`. Split each item over seve
 - [x] (not needed: Part A was done by Claude and reviewed by the lead, 2026-12-05) **C7 Review checkpoint.** Run `reviewer` (gpt-6.1-sol, high effort) over
   `git log codex/start/<first tag of Part A>..HEAD`: "for each commit, list behaviour of KEPT features
   that the diff removed or changed". Fix real findings in new commits. Done when: findings are fixed
-  or written in HANDOFF "Open questions". Then ask the owner/Claude for a `safe/` tag.
+  or written in HANDOFF "Open questions". Then ask Claude or the project lead for a `safe/` tag.
 
 ## Part B: contained Rust channel ports (ROADMAP Level 3 items Claude doesn't need first)
 
@@ -58,7 +58,7 @@ argument and return shapes, error names. One unit test per non-trivial function.
   `'encryption'` as a main-process remote service), interface `src/vs/platform/encryption/common/encryptionService.ts`,
   implementation `src/vs/platform/encryption/electron-main/encryptionMainService.ts`, registration
   `src/vs/code/electron-main/app.ts` (~line 1299). Rust: `src-tauri/src/services/encryption.rs`
-  using the macOS Keychain via the `keyring` crate (ask the owner before adding the dependency:
+  using the macOS Keychain via the `keyring` crate (confirm the dependency with the project lead first:
   write it in HANDOFF "Open questions" and skip to C9 if no answer is recorded in DECISIONS.md).
   Done when: `encrypt` then `decrypt` round-trips in a unit test; `isEncryptionAvailable` returns true
   on macOS; registered in `src-tauri/src/ipc.rs` → `vscode_hello`.
@@ -73,5 +73,5 @@ argument and return shapes, error names. One unit test per non-trivial function.
 
 ## Adding items
 
-Only Claude (Opus) or the owner adds items here, after the matching ROADMAP item has exact files and a
+Only Claude (Opus) or the project lead adds items here, after the matching ROADMAP item has exact files and a
 "Done when". Codex may propose items in HANDOFF "Noticed", not add them.

@@ -5,9 +5,9 @@ in order. Never start a level before the level above it passes its gate. Do one 
 In that same commit, tick the checkbox here and update `docs/PLAN.md`. Run each verify command
 and read its output before you tick a box.
 
-**How the work is staffed:** see CLAUDE.md "Team model": the lead hires 5–10 agents at once
-(developers, juniors, writers, testers, senior reviewers on Opus 5.5), each on its own task in its own
-git worktree, and merges each branch after a senior review.
+**How the work is staffed:** see CLAUDE.md "Team model": the lead splits the work into small tasks
+(developers, juniors, writers, testers, senior reviewers on Opus 5.5), each run in its own git
+worktree, and merges each branch after a senior review.
 
 **Each item is a brief.** An agent reads only its item text and the files the item names. When you
 finish an item, rewrite the next one so it holds: goal, files to read (with line ranges), files to edit,
@@ -52,7 +52,7 @@ sources leaves `out/` with broken imports. The app then shows an empty window.
   `chat`, `lm`, `ai`, `speech` and `interactive` stay as objects. Models, participants and registrations
   return no-op disposables. Done when: the file has no imports of deleted files, and 1.2 still passes.
 - [x] 1.4 (done 2026-12-05, by Claude: 9b1cab4b, 0c55ab98, fce79080, 90254167, c8ee972c) Finish STRIPPED.md group 2. Do these sub-items **in this order, one commit each**
-  (`strip: remove <sub-item>`), all four gates green before each commit. Each costs ~80k Sonnet tokens.
+  (`strip: remove <sub-item>`), all four gates green before each commit.
   Already done: Settings Sync, Cloud Changes, dataChannel/share/meteredConnection/emergencyAlert.
   - [x] 1.4a (→ Codex C1) **Telemetry and experiments.** Half-done on branch `wip/telemetry-strip`:
     `git fetch origin wip/telemetry-strip && git stash apply FETCH_HEAD`, then `pnpm run typecheck-client`.
@@ -119,11 +119,6 @@ sources leaves `out/` with broken imports. The app then shows an empty window.
   then `git merge wip/strip`. Run the gates 1.7 to 1.10 again on the merged tree. Then `git push`.
   Done when: all four gates pass on `claude/great-johnson-yfcc6q` and the push succeeds.
 
-**Token actuals, Level 1 remainder + step 4 (2026-12-05, subagent tokens):** 1.4a 93k, 1.4b 170k (incl. test
-restore), 1.4c 104k, 1.5a 85k, 1.5b 68k (estimate was ~80k each); dev-folder rename 69k; branding 88k;
-Haiku juniors ~55-70k each; scout 59k; testers ~59k each; senior review 33k; writers ~70k.
-Total about 1.3M subagent tokens.
-
 ## Level 2: Make the workbench appear (PLAN step 5, tracer bullet)
 
 Gate for step 5, after the strip: open a folder, edit a file, save, reload. The window restores the same state.
@@ -158,7 +153,7 @@ what the log names, repeat. Read the first `[renderer] ...` line first.
 - [ ] 2.8 Port `extensionHostStarter` (this is PLAN step 7 work, so only start it after Level 4 is planned).
   Upstream: `src/vs/platform/extensions/electron-main/extensionHostStarter.ts`. Rust target:
   `src-tauri/src/services/ext_host.rs`. Done when: the extension host starts (see Level 4).
-- [x] 2.9 Gate for Level 2 (passed 2026-12-05, owner by hand: save on disk, reopen restores `a.py`) (manual: needs a person, or Accessibility permission for the terminal so
+- [x] 2.9 Gate for Level 2 (passed 2026-12-05, by hand: save on disk, reopen restores `a.py`) (manual: needs a person, or Accessibility permission for the terminal so
   `osascript` may send keystrokes; without it osascript fails with error 1002).
   Goal: prove the window keeps its state across a restart.
   Commands: `pnpm run compile` (only if `src/` changed), `cargo build -p tenacity`,
@@ -180,22 +175,22 @@ folders, quitting with unsaved changes asks first, reopening restores the sessio
 terminal opens the folder. Tick each line there when it passes.
 
 - [x] 3.1 (done 2026-12-05, W38) Finish `nativeHost` dialogs: `showMessageBox`, `showOpenDialog`, `showSaveDialog`, `pick*AndOpen`.
-  Use `tauri-plugin-dialog` (owner's decision, 2026-12-05; it uses `rfd` underneath).
+  Use `tauri-plugin-dialog` (decision 2026-12-05; it uses `rfd` underneath).
   Done when: opening a file from the File menu shows a native dialog and returns a path.
-- [x] 3.2 (code done 2026-12-05, W39; owner check pending in AUDIT Step 6 checklist) Native menu. Done when: each menu entry from the workbench appears, and one shortcut runs its command.
-- [x] 3.3 (code done 2026-12-05, W41; owner check pending in AUDIT Step 6 checklist) Recent folders. Done when: a folder opened once appears under File > Open Recent after restart.
-- [x] 3.4 (code done 2026-12-05, W40; owner check pending in AUDIT Step 6 checklist) Hot exit and backups (upstream `backupMainService.ts`). Done when: an unsaved edit survives a quit and restart.
-- [x] 3.5 (code done 2026-12-05, W42; owner check pending in AUDIT Step 6 checklist) Quit and close veto (upstream `lifecycleMainService.ts`). Done when: quitting with unsaved changes asks first.
+- [x] 3.2 (code done 2026-12-05, W39; manual check pending in AUDIT Step 6 checklist) Native menu. Done when: each menu entry from the workbench appears, and one shortcut runs its command.
+- [x] 3.3 (code done 2026-12-05, W41; manual check pending in AUDIT Step 6 checklist) Recent folders. Done when: a folder opened once appears under File > Open Recent after restart.
+- [x] 3.4 (code done 2026-12-05, W40; manual check pending in AUDIT Step 6 checklist) Hot exit and backups (upstream `backupMainService.ts`). Done when: an unsaved edit survives a quit and restart.
+- [x] 3.5 (code done 2026-12-05, W42; manual check pending in AUDIT Step 6 checklist) Quit and close veto (upstream `lifecycleMainService.ts`). Done when: quitting with unsaved changes asks first.
 - [ ] 3.6 (→ Codex C8) Keychain: `encryption` channel with the `keyring` crate (`src-tauri/src/services/encryption.rs`).
   Done when: a stored secret reads back after restart.
-- [x] 3.7 (code done 2026-12-06, W43, W44; owner check pending) `tenacity` shell command (`launch` channel). Done when: `tenacity .` in a terminal opens this folder
+- [x] 3.7 (code done 2026-12-06, W43, W44; manual check pending) `tenacity` shell command (`launch` channel). Done when: `tenacity .` in a terminal opens this folder
   in the running app.
-- [x] 3.8 (code done 2026-12-06, W46, W47; test after Level 8) `tenacity://` URLs (`url` channel). Done when: `open "tenacity://..."` in a terminal reaches the app. Test by hand after Level 8 packaging (owner, 2026-12-05).
-- [x] 3.9 (code done 2026-12-06, W45; test after Level 8) Finder open-file events. Done when: a file dropped on the app icon opens in the app. Test by hand after Level 8 packaging (owner, 2026-12-05).
-- [x] 3.10 Multiple windows. Remove the "window id 1" shortcut (W24 in `docs/WORKAROUNDS.md`) and update the row. Done 2026-12-06 (code, reviewed); owner hand checks are in docs/HANDOFF.md.
+- [x] 3.8 (code done 2026-12-06, W46, W47; test after Level 8) `tenacity://` URLs (`url` channel). Done when: `open "tenacity://..."` in a terminal reaches the app. Test by hand after Level 8 packaging (decision 2026-12-05).
+- [x] 3.9 (code done 2026-12-06, W45; test after Level 8) Finder open-file events. Done when: a file dropped on the app icon opens in the app. Test by hand after Level 8 packaging (decision 2026-12-05).
+- [x] 3.10 Multiple windows. Remove the "window id 1" shortcut (W24 in `docs/WORKAROUNDS.md`) and update the row. Done 2026-12-06 (code, reviewed); manual checks are in docs/HANDOFF.md.
   Done when: File > New Window opens a second window, and each window has its own folder.
 - [ ] 3.11 Gate: run the "Step 6 checklist" in `docs/AUDIT.md`. All items pass.
-- [x] 3.12 Broadcast onDidChangeStorage to the other windows (W52). Done 2026-12-15 (`claude/fix-storage`); owner check: two windows, change a setting-backed storage value in one (e.g. toggle the sidebar or open a view), the other sees it without reload.
+- [x] 3.12 Broadcast onDidChangeStorage to the other windows (W52). Done 2026-12-15 (`claude/fix-storage`); manual check: two windows, change a setting-backed storage value in one (e.g. toggle the sidebar or open a view), the other sees it without reload.
 
 ## Level 4: Node processes (PLAN step 7)
 
@@ -208,13 +203,13 @@ terminal opens the folder. Tick each line there when it passes.
 - [ ] 4.3 Shared process. Run `src/vs/code/electron-utility/sharedProcess/sharedProcessMain.ts` under Node with
   a small `process.parentPort` polyfill (W13). Done when: an extension installs from Open VSX.
 - [ ] 4.4 Pty host. Run `src/vs/platform/terminal/node/ptyHostMain.ts` under Node with the same polyfill.
-  Progress 2026-12-06: done in code (child-process path, localPty bridge, restart, profiles); owner checks that a terminal runs a shell.
+  Progress 2026-12-06: done in code (child-process path, localPty bridge, restart, profiles); manual check: a terminal runs a shell.
 - [x] 4.5 File watcher. Route the universal watcher to `src-tauri/src/services/files.rs` (`notify`), see W26. Done 2026-12-06.
 - [ ] 4.6 Gate: built-in git, TypeScript and JSON extensions activate; the terminal runs a shell; an extension
   installs from Open VSX.
-- [ ] 4.7 New built-in language extensions (owner, 2026-12-05): Python (Ruff + ty, `docs/PYTHON.md`), Rust
-  (rust-analyzer), C/C++ (clangd), more as the owner names them. Start only after 4.6 passes (they run in the
-  extension host). Ask the owner for the list and order first; write one brief per language.
+- [ ] 4.7 New built-in language extensions (decision 2026-12-05): Python (Ruff + ty, `docs/PYTHON.md`), Rust
+  (rust-analyzer), C/C++ (clangd), more as requested. Start only after 4.6 passes (they run in the
+  extension host). Confirm the list and order with the project lead first; write one brief per language.
 
 ## Level 5: Webviews (PLAN step 8)
 
@@ -239,7 +234,7 @@ terminal opens the folder. Tick each line there when it passes.
 - [ ] 8.2 Run `cargo tauri build`. Done when: `Tenacity OSS.app` and a `.dmg` are produced.
   Then run the 3.8 and 3.9 manual checks on the built .app (`open "tenacity://..."`, drop a file on the Dock icon).
 - [ ] 8.3 Gate: CI produces a `.dmg` that launches on a clean Mac and passes the Level 3 checklist. Code signing
-  and notarization wait for the owner's Apple Developer ID.
+  and notarization wait for an Apple Developer ID.
 
 ## Level 9: Branding leftovers (PLAN step 4)
 
@@ -259,7 +254,7 @@ terminal opens the folder. Tick each line there when it passes.
 - Never commit a failing tree to `claude/great-johnson-yfcc6q`. Use a `wip/...` branch for unfinished work.
 - Update the docs (`docs/PLAN.md`, `docs/WORKAROUNDS.md`, CLAUDE.md status) in the same commit as the change.
 - Never edit `LICENSE.txt` or `ThirdPartyNotices.txt`.
-- If `docs/DECISIONS.md` does not cover a choice, ask the owner. Do not decide.
+- If `docs/DECISIONS.md` does not cover a choice, ask the project lead. Do not decide.
 - macOS only for now. Do not write Windows or Linux code paths.
 
 ## When you are stuck
@@ -268,4 +263,4 @@ terminal opens the folder. Tick each line there when it passes.
 - Grep upstream for the channel or command name, for example `grep -rn "<name>" src/vs/platform`.
 - Check `docs/WORKAROUNDS.md` and the "Gotchas already found" section of CLAUDE.md.
 - Never paper over an error with a stub that fakes success. The only exception is the inert `vscode.chat` / `vscode.lm` namespaces.
-- Ask the owner when a choice is not in `docs/DECISIONS.md`.
+- Ask the project lead when a choice is not in `docs/DECISIONS.md`.
