@@ -16,11 +16,10 @@
   "scripts": {
     "compile": "gulp compile-extension:rust",
     "watch": "gulp watch-extension:rust",
+    "test": "node --test src/test/*.test.ts",
     "update-grammar": "node ./build/update-grammar.mjs"
   },
-  "categories": [
-    "Programming Languages"
-  ],
+  "categories": ["Programming Languages"],
   "contributes": {
     "languages": [
       {

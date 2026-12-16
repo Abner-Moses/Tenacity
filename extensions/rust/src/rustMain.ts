@@ -13,15 +13,24 @@ const dontShowKey = 'rust.dontShowServerMissing';
 let client: LanguageClient | undefined;
 
 function rustupWhich(): Promise<string | undefined | null> {
-	// rustup is only asked if it is on PATH; any failure just means "not found here".
-	const onPath = (process.env.PATH ?? '').split(path.delimiter).some(dir => dir && isExecutable(path.join(dir, 'rustup')));
-	if (!onPath) {
+	// rustup is only asked if it is on PATH or in ~/.cargo/bin; any failure just means "not found here".
+	const dirs = [...(process.env.PATH ?? '').split(path.delimiter), path.join(os.homedir(), '.cargo', 'bin')];
+	const rustup = dirs.map(dir => dir && path.join(dir, 'rustup')).find(f => f && isExecutable(f));
+	if (!rustup) {
 		return Promise.resolve(null);
 	}
-	return new Promise(resolve => execFile('rustup', ['which', 'rust-analyzer'], (err, stdout) => resolve(err ? undefined : stdout.trim() || undefined)));
+	return new Promise(resolve => execFile(rustup, ['which', 'rust-analyzer'], { timeout: 5000 }, (err, stdout) => resolve(err ? undefined : stdout.trim() || undefined)));
 }
 
+// start/stop run one at a time, so a restart during a start can't leave two clients.
+let queue: Promise<unknown> = Promise.resolve();
+const serial = (f: () => Promise<void>): Promise<void> => (queue = queue.then(f, f)) as Promise<void>;
+
 async function start(context: vscode.ExtensionContext): Promise<void> {
+	// rust-analyzer runs cargo, build scripts and proc macros from the folder: only in trusted workspaces.
+	if (client || !vscode.workspace.isTrusted) {
+		return;
+	}
 	const config = vscode.workspace.getConfiguration('tenacity.rust');
 	if (!config.get<boolean>('server.enable', true)) {
 		return;
@@ -60,13 +69,13 @@ async function stop(): Promise<void> {
 }
 
 export async function activate(context: vscode.ExtensionContext): Promise<void> {
-	context.subscriptions.push(vscode.commands.registerCommand('rust.restartServer', async () => {
-		await stop();
-		await start(context);
-	}));
-	await start(context);
+	context.subscriptions.push(
+		vscode.commands.registerCommand('rust.restartServer', () => serial(async () => { await stop(); await start(context); })),
+		vscode.workspace.onDidGrantWorkspaceTrust(() => serial(() => start(context))),
+	);
+	await serial(() => start(context));
 }
 
 export function deactivate(): Promise<void> {
-	return stop();
+	return serial(stop);
 }
