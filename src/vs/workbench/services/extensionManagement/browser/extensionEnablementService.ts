@@ -479,7 +479,8 @@ export class ExtensionEnablementService extends Disposable implements IWorkbench
 			return false;
 		}
 
-		if (this.contextService.isInsideWorkspace(extension.location)) {
+		// Built-in extensions ship with the app: a workspace that contains the app folder (e.g. this repo) must not disable them.
+		if (extension.type === ExtensionType.User && this.contextService.isInsideWorkspace(extension.location)) {
 			return true;
 		}
 
