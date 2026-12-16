@@ -118,3 +118,8 @@
 .monaco-workbench.context-menu-visible .explorer-folders-view.highlight .monaco-list-row {
 	outline: none !important;
 }
+
+/* The single-folder header shows the folder name: system font like other folder names */
+.pane:has(> .pane-body .explorer-folders-view) > .pane-header .title {
+	font-family: -apple-system, BlinkMacSystemFont, sans-serif;
+}

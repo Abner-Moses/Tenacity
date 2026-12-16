@@ -84,9 +84,8 @@
 	-webkit-text-fill-color: transparent;
 	color: transparent;
 	width: fit-content;
-	/* background-clip:text paints only inside the box: room for descenders (y, g) */
-	padding-bottom: 0.15em;
-	margin-bottom: -0.15em;
+	/* inherited fixed line-height (em of parent) makes the box shorter than the glyphs; background-clip:text clips the "y" */
+	line-height: normal;
 }
 
 .monaco-workbench .part.editor > .content .gettingStartedContainer .subtitle {
@@ -274,10 +273,12 @@
 }
 
 .monaco-workbench .part.editor > .content .gettingStartedContainer .gettingStartedSlideCategories .recently-opened li > .button-link {
+	font-family: -apple-system, BlinkMacSystemFont, sans-serif;
 	flex-shrink: 0;
 }
 
 .monaco-workbench .part.editor > .content .gettingStartedContainer .gettingStartedSlideCategories .recently-opened li > .path {
+	font-family: -apple-system, BlinkMacSystemFont, sans-serif;
 	flex: 1;
 	min-width: 0;
 	overflow: hidden;
