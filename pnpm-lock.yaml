@@ -1271,6 +1271,12 @@ importers:
         specifier: 24.x
         version: 24.12.4
 
+  extensions/rust:
+    dependencies:
+      vscode-languageclient:
+        specifier: ^11.0.0
+        version: 11.0.0
+
   extensions/search-result:
     devDependencies:
       '@types/node':
