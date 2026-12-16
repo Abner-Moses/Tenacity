@@ -1,0 +1,254 @@
+//! The shared process (extension management, Open VSX): upstream runs `sharedProcessMain` as an
+//! Electron utility process (`platform/sharedProcess/electron-main/sharedProcess.ts`). Here it is
+//! plain Node with a `process.parentPort` made from a Unix socket (W13, `ipc.tenacityPort.ts`).
+//!
+//! Over that socket the parent port carries JSON `{"data": <json>, "ports": [<socket path>]}`;
+//! each path is a new port (message_port.rs) that Node connects to. Rust is:
+//! - the parent: sends the configuration, reads `ipcReady` / `initDone`;
+//! - the `main` client of the shared process: serves the channels it calls (logger, storage, ...);
+//! - the source of each window's port: `connect_window` (the window side is the port pump).
+//!
+//! shortcut: no `exit` lifecycle message at quit (the shared process exits when its parent socket
+//! closes, so its `onWillShutdown` listeners do not run); a crashed shared process is not
+//! restarted (windows asking for a connection get an error).
+
+use std::io::{BufRead, BufReader, Read};
+use std::path::{Path, PathBuf};
+use std::process::{Child, Command, Stdio};
+use std::sync::mpsc::{self, Receiver};
+use std::sync::{Arc, Mutex};
+
+use serde_json::{Value, json};
+use tauri::{AppHandle, Manager};
+use tokio::sync::watch;
+
+use super::message_port::{self, Port};
+use super::node::{DANGEROUS_ENV, node_path};
+use crate::window_config::Main;
+
+const IPC_READY: &str = "vscode:shared-process->electron-main=ipc-ready";
+const INIT_DONE: &str = "vscode:shared-process->electron-main=init-done";
+/// `PARENT_PORT_ENV` in `ipc.tenacityPort.ts`.
+const PARENT_PORT_ENV: &str = "VSCODE_TENACITY_PARENT_PORT";
+/// Upstream `SharedProcessChannelConnection` / `SharedProcessRawConnection`: request -> response.
+const CONNECTIONS: [(&str, &str); 2] = [
+	("vscode:createSharedProcessChannelConnection", "vscode:createSharedProcessChannelConnectionResult"),
+	("vscode:createSharedProcessRawConnection", "vscode:createSharedProcessRawConnectionResult"),
+];
+
+/// The response channel for a window's request channel; `None` for anything else.
+pub fn response_channel(request: &str) -> Option<&'static str> {
+	CONNECTIONS.iter().find(|(req, _)| *req == request).map(|(_, res)| *res)
+}
+
+#[derive(Clone, PartialEq, Debug)]
+enum Stage {
+	Starting,
+	IpcReady,
+	Ready,
+	Failed(String),
+}
+
+/// What a message the shared process posted to its parent means for `Stage` (`None`: only logged).
+fn stage_of(frame: &[u8]) -> Option<Stage> {
+	let data = serde_json::from_slice::<Value>(frame).ok()?.get("data")?.clone();
+	match data.as_str() {
+		Some(IPC_READY) => Some(Stage::IpcReady),
+		Some(INIT_DONE) => Some(Stage::Ready),
+		_ => data.get("error").and_then(Value::as_str).map(|e| Stage::Failed(e.to_owned())),
+	}
+}
+
+/// A parent port message that hands the shared process a new port (`data` is the payload).
+fn port_message(data: Value, socket: &Path) -> Vec<u8> {
+	json!({ "data": data, "ports": [socket] }).to_string().into_bytes()
+}
+
+/// `ISharedProcessConfiguration` (platform/sharedProcess/node/sharedProcess.ts).
+fn configuration(main: &Main) -> Value {
+	json!({
+		"machineId": main.machine_id,
+		"sqmId": "",
+		"devDeviceId": main.machine_id,
+		"args": { "_": [], "user-data-dir": main.user_data_dir, "logsPath": main.logs_path },
+		"logLevel": 3, // LogLevel.Info
+		"loggers": [],
+		"profiles": { "home": crate::window_config::file_uri(&main.user_data_dir.join("User/profiles")), "all": [main.profile()] },
+	})
+}
+
+/// The running child and its parent port. Dropping it kills the child.
+struct Running {
+	parent: Port,
+	child: Mutex<Child>,
+	user_data_dir: PathBuf,
+	stage: watch::Receiver<Stage>,
+}
+
+impl Drop for Running {
+	fn drop(&mut self) {
+		let mut child = self.child.lock().unwrap();
+		let _ = child.kill();
+		let _ = child.wait();
+	}
+}
+
+impl Running {
+	/// A new port to the shared process; `data` rides along (`None`: a channel client like `main`).
+	fn connect(&self, data: Option<&str>) -> std::io::Result<(Port, Receiver<Vec<u8>>)> {
+		let (tx, rx) = mpsc::channel();
+		let port = message_port::open(&self.user_data_dir, tx)?;
+		self.parent.send(port_message(data.map_or(Value::Null, Value::from), port.path()))?;
+		Ok((port, rx))
+	}
+}
+
+#[derive(Default)]
+pub struct SharedProcess(Mutex<Option<Arc<Running>>>);
+
+impl SharedProcess {
+	/// Starts the shared process on the first call (upstream: when the first window asks).
+	fn running(&self, app: &AppHandle) -> Result<Arc<Running>, String> {
+		let mut running = self.0.lock().unwrap();
+		if let Some(r) = &*running {
+			return Ok(r.clone());
+		}
+		let r = start(app).map_err(|e| format!("Cannot start the shared process: {e}"))?;
+		*running = Some(r.clone());
+		Ok(r)
+	}
+
+	/// A new port to the shared process for a window (`response` is a `response_channel` value,
+	/// the payload upstream sends along). Starts the process if needed and waits until it is ready.
+	pub async fn connect_window(&self, app: &AppHandle, response: &str) -> Result<(Port, Receiver<Vec<u8>>), String> {
+		let running = self.running(app)?;
+		let mut stage = running.stage.clone();
+		let stage = stage.wait_for(|s| matches!(s, Stage::Ready | Stage::Failed(_))).await.map_err(|_| "The shared process exited".to_owned())?.clone();
+		if let Stage::Failed(e) = stage {
+			return Err(format!("The shared process failed: {e}"));
+		}
+		running.connect(Some(response)).map_err(|e| e.to_string())
+	}
+}
+
+fn forward(name: &'static str, pipe: impl Read + Send + 'static) {
+	std::thread::spawn(move || {
+		for line in BufReader::new(pipe).lines().map_while(Result::ok) {
+			eprintln!("[sharedProcess] {name}: {line}");
+		}
+	});
+}
+
+fn start(app: &AppHandle) -> std::io::Result<Arc<Running>> {
+	let main = app.state::<Main>();
+	let (to_main, from_child) = mpsc::channel::<Vec<u8>>();
+	let parent = message_port::open(&main.user_data_dir, to_main)?;
+	let mut cmd = Command::new(node_path());
+	cmd.arg(main.app_root.join("out/bootstrap-fork.js"))
+		.arg("--type=shared-process")
+		.env("VSCODE_ESM_ENTRYPOINT", "vs/code/electron-utility/sharedProcess/sharedProcessMain")
+		.env("VSCODE_PARENT_PID", std::process::id().to_string())
+		.env(PARENT_PORT_ENV, parent.path())
+		.stdin(Stdio::null())
+		.stdout(Stdio::piped())
+		.stderr(Stdio::piped());
+	for k in DANGEROUS_ENV {
+		cmd.env_remove(k);
+	}
+	let mut child = cmd.spawn()?;
+	if let Some(p) = child.stdout.take() {
+		forward("stdout", p);
+	}
+	if let Some(p) = child.stderr.take() {
+		forward("stderr", p);
+	}
+	// The first message must be the configuration (sharedProcessMain waits for it).
+	parent.send(json!({ "data": configuration(&main) }).to_string().into_bytes())?;
+
+	let (stage_tx, stage) = watch::channel(Stage::Starting);
+	let running = Arc::new(Running { parent, child: Mutex::new(child), user_data_dir: main.user_data_dir.clone(), stage });
+	let app = app.clone();
+	let weak = Arc::downgrade(&running);
+	std::thread::spawn(move || {
+		for frame in from_child {
+			match stage_of(&frame) {
+				Some(Stage::IpcReady) => {
+					let _ = stage_tx.send(Stage::IpcReady);
+					if let Some(r) = weak.upgrade() {
+						serve_main(&app, &r);
+					}
+				}
+				Some(stage) => {
+					let _ = stage_tx.send(stage);
+				}
+				None => eprintln!("[sharedProcess] {}", String::from_utf8_lossy(&frame)),
+			}
+		}
+		// The parent port closed: the shared process is gone.
+		let _ = stage_tx.send(Stage::Failed("the process exited".into()));
+	});
+	Ok(running)
+}
+
+/// Upstream `sharedProcessClient`: the main process connects as client `main` and registers the
+/// channels the shared process calls through `mainProcessService`.
+fn serve_main(app: &AppHandle, running: &Running) {
+	let main = app.state::<Main>();
+	let (port, frames) = match running.connect(None) {
+		Ok(p) => p,
+		Err(e) => return eprintln!("Tenacity: cannot connect to the shared process: {e}"),
+	};
+	let port = Arc::new(port);
+	// An IPC client sends its context first; `ChannelServer::new` then sends its Initialize.
+	let mut ctx = Vec::new();
+	vscode_ipc::Value::String("main".into()).encode(&mut ctx);
+	let _ = port.send(ctx);
+	let tauri::async_runtime::RuntimeHandle::Tokio(runtime) = tauri::async_runtime::handle();
+	let sink = port.clone();
+	let server = vscode_ipc::ChannelServer::new("main", runtime, move |bytes| {
+		let _ = sink.send(bytes);
+	});
+	server.register("logger", Arc::new(super::logger::Channel::default()));
+	server.register("storage", Arc::new(super::storage::Channel::new(&main.user_data_dir, &main.shared_data_dir())));
+	server.register("userDataProfiles", Arc::new(super::profiles::Channel::new(main.profile())));
+	server.register("localFilesystem", Arc::new(super::files::Channel::default()));
+	server.register("nativeHost", Arc::new(super::native_host::Channel(app.state::<Arc<super::native_host::NativeHost>>().inner().clone())));
+	std::thread::spawn(move || {
+		for frame in frames {
+			if let Err(e) = server.handle(&frame) {
+				eprintln!("[sharedProcess] bad frame from the shared process: {e:?}");
+			}
+		}
+		drop(port);
+	});
+}
+
+#[cfg(test)]
+mod tests {
+	use super::*;
+
+	#[test]
+	fn only_the_two_connection_requests_have_a_response() {
+		assert_eq!(response_channel("vscode:createSharedProcessChannelConnection"), Some("vscode:createSharedProcessChannelConnectionResult"));
+		assert_eq!(response_channel("vscode:createSharedProcessRawConnection"), Some("vscode:createSharedProcessRawConnectionResult"));
+		assert_eq!(response_channel("vscode:other"), None);
+	}
+
+	#[test]
+	fn lifecycle_messages_map_to_stages() {
+		let frame = |data: Value| json!({ "data": data }).to_string().into_bytes();
+		assert_eq!(stage_of(&frame(json!(IPC_READY))), Some(Stage::IpcReady));
+		assert_eq!(stage_of(&frame(json!(INIT_DONE))), Some(Stage::Ready));
+		assert_eq!(stage_of(&frame(json!({ "error": "boom" }))), Some(Stage::Failed("boom".into())));
+		assert_eq!(stage_of(&frame(json!({ "warning": "slow" }))), None);
+		assert_eq!(stage_of(b"not json"), None);
+	}
+
+	#[test]
+	fn port_message_carries_payload_and_socket() {
+		let v: Value = serde_json::from_slice(&port_message(json!("x"), Path::new("/a/b.sock"))).unwrap();
+		assert_eq!(v, json!({ "data": "x", "ports": ["/a/b.sock"] }));
+		let v: Value = serde_json::from_slice(&port_message(Value::Null, Path::new("/c.sock"))).unwrap();
+		assert_eq!(v["data"], Value::Null);
+	}
+}

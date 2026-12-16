@@ -168,7 +168,7 @@ pub fn vscode_hello(window: WebviewWindow, windows: State<'_, Windows>, main: St
 		let _ = on_message.send(InvokeResponseBody::Raw(bytes));
 	});
 	// Channels get registered here as they are ported.
-	let shared_data_dir = dirs::home_dir().unwrap_or_default().join(main.product["sharedDataFolderName"].as_str().unwrap_or(".tenacity-oss-shared"));
+	let shared_data_dir = main.shared_data_dir();
 	server.register("logger", Arc::new(crate::services::logger::Channel::default()));
 	// `workspaces` keeps the recently-opened list in application shared storage, so it shares this channel.
 	let storage = Arc::new(crate::services::storage::Channel::new(&main.user_data_dir, &shared_data_dir));

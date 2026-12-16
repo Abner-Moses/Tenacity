@@ -16,6 +16,7 @@ pub mod node;
 pub mod open_files;
 pub mod profiles;
 pub mod pty_host;
+pub mod shared_process;
 pub mod storage;
 pub mod url;
 pub mod workspaces;

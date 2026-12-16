@@ -30,6 +30,11 @@ impl Main {
 		Ok(Self { app_root, product, user_data_dir, logs_path, machine_id })
 	}
 
+	/// `~/<sharedDataFolderName>`: application-wide shared storage.
+	pub fn shared_data_dir(&self) -> PathBuf {
+		dirs::home_dir().unwrap_or_default().join(self.product["sharedDataFolderName"].as_str().unwrap_or(".tenacity-oss-shared"))
+	}
+
 	/// `~/<dataFolderName>/extensions` (environmentService.extensionsPath).
 	fn extensions_path(&self) -> PathBuf {
 		dirs::home_dir().unwrap_or_default().join(self.product["dataFolderName"].as_str().unwrap_or_default()).join("extensions")
