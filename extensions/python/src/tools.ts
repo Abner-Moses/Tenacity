@@ -1,0 +1,51 @@
+/*---------------------------------------------------------------------------------------------
+ *  Copyright (c) Microsoft Corporation. All rights reserved.
+ *  Licensed under the MIT License. See License.txt in the project root for license information.
+ *--------------------------------------------------------------------------------------------*/
+import * as fs from 'fs';
+import * as path from 'path';
+import { execFile } from 'child_process';
+
+function isExecutable(file: string): boolean {
+	try {
+		fs.accessSync(file, fs.constants.X_OK);
+		return fs.statSync(file).isFile();
+	} catch {
+		return false;
+	}
+}
+
+/** Server binary lookup: the setting, then the bundled tools dir, then PATH. Returns undefined if none is executable. */
+export function findBinary(name: string, settingPath: string, toolsDir: string | undefined, pathEnv: string | undefined): string | undefined {
+	if (settingPath) {
+		return path.isAbsolute(settingPath) && isExecutable(settingPath) ? settingPath : undefined;
+	}
+	const dirs = [...(toolsDir ? [toolsDir] : []), ...(pathEnv ?? '').split(path.delimiter).filter(Boolean)];
+	return dirs.map(d => path.join(d, name)).find(isExecutable);
+}
+
+export interface Interpreter { label: string; path: string }
+
+function uvPythonFind(cwd: string | undefined): Promise<string | undefined> {
+	return new Promise(resolve => execFile('uv', ['python', 'find'], { cwd, timeout: 5000 }, (err, stdout) => resolve(err ? undefined : stdout.trim() || undefined)));
+}
+
+/** Interpreters worth offering: workspace venvs, `uv python find`, Homebrew, system. */
+// shortcut: no conda/pyenv discovery, add when asked (docs/PYTHON.md lists them).
+export async function discoverInterpreters(workspaceRoot: string | undefined): Promise<Interpreter[]> {
+	const found: Interpreter[] = [];
+	const add = (label: string, p: string | undefined) => {
+		if (p && isExecutable(p) && !found.some(f => f.path === p)) {
+			found.push({ label, path: p });
+		}
+	};
+	if (workspaceRoot) {
+		for (const venv of ['.venv', 'venv']) {
+			add(`${venv} (workspace)`, path.join(workspaceRoot, venv, 'bin', 'python'));
+		}
+	}
+	add('uv', await uvPythonFind(workspaceRoot));
+	add('Homebrew', '/opt/homebrew/bin/python3');
+	add('System', '/usr/bin/python3');
+	return found;
+}

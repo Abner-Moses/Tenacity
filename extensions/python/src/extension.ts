@@ -1,0 +1,97 @@
+/*---------------------------------------------------------------------------------------------
+ *  Copyright (c) Microsoft Corporation. All rights reserved.
+ *  Licensed under the MIT License. See License.txt in the project root for license information.
+ *--------------------------------------------------------------------------------------------*/
+import * as vscode from 'vscode';
+import { LanguageClient, LanguageClientOptions, ServerOptions, TransportKind } from 'vscode-languageclient/node';
+import { discoverInterpreters, findBinary } from './tools';
+
+const INTERPRETER_KEY = 'python.interpreter';
+const INSTALL_HINT = 'Run `node scripts/fetch-python-tools.mjs` (dev) or install with `uv tool install ruff ty`.';
+
+let clients: LanguageClient[] = [];
+
+function config(): vscode.WorkspaceConfiguration {
+	return vscode.workspace.getConfiguration('tenacity.python');
+}
+
+function currentInterpreter(context: vscode.ExtensionContext): string {
+	return context.workspaceState.get<string>(INTERPRETER_KEY) || config().get<string>('interpreter', '');
+}
+
+async function startServer(context: vscode.ExtensionContext, id: string, name: string, binary: string, settingPath: string, args: string[], interpreter?: string): Promise<LanguageClient | undefined> {
+	const command = findBinary(binary, settingPath, process.env.TENACITY_TOOLS_DIR, process.env.PATH);
+	if (!command) {
+		const key = `python.hideNotFound.${binary}`;
+		if (!context.globalState.get<boolean>(key)) {
+			vscode.window.showInformationMessage(`Python: \`${binary}\` was not found. ${INSTALL_HINT}`, 'Don\'t show again')
+				.then(choice => choice && context.globalState.update(key, true));
+		}
+		return undefined;
+	}
+	const serverOptions: ServerOptions = { command, args, transport: TransportKind.stdio, options: { cwd: vscode.workspace.workspaceFolders?.[0]?.uri.fsPath } };
+	const clientOptions: LanguageClientOptions = {
+		documentSelector: [{ scheme: 'file', language: 'python' }, { scheme: 'untitled', language: 'python' }],
+		middleware: interpreter ? {
+			workspace: {
+				// ty reads its settings from workspace/configuration (section "ty"); `configuration.environment.python` selects the interpreter.
+				// Source: docs/reference/editor-settings.md and docs/python-version.md in github.com/astral-sh/ty.
+				configuration: async (params, token, next) => {
+					const result = await next(params, token);
+					return result instanceof Error ? result : params.items.map((item, i) => item.section === 'ty' ? { configuration: { environment: { python: interpreter } } } : result[i]);
+				}
+			}
+		} : undefined
+	};
+	const client = new LanguageClient(id, name, serverOptions, clientOptions);
+	try {
+		await client.start();
+		return client;
+	} catch (e) {
+		vscode.window.showErrorMessage(`Python: ${name} failed to start: ${e instanceof Error ? e.message : e}`);
+		return undefined;
+	}
+}
+
+async function stopAll(): Promise<void> {
+	const old = clients;
+	clients = [];
+	await Promise.all(old.map(c => c.stop().catch(() => undefined)));
+}
+
+async function startAll(context: vscode.ExtensionContext): Promise<void> {
+	await stopAll();
+	const cfg = config();
+	const started: (LanguageClient | undefined)[] = [];
+	if (cfg.get<boolean>('ruff.enable', true)) {
+		started.push(await startServer(context, 'ruff', 'Ruff', 'ruff', cfg.get<string>('ruff.path', ''), ['server']));
+	}
+	if (cfg.get<string>('typeServer', 'ty') === 'basedpyright') {
+		started.push(await startServer(context, 'basedpyright', 'basedpyright', 'basedpyright-langserver', '', ['--stdio']));
+	} else {
+		started.push(await startServer(context, 'ty', 'ty', 'ty', cfg.get<string>('ty.path', ''), ['server'], currentInterpreter(context) || undefined));
+	}
+	clients = started.filter((c): c is LanguageClient => !!c);
+}
+
+async function selectInterpreter(context: vscode.ExtensionContext): Promise<void> {
+	const found = await discoverInterpreters(vscode.workspace.workspaceFolders?.[0]?.uri.fsPath);
+	const picked = await vscode.window.showQuickPick(found.map(i => ({ label: i.label, description: i.path })), { placeHolder: 'Select a Python interpreter' });
+	if (picked?.description) {
+		await context.workspaceState.update(INTERPRETER_KEY, picked.description);
+		await startAll(context);
+	}
+}
+
+export function activate(context: vscode.ExtensionContext): void {
+	context.subscriptions.push(
+		vscode.commands.registerCommand('tenacity.python.selectInterpreter', () => selectInterpreter(context)),
+		vscode.commands.registerCommand('tenacity.python.restartServers', () => startAll(context)),
+		vscode.workspace.onDidChangeConfiguration(e => e.affectsConfiguration('tenacity.python') && startAll(context)),
+	);
+	startAll(context);
+}
+
+export function deactivate(): Promise<void> {
+	return stopAll();
+}
