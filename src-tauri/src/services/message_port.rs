@@ -24,7 +24,10 @@ const MAX_SOCKET_PATH: usize = 103;
 /// A bigger frame is a corrupt stream, not a message: don't allocate for it.
 const MAX_FRAME: usize = 256 * 1024 * 1024;
 /// How long an opened port waits for its process before it is closed.
+#[cfg(not(test))]
 const UNCLAIMED_TIMEOUT: Duration = Duration::from_secs(60);
+#[cfg(test)]
+const UNCLAIMED_TIMEOUT: Duration = Duration::from_millis(200);
 const POLL: Duration = Duration::from_millis(20);
 
 struct Shared {
@@ -206,6 +209,24 @@ impl Ports {
 		self.0.lock().unwrap().insert((label.into(), nonce.into()), (Arc::new(port), false));
 	}
 
+	/// Registers a port under (label, nonce), refusing a reused nonce; an unclaimed port is dropped after the timeout.
+	fn register(self: &Arc<Self>, label: &str, nonce: &str, port: Port) -> Result<(), String> {
+		let key = (label.to_owned(), nonce.to_owned());
+		match self.0.lock().unwrap().entry(key.clone()) {
+			std::collections::hash_map::Entry::Occupied(_) => return Err("port nonce already in use".into()),
+			std::collections::hash_map::Entry::Vacant(slot) => slot.insert((Arc::new(port), false)),
+		};
+		let ports = self.clone();
+		std::thread::spawn(move || {
+			std::thread::sleep(UNCLAIMED_TIMEOUT);
+			let mut map = ports.0.lock().unwrap();
+			if map.get(&key).is_some_and(|(_, claimed)| !claimed) {
+				map.remove(&key);
+			}
+		});
+		Ok(())
+	}
+
 	fn get(&self, label: &str, nonce: &str) -> Option<Arc<Port>> {
 		self.0.lock().unwrap().get(&(label.to_owned(), nonce.to_owned())).map(|(port, _)| port.clone())
 	}
@@ -223,31 +244,19 @@ pub async fn vscode_port_open(window: tauri::WebviewWindow, ports: tauri::State<
 		return Err("invalid port nonce".into());
 	}
 	let (ports, label) = (ports.inner().clone(), window.label().to_owned());
-	let key = (label, nonce);
 	let (tx, rx) = mpsc::channel();
 	let port = open(&main.user_data_dir, tx).map_err(|e| e.to_string())?;
-	// A reused nonce is refused (the dropped new port closes), so an old port's pump or timer never removes a newer entry.
-	match ports.0.lock().unwrap().entry(key.clone()) {
-		std::collections::hash_map::Entry::Occupied(_) => return Err("port nonce already in use".into()),
-		std::collections::hash_map::Entry::Vacant(slot) => slot.insert((Arc::new(port), false)),
-	};
-	let pumping = (ports.clone(), key.clone());
+	ports.register(&label, &nonce, port)?;
 	std::thread::spawn(move || {
 		while let Ok(frame) = rx.recv() {
-			if on_message.send(tauri::ipc::InvokeResponseBody::Raw(frame)).is_err() {
+			// An empty frame is the close signal (below), never a real message: skip it.
+			if !frame.is_empty() && on_message.send(tauri::ipc::InvokeResponseBody::Raw(frame)).is_err() {
 				break;
 			}
 		}
-		// The peer is gone (or never came and the port was closed): forget the port.
-		pumping.0.remove(&pumping.1.0, &pumping.1.1);
-	});
-	// A port nobody claims in time (e.g. a failed start) is closed.
-	std::thread::spawn(move || {
-		std::thread::sleep(UNCLAIMED_TIMEOUT);
-		let mut map = ports.0.lock().unwrap();
-		if map.get(&key).is_some_and(|(_, claimed)| !claimed) {
-			map.remove(&key);
-		}
+		// The Rust side is closed: an empty frame tells the preload to close its DOM port.
+		let _ = on_message.send(tauri::ipc::InvokeResponseBody::Raw(Vec::new()));
+		ports.remove(&label, &nonce);
 	});
 	Ok(())
 }
@@ -325,6 +334,22 @@ mod tests {
 		ports.remove("w", "n-1");
 		assert!(ports.get("w", "n-1").is_none());
 		assert!(valid_nonce("0a-F") && !valid_nonce("") && !valid_nonce("a/b") && !valid_nonce(&"a".repeat(65)));
+	}
+
+	#[tokio::test]
+	async fn reused_nonce_is_refused_and_unclaimed_port_times_out() {
+		let ports = Arc::new(Ports::default());
+		let dir = temp("register");
+		let (first, _r1) = open_in(&dir);
+		let (second, _r2) = open_in(&dir);
+		ports.register("w", "n-1", first).unwrap();
+		assert!(ports.register("w", "n-1", second).is_err(), "duplicate nonce");
+		ports.register("w", "n-2", open_in(&dir).0).unwrap();
+		let claimed = ports.claim("w", "n-1").await.unwrap();
+		tokio::time::sleep(UNCLAIMED_TIMEOUT * 3).await;
+		assert!(ports.get("w", "n-2").is_none(), "unclaimed port dropped");
+		assert!(ports.get("w", "n-1").is_some(), "claimed port kept");
+		drop(claimed);
 	}
 
 	#[test]

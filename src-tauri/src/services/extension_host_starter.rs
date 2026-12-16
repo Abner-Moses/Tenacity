@@ -397,4 +397,21 @@ mod tests {
 		channel.call("", "waitForExit", Value::Array(vec![Value::String("1".into()), Value::Int(10_000)])).await.unwrap();
 		assert_ne!(next(&mut exit).await.into_json()["code"], 0);
 	}
+
+	#[tokio::test]
+	async fn failed_start_removes_the_claimed_port() {
+		// A regular file as user-data dir makes the parent socket fail after the claim.
+		let file = std::env::temp_dir().join(format!("tn-exthost-file-{}", std::process::id()));
+		std::fs::write(&file, "").unwrap();
+		let channel = Channel::new(PathBuf::new(), file.clone(), "w".into(), Arc::default());
+		channel.call("", "createExtensionHost", Value::Array(vec![])).await.unwrap();
+		let (tx, _rx) = std::sync::mpsc::channel();
+		let port = message_port::open(&std::env::temp_dir().join(format!("tn-exthost-{}", std::process::id())), tx).unwrap();
+		channel.ports.insert_for_test("w", "n-1", port);
+		let opts = json!({ "env": {}, "responseNonce": "n-1" });
+		let started = channel.call("", "start", Value::Array(vec![Value::String("1".into()), Value::Object(opts)])).await;
+		assert!(started.is_err());
+		assert!(channel.ports.claim("w", "n-1").await.is_none(), "port removed");
+		std::fs::remove_file(file).unwrap();
+	}
 }

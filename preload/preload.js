@@ -131,7 +131,15 @@
 				// The renderer end is a DOM MessagePort; Rust (message_port.rs) bridges its bytes to a Unix socket.
 				const { port1, port2 } = new MessageChannel();
 				const fromPeer = new Channel();
-				fromPeer.onmessage = frame => port2.postMessage(new Uint8Array(frame));
+				fromPeer.onmessage = frame => {
+					// An empty frame means the Rust side closed: close both DOM ends so the workbench sees the port die.
+					if (frame.byteLength === 0) {
+						port1.close();
+						port2.close();
+						return;
+					}
+					port2.postMessage(new Uint8Array(frame));
+				};
 				invoke('vscode_port_open', { nonce, onMessage: fromPeer }).catch(error => console.error('[tenacity] port open:', error));
 				// shortcut: one send at a time (like `send`) keeps messages ordered.
 				let queue = Promise.resolve();
