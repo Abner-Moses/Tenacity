@@ -10,7 +10,7 @@ Status: `done`, `planned` (decided, not built), `dropped`.
 | S1 | `scripts/audit-electron-usage.mjs` | Scans `src/` and writes `docs/electron-api-inventory.md`: Electron APIs per file, IPC channels, protocol handlers, process forks, native addons. The list must shrink to zero by the end of the port. | done |
 | S2 | `scripts/install.mjs` | Not needed: the `.pnpmfile.mjs` override (W16) does the job. | dropped |
 | S3 | `scripts/stage-resources.mjs` | Copy `out/`, built-in extensions, production `node_modules`, Node and Ruff/ty binaries into the app bundle (PLAN step 11). | planned |
-| S4 | `scripts/fetch-python-tools.mjs` | Download pinned Ruff/ty release binaries and check their `.sha256` (PLAN step 9). | planned |
+| S4 | `scripts/fetch-python-tools.mjs` | Downloads the Ruff and ty versions pinned in `scripts/python-tools.json` into `.build/tools/`, checks sha256 (fails closed), skips when the pinned version is already there. Run once after `pnpm install` and after bumping a pin; the main process then sets `TENACITY_TOOLS_DIR` for the extension host when `.build/tools` (dev) or `<Resources>/tools` exists. Bundling is Level 8. | done (4.7) |
 
 ## Workarounds
 
