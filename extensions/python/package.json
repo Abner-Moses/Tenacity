@@ -73,7 +73,8 @@
         "tenacity.python.interpreter": {
           "description": "%config.interpreter%",
           "type": "string",
-          "default": ""
+          "default": "",
+          "scope": "machine-overridable"
         },
         "tenacity.python.typeServer": {
           "description": "%config.typeServer%",
@@ -121,5 +122,15 @@
   ],
   "dependencies": {
     "vscode-languageclient": "^11.0.0"
+  },
+  "capabilities": {
+    "untrustedWorkspaces": {
+      "supported": "limited",
+      "restrictedConfigurations": [
+        "tenacity.python.interpreter",
+        "tenacity.python.typeServer"
+      ],
+      "description": "%capabilities.untrustedWorkspaces.description%"
+    }
   }
 }

@@ -7,7 +7,7 @@ import { LanguageClient, LanguageClientOptions, ServerOptions, TransportKind } f
 import { discoverInterpreters, findBinary } from './tools';
 
 const INTERPRETER_KEY = 'python.interpreter';
-const INSTALL_HINT = 'Run `node scripts/fetch-python-tools.mjs` (dev) or install with `uv tool install ruff ty`.';
+const INSTALL_HINT = 'Install Ruff and ty with: uv tool install ruff ty';
 
 let clients: LanguageClient[] = [];
 
@@ -24,13 +24,14 @@ async function startServer(context: vscode.ExtensionContext, id: string, name: s
 	if (!command) {
 		const key = `python.hideNotFound.${binary}`;
 		if (!context.globalState.get<boolean>(key)) {
-			vscode.window.showInformationMessage(`Python: \`${binary}\` was not found. ${INSTALL_HINT}`, 'Don\'t show again')
+			vscode.window.showInformationMessage(`Python: ${binary} was not found. ${INSTALL_HINT}`, 'Don\'t show again')
 				.then(choice => choice && context.globalState.update(key, true));
 		}
 		return undefined;
 	}
 	const serverOptions: ServerOptions = { command, args, transport: TransportKind.stdio, options: { cwd: vscode.workspace.workspaceFolders?.[0]?.uri.fsPath } };
 	const clientOptions: LanguageClientOptions = {
+		initializationOptions: binary === 'ty' ? { untrustedWorkspace: !vscode.workspace.isTrusted } : undefined,
 		documentSelector: [{ scheme: 'file', language: 'python' }, { scheme: 'untitled', language: 'python' }],
 		middleware: interpreter ? {
 			workspace: {
@@ -67,7 +68,10 @@ async function startAll(context: vscode.ExtensionContext): Promise<void> {
 		started.push(await startServer(context, 'ruff', 'Ruff', 'ruff', cfg.get<string>('ruff.path', ''), ['server']));
 	}
 	if (cfg.get<string>('typeServer', 'ty') === 'basedpyright') {
-		started.push(await startServer(context, 'basedpyright', 'basedpyright', 'basedpyright-langserver', '', ['--stdio']));
+		// basedpyright runs the workspace's interpreter, so never in a restricted workspace
+		if (vscode.workspace.isTrusted) {
+			started.push(await startServer(context, 'basedpyright', 'basedpyright', 'basedpyright-langserver', '', ['--stdio']));
+		}
 	} else {
 		started.push(await startServer(context, 'ty', 'ty', 'ty', cfg.get<string>('ty.path', ''), ['server'], currentInterpreter(context) || undefined));
 	}
@@ -79,17 +83,22 @@ async function selectInterpreter(context: vscode.ExtensionContext): Promise<void
 	const picked = await vscode.window.showQuickPick(found.map(i => ({ label: i.label, description: i.path })), { placeHolder: 'Select a Python interpreter' });
 	if (picked?.description) {
 		await context.workspaceState.update(INTERPRETER_KEY, picked.description);
-		await startAll(context);
+		await restart(context);
 	}
 }
+
+// Serialize (re)starts so two overlapping calls never leave a second set of servers running.
+let pending: Promise<void> = Promise.resolve();
+const restart = (context: vscode.ExtensionContext) => pending = pending.then(() => startAll(context));
 
 export function activate(context: vscode.ExtensionContext): void {
 	context.subscriptions.push(
 		vscode.commands.registerCommand('tenacity.python.selectInterpreter', () => selectInterpreter(context)),
-		vscode.commands.registerCommand('tenacity.python.restartServers', () => startAll(context)),
-		vscode.workspace.onDidChangeConfiguration(e => e.affectsConfiguration('tenacity.python') && startAll(context)),
+		vscode.commands.registerCommand('tenacity.python.restartServers', () => restart(context)),
+		vscode.workspace.onDidChangeConfiguration(e => e.affectsConfiguration('tenacity.python') && restart(context)),
+		vscode.workspace.onDidGrantWorkspaceTrust(() => restart(context)),
 	);
-	startAll(context);
+	restart(context);
 }
 
 export function deactivate(): Promise<void> {

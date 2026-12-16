@@ -7,5 +7,6 @@
 	"config.typeServer": "Language server for types, completion and navigation. \"basedpyright\" is looked up on PATH as basedpyright-langserver.",
 	"config.ruffEnable": "Run the Ruff language server (lint, format, organize imports).",
 	"config.ruffPath": "Absolute path to the ruff executable. Empty uses the bundled tool, then PATH.",
-	"config.tyPath": "Absolute path to the ty executable. Empty uses the bundled tool, then PATH."
+	"config.tyPath": "Absolute path to the ty executable. Empty uses the bundled tool, then PATH.",
+	"capabilities.untrustedWorkspaces.description": "In a restricted workspace the interpreter and type server settings are ignored, and ty runs without external commands."
 }
