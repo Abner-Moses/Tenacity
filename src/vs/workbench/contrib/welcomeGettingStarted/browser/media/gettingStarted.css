@@ -84,6 +84,9 @@
 	-webkit-text-fill-color: transparent;
 	color: transparent;
 	width: fit-content;
+	/* background-clip:text paints only inside the box: room for descenders (y, g) */
+	padding-bottom: 0.15em;
+	margin-bottom: -0.15em;
 }
 
 .monaco-workbench .part.editor > .content .gettingStartedContainer .subtitle {
