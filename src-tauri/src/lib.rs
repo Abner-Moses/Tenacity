@@ -105,7 +105,10 @@ fn open_launch(app: &AppHandle, launch: window_config::Launch) -> tauri::Result<
 	let Some(folder) = launch.folder else {
 		return match (launch.files.is_empty(), windows.focused()) {
 			// shortcut: a window that has not connected yet drops the event; fine for a window the user already sees.
-			(false, Some(_)) => Ok(windows.send_focused(&services::native_host::ipaths_event(files))),
+			(false, Some(_)) => {
+				windows.send_focused(&services::native_host::ipaths_event(files));
+				Ok(())
+			}
 			// No window (the app keeps running on macOS): open an empty one with the files.
 			(false, None) => open_window_with(app, None, files).map(drop),
 			(true, Some(label)) => focus(app, &label),

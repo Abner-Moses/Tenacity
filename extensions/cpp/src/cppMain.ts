@@ -5,7 +5,7 @@
 import { execFile } from 'node:child_process';
 import { promisify } from 'node:util';
 import { commands, ExtensionContext, window, workspace } from 'vscode';
-import { LanguageClient, TransportKind } from 'vscode-languageclient/node';
+import { LanguageClient } from 'vscode-languageclient/node';
 import { findServer } from './server';
 
 const HINT_KEY = 'tenacity.clangd.hideInstallHint';
@@ -53,12 +53,12 @@ async function start(context: ExtensionContext): Promise<void> {
 	client = new LanguageClient('clangd', 'clangd', {
 		command,
 		args: config.get<string[]>('server.args', []),
-		transport: TransportKind.stdio,
 		options: { cwd: workspace.workspaceFolders?.[0]?.uri.fsPath },
 	}, {
 		documentSelector: ['c', 'cpp', 'objective-c', 'objective-cpp'].map(language => ({ scheme: 'file', language })),
 	});
-	await client.start();
+	// A server that fails to start must not fail the extension's activation.
+	await client.start().catch(e => client?.outputChannel.appendLine(`Failed to start: ${e instanceof Error ? e.message : e}`));
 }
 
 export async function deactivate(): Promise<void> {

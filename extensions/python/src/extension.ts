@@ -3,7 +3,7 @@
  *  Licensed under the MIT License. See License.txt in the project root for license information.
  *--------------------------------------------------------------------------------------------*/
 import * as vscode from 'vscode';
-import { LanguageClient, LanguageClientOptions, ServerOptions, TransportKind } from 'vscode-languageclient/node';
+import { LanguageClient, LanguageClientOptions, ServerOptions } from 'vscode-languageclient/node';
 import { discoverInterpreters, findBinary } from './tools';
 
 const INTERPRETER_KEY = 'python.interpreter';
@@ -29,7 +29,7 @@ async function startServer(context: vscode.ExtensionContext, id: string, name: s
 		}
 		return undefined;
 	}
-	const serverOptions: ServerOptions = { command, args, transport: TransportKind.stdio, options: { cwd: vscode.workspace.workspaceFolders?.[0]?.uri.fsPath } };
+	const serverOptions: ServerOptions = { command, args, options: { cwd: vscode.workspace.workspaceFolders?.[0]?.uri.fsPath } };
 	const clientOptions: LanguageClientOptions = {
 		initializationOptions: binary === 'ty' ? { untrustedWorkspace: !vscode.workspace.isTrusted } : undefined,
 		documentSelector: [{ scheme: 'file', language: 'python' }, { scheme: 'untitled', language: 'python' }],
