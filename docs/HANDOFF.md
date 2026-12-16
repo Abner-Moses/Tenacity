@@ -6,12 +6,12 @@ each). The plan itself lives in `docs/ROADMAP.md`; don't duplicate it here.
 
 ## Now
 
-Updated 2026-12-15 by Claude (Opus lead).
+Updated 2026-12-16 by Claude (Opus lead).
 
-- Branch: `claude/3.10-windows` (tip after this docs commit). It holds 3.10 slices 1-4, all Level 4 work below and all 9 review-fix branches (merged 2026-12-15); the main line `claude/great-johnson-yfcc6q` has the Level 4 Rust/Node slices but not 3.10 yet. Merge 3.10 into the main line after the owner's hand checks pass.
+- Branch: `claude/3.10-windows` (tip after this docs commit). It holds 3.10 slices 1-4, all Level 4 work below and all 9 review-fix branches (merged 2026-12-15); the main line `claude/great-johnson-yfcc6q` has the Level 4 Rust/Node slices but not 3.10 yet. Merge 3.10 into the main line after the manual checks below pass.
 - Done and reviewed: 3.10 multiple windows (registry, windows own folders, openWindow, per-window events, quit/close veto across windows); 3.12 storage broadcast between windows; 4.1 Rust MessagePort broker; 4.2a extensionHostStarter channel (not registered yet); 4.3 Node MessagePort shim; 4.4 pty host + localPty bridge; 4.5 file watcher in Rust; the 2026-12-06 review fixes (below).
 - Gates on the merged tree (2026-12-15): typecheck 0; layers OK; compile OK; test-node 10,379 passing + only the 14 known "Extension Gallery Service" failures; cargo test 84 + 14 passed; cargo build 0 warnings.
-- Owner hand checks (scripted keystrokes don't reach the webview):
+- Manual checks (hand-run GUI checks; scripted keystrokes don't reach the webview):
   1. File > New Window opens an empty window; open a different folder there; Reload keeps each window's folder.
   2. `tenacity <folder>` focuses the window that has it; another folder opens a new window. Dropping a folder on the Dock icon opens a new window.
   3. Close Folder empties only the calling window.
@@ -25,6 +25,7 @@ Updated 2026-12-15 by Claude (Opus lead).
   7. Menu bar follows the focused window; maximize/full-screen affects only that window.
   8. Create and delete a file in the open folder from Finder: the explorer updates.
   9. Open a terminal (Ctrl+`): a shell starts, typing echoes; the profile dropdown lists zsh/bash; Developer: Restart Pty Host works.
+- Branding pass (2026-12-16, on `claude/3.10-windows`): palette of five swatches `#C46535`, `#CB6F44`, `#D28058`, `#D79070`, `#DB9F84`; the dark-theme accent is `#CB6F44`, and buttons use `#B45D31` so white text stays readable. JetBrains Mono (SIL OFL, bundled woff2) is the UI font, file and folder names use the system font, code uses Menlo. `workbench.experimental.modernUI` defaults to false (flat layout). All UI icons are orange, including the title bar and status bar. Fix: built-in extensions are no longer disabled when the app folder itself is opened as an untrusted workspace (`extensionEnablementService.ts`).
 - Next task: ROADMAP 4.2b (register extensionHostStarter in src-tauri/src/ipc.rs vscode_hello and give the extension host its MessagePort via the 4.3 shim; ROADMAP has the brief), then the 4.6 gate. Facts from the review fixes that 4.2b needs: the tracer already logs `Unknown channel: extensionHostStarter` (that's this item); `ipc.tenacityPort.ts` now exits 1 when the socket had an error (`lastError`) and 0 on a clean end, so the starter's `{code, signal}` exit event must not treat code 1 after a normal window close as a crash; MessagePort sockets are now `<pid>-<8hex>.sock` (W50); extension host kill uses the waitid flag (W60).
 - Known errors fixed 2026-12-15 (second round, all merged into claude/3.10-windows; gates: typecheck 0, layers OK, compile OK, test-node 10,334 passing / 0 failing, cargo test 86 + 16, build 0 warnings): the 14 "Extension Gallery Service" failures (root cause: Copilot `defaultChatAgent` leftovers crashed every gallery query at runtime; fix2-gallery), the flaky launch test (test leaked a listener fd to children spawned by other tests; fix2-flaky), follow-ups (a)-(i) and (k) below (fix2-chatpart, fix2-connectors, fix2-hostsvc, fix2-procs, fix2-ipc). Only (j) is open (it belongs to W14/5.1).
 - New error candidates for the next round (not investigated): `[ptyHost] bad frame: not a base64 string` in the app log at startup (something on the pty host's stdout isn't framed); `product.ts` dev fallback still defines a Copilot `defaultChatAgent`; `mcpConnectorsUrl` unused in `base/common/product.ts`; `chat.agentsControl.enabled` / `chat.unifiedAgentsBar.enabled` in layout.ts `COMMAND_CENTER_SETTINGS`; GitHubCredentialService test "retries stable account resolution after a transient identity failure" timed out once (flaky?); WebKit browser tests can't run (bundled Playwright WebKit is the wrong version; Chrome works: `node test/unit/browser/index.js --runList <files> --browser chromium-chrome`).
@@ -44,9 +45,9 @@ Updated 2026-12-15 by Claude (Opus lead).
   - `claude/fix-ts`: R6 findings (Copilot walkthrough, About dialog, chat leftovers, restored tests, branding).
 - Worktrees for these branches: `.claude/worktrees/fix-<name>`. Agent worktrees can't `git reset --hard` (a hook blocks it), so the lead creates them with `git worktree add .claude/worktrees/fix-x -b claude/fix-x claude/3.10-windows`.
 - Not done: the Cloudflare `security-audit` skill run was stopped before it finished (R5 is a manual audit against the same checklist). `cargo audit` / `pnpm audit` have not been run.
-- After 4.2b: 4.3 shared process is NOT wired yet (app log: `ignoring IPC message on unported channel 'vscode:createSharedProcessChannelConnection'`); it is needed for the 4.6 gate (install from Open VSX). Owner wants the project finished before any branch cleanup (2026-12-15).
-- Branches (2026-12-15): 93 local branches / 87 worktrees, 83 fully merged into claude/3.10-windows. Owner said: finish the project first, clean up later. Safe cleanup when asked: remove the merged ones' worktrees, then `git branch -d` (refuses unmerged); leave the remote branches.
-- Housekeeping: drop the stale stash "wip: telemetry/experiments strip" and prune about 70 finished agent worktrees and branches (owner OK first).
+- After 4.2b: 4.3 shared process is NOT wired yet (app log: `ignoring IPC message on unported channel 'vscode:createSharedProcessChannelConnection'`); it is needed for the 4.6 gate (install from Open VSX). Branch cleanup waits until the project is finished (decision 2026-12-15).
+- Branches (2026-12-15): 93 local branches / 87 worktrees, 83 fully merged into claude/3.10-windows. Cleanup comes after the project is finished. Safe cleanup: remove the merged ones' worktrees, then `git branch -d` (refuses unmerged); leave the remote branches.
+- Housekeeping: drop the stale stash "wip: telemetry/experiments strip" and prune about 70 finished agent worktrees and branches (confirm with the project lead first).
 
 ## Template for "Now" (copy, fill every line)
 
@@ -64,16 +65,16 @@ Updated 2026-12-15 by Claude (Opus lead).
 
 ## Log
 
-- 2026-12-05 (evening), Claude: owner decisions answered; dead-code cleanup; Level 2 gate passed; next was Level 3. Superseded by the entry above.
+- 2026-12-05 (evening), Claude: open decisions answered; dead-code cleanup; Level 2 gate passed; next was Level 3. Superseded by the entry above.
 - 2026-12-05 (afternoon), Claude: ROADMAP 2.1-2.7 done (tracer fixes, nativeHost, userDataProfiles,
   workspaces, keyboardLayout, menubar); docs `07c652da`. Superseded by the entry above.
 - 2026-12-05, Claude (previous "Now"): ROADMAP Level 1 and step 4 (branding) done and merged
   (`6fe764a8`), AI dependencies removed; gates green; next was 2.1. Superseded by the entry above.
-- 2026-12-02, Claude (end of the owner's weekly budget, previous "Now"): next task was Codex C1 (= ROADMAP
+- 2026-12-02, Claude (previous "Now"): next task was Codex C1 (= ROADMAP
   1.4a) with half-done work on `wip/telemetry-strip`; then 1.4b-1.5b and Level 2. Gates then: typecheck 0,
   layers OK, compile OK, test-node 11282 passing / 14 known failures. Last safe tag
   `safe/2026-12-02-opus`. Superseded by the 2026-12-05 entry above.
 - 2026-12-02, Claude: strip made green (typecheck 59 → 0, `408a86ca`); Settings Sync, Cloud Changes,
   dataChannel/share/meteredConnection/emergencyAlert, Electron update services, process explorer
-  removed (`9411f9e6`, `6d30077b`, `ba5a7edc`); docs for "continue", token rules, strip conventions,
+  removed (`9411f9e6`, `6d30077b`, `ba5a7edc`); docs for "continue", model rules, strip conventions,
   exact directions for 1.4/1.5, AGENTS.md for Codex.

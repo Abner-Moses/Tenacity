@@ -46,7 +46,7 @@ anything you're about to delete.
 **Gate per group:** `pnpm run compile`, `pnpm run valid-layers-check`, the touched unit tests.
 
 ## ✅ Step 4: Branding
-Done: `product.json`, `tauri.conf.json` (name, bundle id, copyright), **app icon** (2026-12-01: the owner's
+Done: `product.json`, `tauri.conf.json` (name, bundle id, copyright), **app icon** (2026-12-01: the project's
 pixel-art lighthouse, cleaned up: smooth rounded corners, Apple's 824/1024 icon grid, C2PA metadata removed;
 sources `resources/tenacity/logo-{day,night}.svg`; 2026-12-02: both logos cleaned up (tower kept as drawn, banded sky, rounded day clouds, re-shaded day rock, straight night beam behind the tower, stars, a hidden `>_` prompt in the lantern glass); the day logo has no beam and an unlit lamp; app icon = day version in `src-tauri/icons/icon.{png,icns}`).
 2026-12-05: user-visible `localize()` strings, the editor playground and the trusted-domains file now say "Tenacity OSS" instead of "VS Code" / "Visual Studio Code" (the About dialog already shows `nameLong`; it has no copyright line). Left on purpose: extension-author schema descriptions (`extensionsRegistry.ts`), theme IDs, telemetry/debug/test strings, `Code - OSS Dev` dev-product fallback.
@@ -59,8 +59,8 @@ Done: IPC protocol (`crates/vscode-ipc`), `vscode_hello`/`vscode_message` bridge
 `userDataProfiles` (default profile only), `workspaces` (recently opened), `keyboardLayout` (macOS TIS)
 and `menubar` (native macOS menu). Verified on the stripped workbench: the window opens a folder, restores
 the editor, shows the native menu bar, and the tracer log has 0 `NotImplemented` lines.
-**Gate passed 2026-12-05 (ROADMAP 2.9, by the owner by hand):** edited `/tmp/t/a.py`, saved (the line is on disk),
-quit with Cmd+Q, relaunched: `/tmp/t` reopened with `a.py`. **Next: Level 4 (ROADMAP 4.2b); Level 3 code done, owner checks pending.** 2026-12-15: the 2026-12-06 review fixes and all known errors are fixed and merged into `claude/3.10-windows` (test-node 0 failing); details in `docs/HANDOFF.md` "Now".
+**Gate passed 2026-12-05 (ROADMAP 2.9, by hand):** edited `/tmp/t/a.py`, saved (the line is on disk),
+quit with Cmd+Q, relaunched: `/tmp/t` reopened with `a.py`. **Next: Level 4 (ROADMAP 4.2b); Level 3 code done, manual checks pending.** 2026-12-15: the 2026-12-06 review fixes and all known errors are fixed and merged into `claude/3.10-windows` (test-node 0 failing); details in `docs/HANDOFF.md` "Now".
 The original plan, in order. After each one, reload the window and see how far the workbench gets.
 1. `vscode:windowConfig`: build `INativeWindowConfiguration` in Rust (see the upstream
    construction in `platform/windows/electron-main/windowImpl.ts` and `windowsMainService.ts`).
@@ -121,7 +121,7 @@ works, a breakpoint hits under debugpy, and pytest tests show in the Testing vie
 `cargo tauri build` → `Tenacity OSS.app` + `.dmg`. Stage `out/`, built-in extensions, production
 `node_modules`, a Node 24 binary and the Ruff/ty binaries as Tauri `resources`
 (write `scripts/stage-resources.mjs` at this point, not before). Code signing and notarization
-come when the owner has an Apple Developer ID.
+come when an Apple Developer ID is available.
 
 **Gate:** CI produces a `.dmg` that launches on a clean Mac and passes the step 6 checklist.
 
