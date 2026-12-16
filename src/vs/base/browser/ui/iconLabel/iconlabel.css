@@ -11,6 +11,12 @@
 	text-overflow: ellipsis;
 }
 
+/* File and folder names keep the system font (the UI font is monospace) */
+.monaco-icon-label.file-icon,
+.monaco-icon-label.folder-icon {
+	font-family: -apple-system, BlinkMacSystemFont, sans-serif;
+}
+
 .monaco-icon-label::before {
 
 	/* svg icons rendered as background image */
