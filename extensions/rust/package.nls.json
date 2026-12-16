@@ -1,4 +1,9 @@
 {
-	"displayName": "Rust Language Basics",
-	"description": "Provides syntax highlighting and bracket matching in Rust files."
+	"displayName": "Rust Language Features",
+	"description": "Provides syntax highlighting, bracket matching and rust-analyzer language features in Rust files.",
+	"command.restartServer": "Restart Language Server",
+	"capabilities.untrustedWorkspaces.description": "The rust-analyzer path and arguments are only used from user settings in untrusted workspaces.",
+	"config.server.enable": "Start rust-analyzer for Rust files.",
+	"config.server.path": "Absolute path to the `rust-analyzer` executable. Empty: look in `~/.cargo/bin`, then `rustup which rust-analyzer`, then `PATH`.",
+	"config.server.args": "Extra command-line arguments for rust-analyzer."
 }

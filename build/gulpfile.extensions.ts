@@ -66,6 +66,7 @@ const compilations = [
 	'extensions/pdf-preview/tsconfig.json',
 	'extensions/php-language-features/tsconfig.json',
 	'extensions/references-view/tsconfig.json',
+	'extensions/rust/tsconfig.json',
 	'extensions/search-result/tsconfig.json',
 	'extensions/typescript-language-features/web/tsconfig.json',
 	'extensions/typescript-language-features/tsconfig.json',
