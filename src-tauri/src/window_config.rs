@@ -92,7 +92,7 @@ impl Main {
 		let user = self.user_data_dir.join("User");
 		let profile = self.profile();
 		let (release, hostname) = uname();
-		json!({
+		let mut config = json!({
 			"_": [],
 			"logsPath": self.logs_path,
 			"windowId": window_id,
@@ -114,15 +114,21 @@ impl Main {
 			"tmpDir": std::env::temp_dir(),
 			"userDataDir": self.user_data_dir,
 			"filesToOpenOrCreate": files,
-			"workspace": folder.and_then(workspace),
-			"backupPath": folder.and_then(|f| self.backup_path(f)),
 			"isInitialStartup": true,
 			"logLevel": 3, // LogLevel.Info
 			"loggers": [],
 			"colorScheme": { "dark": dark, "highContrast": false },
 			"perfMarks": [],
 			"os": { "release": release, "hostname": hostname, "arch": crate::node_arch() },
-		})
+		});
+		// Absent, not `null`, for an empty window: `toWorkspaceIdentifier` only treats `undefined` as "no backup path".
+		if let Some(workspace) = folder.and_then(workspace) {
+			config["workspace"] = workspace;
+		}
+		if let Some(backup) = folder.and_then(|f| self.backup_path(f)) {
+			config["backupPath"] = json!(backup);
+		}
+		config
 	}
 }
 
@@ -371,7 +377,10 @@ mod tests {
 	#[test]
 	fn window_config_embeds_the_default_profile() {
 		let main = Main { app_root: PathBuf::new(), product: json!({}), user_data_dir: PathBuf::from("/u"), logs_path: PathBuf::new(), machine_id: String::new() };
-		assert_eq!(main.window_config(1, None, Vec::new(), false)["profiles"]["profile"], main.profile());
+		let config = main.window_config(1, None, Vec::new(), false);
+		assert_eq!(config["profiles"]["profile"], main.profile());
+		// An empty window (files, no folder) has neither key: `null` would crash `toWorkspaceIdentifier`.
+		assert!(config.get("workspace").is_none() && config.get("backupPath").is_none());
 		assert_eq!(main.profile()["settingsResource"]["path"], "/u/User/settings.json");
 	}
 
