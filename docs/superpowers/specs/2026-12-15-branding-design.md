@@ -16,8 +16,11 @@ only as a rare highlight; gradients only for a few special effects. Slogan: **Ta
   SF Mono via WebKit's `ui-monospace` (no font files added: the repo stays small).
 
 ## Palette (builder may tune for contrast)
-- Orange `#F26B1D` (primary accent), deep orange `#C4501A` (button background, white text >= 4.5:1),
-  red `#E5383B` (secondary accent, gradients' end), sky blue `#7CC8F0` (hints only).
+- Terracotta orange `#D97757` (primary accent), deep terracotta `#A8543A` (button background, white text >= 4.5:1),
+  muted red `#C25B4A` (secondary accent, gradients' end), sky blue `#7CC8F0` (hints only).
+- Links `#E09A7A` / active `#E8B49A`, hover `#8F4731` (dark); light theme `#B0502A`, hover `#964522`.
+  Dark errors `#F14C4C` so they stay distinct from the accent.
+- 2026-12-16: owner asked for muted pastel/terracotta orange (the old `#F26B1D` family was too bright).
 - Every text/background pair meets WCAG AA (4.5:1 text, 3:1 UI outlines). Errors stay red,
   warnings stay distinct from the accent; diff/git colours keep their meaning.
 
