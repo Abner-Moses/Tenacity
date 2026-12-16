@@ -120,7 +120,7 @@
 		"activityBarBadge.background": "#A8572D",
 		"activityBarBadge.foreground": "#FFFFFF",
 		"activityBarTop.activeBorder": "#000000",
-		"activityBarTop.inactiveForeground": "#A8572DCC",
+		"activityBarTop.inactiveForeground": "#A8572D",
 		"sideBar.background": "#FAFAFD",
 		"sideBar.foreground": "#202020",
 		"sideBar.border": "#F0F1F2",
