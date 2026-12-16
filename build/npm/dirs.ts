@@ -41,6 +41,7 @@ export const workspaceMembers = [
 	'extensions/npm',
 	'extensions/pdf-preview',
 	'extensions/php-language-features',
+	'extensions/python',
 	'extensions/references-view',
 	'extensions/search-result',
 	'extensions/terminal-suggest',

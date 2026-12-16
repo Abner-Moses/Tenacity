@@ -8,7 +8,9 @@
   "engines": {
     "vscode": "*"
   },
-  "categories": ["Programming Languages"],
+  "categories": [
+    "Programming Languages"
+  ],
   "contributes": {
     "languages": [
       {
@@ -52,13 +54,83 @@
         "diffEditor.ignoreTrimWhitespace": false,
         "editor.defaultColorDecorators": "never"
       }
+    },
+    "commands": [
+      {
+        "command": "tenacity.python.selectInterpreter",
+        "title": "%command.selectInterpreter%",
+        "category": "Python"
+      },
+      {
+        "command": "tenacity.python.restartServers",
+        "title": "%command.restartServers%",
+        "category": "Python"
+      }
+    ],
+    "configuration": {
+      "title": "Python",
+      "properties": {
+        "tenacity.python.interpreter": {
+          "description": "%config.interpreter%",
+          "type": "string",
+          "default": "",
+          "scope": "machine-overridable"
+        },
+        "tenacity.python.typeServer": {
+          "description": "%config.typeServer%",
+          "type": "string",
+          "enum": [
+            "ty",
+            "basedpyright"
+          ],
+          "default": "ty"
+        },
+        "tenacity.python.ruff.enable": {
+          "description": "%config.ruffEnable%",
+          "type": "boolean",
+          "default": true
+        },
+        "tenacity.python.ruff.path": {
+          "description": "%config.ruffPath%",
+          "type": "string",
+          "default": "",
+          "scope": "machine"
+        },
+        "tenacity.python.ty.path": {
+          "description": "%config.tyPath%",
+          "type": "string",
+          "default": "",
+          "scope": "machine"
+        }
+      }
     }
   },
   "scripts": {
+    "compile": "gulp compile-extension:python",
+    "watch": "gulp watch-extension:python",
+    "test": "node --test out/test/*.test.js",
     "update-grammar": "node ../node_modules/vscode-grammar-updater/bin MagicStack/MagicPython grammars/MagicPython.tmLanguage ./syntaxes/MagicPython.tmLanguage.json grammars/MagicRegExp.tmLanguage ./syntaxes/MagicRegExp.tmLanguage.json"
   },
   "repository": {
     "type": "git",
     "url": "https://github.com/microsoft/vscode.git"
+  },
+  "main": "./out/extension",
+  "activationEvents": [
+    "onLanguage:python",
+    "workspaceContains:**/*.py"
+  ],
+  "dependencies": {
+    "vscode-languageclient": "^11.0.0"
+  },
+  "capabilities": {
+    "untrustedWorkspaces": {
+      "supported": "limited",
+      "restrictedConfigurations": [
+        "tenacity.python.interpreter",
+        "tenacity.python.typeServer"
+      ],
+      "description": "%capabilities.untrustedWorkspaces.description%"
+    }
   }
 }
