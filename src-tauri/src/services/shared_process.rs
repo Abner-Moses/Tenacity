@@ -149,9 +149,10 @@ impl SharedProcess {
 			if !matches!(*r.stage.borrow(), Stage::Failed(_)) {
 				return Ok(r.clone());
 			}
-			if !may_restart(&mut slot.restarts) {
-				return Err("The shared process kept crashing and was not restarted".into());
-			}
+			may_restart(&mut slot.restarts);
+		}
+		if slot.restarts > MAX_RESTARTS {
+			return Err("The shared process kept crashing and was not restarted".into());
 		}
 		let r = start(app).map_err(|e| format!("Cannot start the shared process: {e}"))?;
 		slot.running = Some(r.clone());
@@ -165,7 +166,17 @@ impl SharedProcess {
 		let running = self.running(app)?;
 		// Claim first: an unclaimed port is dropped after 60 s, and starting can take longer.
 		let port = app.state::<Arc<Ports>>().claim(label, nonce).await.ok_or("the window never opened its port")?;
-		wait_ready(running.stage.clone(), READY_TIMEOUT).await?;
+		if let Err(e) = wait_ready(running.stage.clone(), READY_TIMEOUT).await {
+			// Stuck before initDone (neither Ready nor Failed): drop it so the next request restarts it.
+			if !matches!(*running.stage.borrow(), Stage::Ready | Stage::Failed(_)) {
+				let mut slot = self.0.lock().unwrap();
+				if slot.running.as_ref().is_some_and(|r| Arc::ptr_eq(r, &running)) {
+					slot.running = None;
+					may_restart(&mut slot.restarts);
+				}
+			}
+			return Err(e);
+		}
 		running.parent.send(port_message(Value::from(response), port.path())).map_err(|e| e.to_string())?;
 		eprintln!("Tenacity: shared process connected to {label} ({response})");
 		Ok(())
@@ -248,6 +259,12 @@ fn start(app: &AppHandle) -> std::io::Result<Arc<Running>> {
 		}
 		// The parent port closed: the shared process is gone.
 		let _ = stage_tx.send(Stage::Failed("the process exited".into()));
+		// Reap the crashed child now, not at the next request or quit.
+		if let Some(r) = weak.upgrade() {
+			let mut child = r.child.lock().unwrap();
+			let _ = child.kill();
+			let _ = child.wait();
+		}
 	});
 	Ok(running)
 }
