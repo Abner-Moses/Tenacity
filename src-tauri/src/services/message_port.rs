@@ -1,13 +1,15 @@
 //! Broker for the MessagePorts the workbench acquires (ROADMAP 4.1, W12). A MessagePort can't be
 //! handed to another process, so each port is a Unix socket: the renderer's bytes go out through
-//! `Port::send`, the peer's frames come back on the `Sender` given to `open`. Slice 3 wires it to
-//! `ipc.rs`; until then only the tests call it.
+//! `Port::send`, the peer's frames come back on the `Sender` given to `open`. The renderer opens a port
+//! per `ipcMessagePort.acquire` (`vscode_port_open`/`vscode_port_send`); the process that owns the
+//! other end (the extension host) claims it by nonce.
 //!
 //! Framing: 4-byte big-endian length, then the payload (opaque). The payload is whatever the port
 //! carries; the broker never looks inside. The Node side will be our own shim (4.3), so we don't
 //! mimic any upstream framing.
 //! shortcut: one peer per port and no reconnect; a second connection is never accepted.
 
+use std::collections::HashMap;
 use std::io::{self, Read, Write};
 use std::os::unix::fs::{DirBuilderExt, PermissionsExt};
 use std::os::unix::net::{UnixListener, UnixStream};
@@ -21,6 +23,8 @@ use std::time::Duration;
 const MAX_SOCKET_PATH: usize = 103;
 /// A bigger frame is a corrupt stream, not a message: don't allocate for it.
 const MAX_FRAME: usize = 256 * 1024 * 1024;
+/// How long an opened port waits for its process before it is closed.
+const UNCLAIMED_TIMEOUT: Duration = Duration::from_secs(60);
 const POLL: Duration = Duration::from_millis(20);
 
 struct Shared {
@@ -156,6 +160,7 @@ impl Port {
 		}
 	}
 
+	#[cfg(test)]
 	pub fn is_closed(&self) -> bool {
 		self.shared.closed.load(Ordering::SeqCst)
 	}
@@ -169,6 +174,93 @@ impl Drop for Port {
 	fn drop(&mut self) {
 		self.close();
 	}
+}
+
+/// Ports the renderer opened, by (window label, nonce), until their process exits.
+#[derive(Default)]
+pub struct Ports(Mutex<HashMap<(String, String), (Arc<Port>, bool)>>);
+
+impl Ports {
+	pub fn remove(&self, label: &str, nonce: &str) {
+		self.0.lock().unwrap().remove(&(label.to_owned(), nonce.to_owned()));
+	}
+
+	/// The port for `nonce`, waiting up to 10 s: the preload's `vscode_port_open` and the process's
+	/// `start` are separate Tauri invokes and may arrive in either order. A port is claimed once:
+	/// an already claimed one gives `None` at once.
+	pub async fn claim(&self, label: &str, nonce: &str) -> Option<Arc<Port>> {
+		for _ in 0..500 {
+			if let Some((port, claimed)) = self.0.lock().unwrap().get_mut(&(label.to_owned(), nonce.to_owned())) {
+				if std::mem::replace(claimed, true) {
+					return None;
+				}
+				return Some(port.clone());
+			}
+			tokio::time::sleep(POLL).await;
+		}
+		None
+	}
+
+	#[cfg(test)]
+	pub fn insert_for_test(&self, label: &str, nonce: &str, port: Port) {
+		self.0.lock().unwrap().insert((label.into(), nonce.into()), (Arc::new(port), false));
+	}
+
+	fn get(&self, label: &str, nonce: &str) -> Option<Arc<Port>> {
+		self.0.lock().unwrap().get(&(label.to_owned(), nonce.to_owned())).map(|(port, _)| port.clone())
+	}
+}
+
+/// Nonces are UUIDs from the workbench; they name a registry entry, nothing else.
+pub fn valid_nonce(nonce: &str) -> bool {
+	(1..=64).contains(&nonce.len()) && nonce.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'-')
+}
+
+/// Renderer: `ipcMessagePort.acquire` opens a port; the peer's frames arrive on `on_message`.
+#[tauri::command]
+pub async fn vscode_port_open(window: tauri::WebviewWindow, ports: tauri::State<'_, Arc<Ports>>, main: tauri::State<'_, crate::window_config::Main>, nonce: String, on_message: tauri::ipc::Channel<tauri::ipc::InvokeResponseBody>) -> Result<(), String> {
+	if !valid_nonce(&nonce) {
+		return Err("invalid port nonce".into());
+	}
+	let (ports, label) = (ports.inner().clone(), window.label().to_owned());
+	let key = (label, nonce);
+	let (tx, rx) = mpsc::channel();
+	let port = open(&main.user_data_dir, tx).map_err(|e| e.to_string())?;
+	// A reused nonce is refused (the dropped new port closes), so an old port's pump or timer never removes a newer entry.
+	match ports.0.lock().unwrap().entry(key.clone()) {
+		std::collections::hash_map::Entry::Occupied(_) => return Err("port nonce already in use".into()),
+		std::collections::hash_map::Entry::Vacant(slot) => slot.insert((Arc::new(port), false)),
+	};
+	let pumping = (ports.clone(), key.clone());
+	std::thread::spawn(move || {
+		while let Ok(frame) = rx.recv() {
+			if on_message.send(tauri::ipc::InvokeResponseBody::Raw(frame)).is_err() {
+				break;
+			}
+		}
+		// The peer is gone (or never came and the port was closed): forget the port.
+		pumping.0.remove(&pumping.1.0, &pumping.1.1);
+	});
+	// A port nobody claims in time (e.g. a failed start) is closed.
+	std::thread::spawn(move || {
+		std::thread::sleep(UNCLAIMED_TIMEOUT);
+		let mut map = ports.0.lock().unwrap();
+		if map.get(&key).is_some_and(|(_, claimed)| !claimed) {
+			map.remove(&key);
+		}
+	});
+	Ok(())
+}
+
+/// Renderer: one message for the port named by the `nonce` header (raw body).
+#[tauri::command]
+pub fn vscode_port_send(window: tauri::WebviewWindow, ports: tauri::State<'_, Arc<Ports>>, request: tauri::ipc::Request<'_>) -> Result<(), String> {
+	let tauri::ipc::InvokeBody::Raw(bytes) = request.body() else {
+		return Err("vscode_port_send expects a raw binary body".into());
+	};
+	let nonce = request.headers().get("nonce").and_then(|v| v.to_str().ok()).filter(|n| valid_nonce(n)).ok_or("missing or invalid nonce")?;
+	let port = ports.get(window.label(), nonce).ok_or("unknown port")?;
+	port.send(bytes.clone()).map_err(|e| e.to_string())
 }
 
 fn write_frame(out: &mut impl Write, payload: &[u8]) -> io::Result<()> {
@@ -214,6 +306,25 @@ mod tests {
 	fn open_in(dir: &Path) -> (Port, Receiver<Vec<u8>>) {
 		let (tx, rx) = mpsc::channel();
 		(open(dir, tx).unwrap(), rx)
+	}
+
+	#[tokio::test]
+	async fn claim_waits_for_a_later_open() {
+		let ports = Arc::new(Ports::default());
+		let (tx, _rx) = mpsc::channel();
+		let port = Arc::new(open(&temp("claim"), tx).unwrap());
+		let late = ports.clone();
+		let inserting = tokio::spawn(async move {
+			tokio::time::sleep(Duration::from_millis(100)).await;
+			late.0.lock().unwrap().insert(("w".into(), "n-1".into()), (port, false));
+		});
+		assert!(ports.claim("w", "n-1").await.is_some());
+		assert!(ports.claim("w", "n-1").await.is_none(), "claimed once");
+		assert!(ports.get("other-window", "n-1").is_none(), "other windows can't see it");
+		inserting.await.unwrap();
+		ports.remove("w", "n-1");
+		assert!(ports.get("w", "n-1").is_none());
+		assert!(valid_nonce("0a-F") && !valid_nonce("") && !valid_nonce("a/b") && !valid_nonce(&"a".repeat(65)));
 	}
 
 	#[test]

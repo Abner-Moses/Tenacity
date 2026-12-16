@@ -155,7 +155,7 @@ fn send(channel: Option<Channel<InvokeResponseBody>>, event: &serde_json::Value)
 }
 
 #[tauri::command]
-pub fn vscode_hello(window: WebviewWindow, windows: State<'_, Windows>, main: State<'_, Main>, native_host: State<'_, Arc<NativeHost>>, menubar: State<'_, Arc<Menubar>>, pty: State<'_, Arc<crate::services::pty_host::Channel>>, on_message: Channel<InvokeResponseBody>) -> Result<(), String> {
+pub fn vscode_hello(window: WebviewWindow, windows: State<'_, Windows>, main: State<'_, Main>, native_host: State<'_, Arc<NativeHost>>, menubar: State<'_, Arc<Menubar>>, pty: State<'_, Arc<crate::services::pty_host::Channel>>, ports: State<'_, Arc<crate::services::message_port::Ports>>, on_message: Channel<InvokeResponseBody>) -> Result<(), String> {
 	windows.id(window.label()).ok_or_else(|| format!("unknown window '{}'", window.label()))?;
 	let ctx = format!("window:{}", window.label());
 	let runtime = match tauri::async_runtime::handle() {
@@ -192,6 +192,8 @@ pub fn vscode_hello(window: WebviewWindow, windows: State<'_, Windows>, main: St
 	server.register("keyboardLayout", Arc::new(crate::services::keyboard_layout::Channel(window.app_handle().clone())));
 	server.register("menubar", Arc::new(crate::services::menubar::Channel(menubar.inner().clone())));
 	server.register("localPty", pty.inner().clone());
+	// One per window: a reload drops it with the old server, which kills that window's extension hosts.
+	server.register("extensionHostStarter", Arc::new(crate::services::extension_host_starter::Channel::new(main.app_root.clone(), main.user_data_dir.clone(), window.label().to_owned(), ports.inner().clone())));
 	server.register("url", Arc::new(crate::services::url::Channel(window.app_handle().clone())));
 	// A reload sends `vscode:hello` again; replacing the server drops it (in-flight calls hold no
 	// server reference), and dropping it aborts its calls and subscriptions.
