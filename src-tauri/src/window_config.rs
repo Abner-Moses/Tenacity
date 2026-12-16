@@ -122,9 +122,11 @@ impl Main {
 			"os": { "release": release, "hostname": hostname, "arch": crate::node_arch() },
 		});
 		// Absent, not `null`, for an empty window: `toWorkspaceIdentifier` only treats `undefined` as "no backup path".
-		if let Some(folder) = folder {
-			config["workspace"] = json!(workspace(folder));
-			config["backupPath"] = json!(self.backup_path(folder));
+		if let Some(workspace) = folder.and_then(workspace) {
+			config["workspace"] = workspace;
+		}
+		if let Some(backup) = folder.and_then(|f| self.backup_path(f)) {
+			config["backupPath"] = json!(backup);
 		}
 		config
 	}
