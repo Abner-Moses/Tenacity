@@ -384,5 +384,5 @@ body {
 
 /* Brand: orange-to-red progress bar in the app's own themes (not high contrast). Static, so no motion to reduce. */
 .monaco-workbench:not(.hc-black):not(.hc-light) .monaco-progress-container .progress-bit {
-	background-image: linear-gradient(90deg, #D97757, #C25B4A);
+	background-image: linear-gradient(90deg, #C46535, #DB9F84);
 }

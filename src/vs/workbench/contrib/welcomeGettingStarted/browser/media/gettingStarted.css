@@ -78,7 +78,7 @@
 
 .monaco-workbench:not(.hc-black):not(.hc-light) .part.editor > .content .gettingStartedContainer .product-name {
 	font-family: 'Tenacity Brand', var(--monaco-monospace-font), monospace;
-	background: linear-gradient(90deg, #D97757, #C25B4A);
+	background: linear-gradient(90deg, #C46535, #DB9F84);
 	-webkit-background-clip: text;
 	background-clip: text;
 	-webkit-text-fill-color: transparent;
