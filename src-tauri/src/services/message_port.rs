@@ -186,11 +186,14 @@ impl Ports {
 	}
 
 	/// The port for `nonce`, waiting up to 10 s: the preload's `vscode_port_open` and the process's
-	/// `start` are separate Tauri invokes and may arrive in either order.
+	/// `start` are separate Tauri invokes and may arrive in either order. A port is claimed once:
+	/// an already claimed one gives `None` at once.
 	pub async fn claim(&self, label: &str, nonce: &str) -> Option<Arc<Port>> {
 		for _ in 0..500 {
 			if let Some((port, claimed)) = self.0.lock().unwrap().get_mut(&(label.to_owned(), nonce.to_owned())) {
-				*claimed = true;
+				if std::mem::replace(claimed, true) {
+					return None;
+				}
 				return Some(port.clone());
 			}
 			tokio::time::sleep(POLL).await;
@@ -215,19 +218,19 @@ pub fn valid_nonce(nonce: &str) -> bool {
 
 /// Renderer: `ipcMessagePort.acquire` opens a port; the peer's frames arrive on `on_message`.
 #[tauri::command]
-pub fn vscode_port_open(window: tauri::WebviewWindow, ports: tauri::State<'_, Arc<Ports>>, main: tauri::State<'_, crate::window_config::Main>, nonce: String, on_message: tauri::ipc::Channel<tauri::ipc::InvokeResponseBody>) -> Result<(), String> {
+pub async fn vscode_port_open(window: tauri::WebviewWindow, ports: tauri::State<'_, Arc<Ports>>, main: tauri::State<'_, crate::window_config::Main>, nonce: String, on_message: tauri::ipc::Channel<tauri::ipc::InvokeResponseBody>) -> Result<(), String> {
 	if !valid_nonce(&nonce) {
 		return Err("invalid port nonce".into());
 	}
+	let (ports, label) = (ports.inner().clone(), window.label().to_owned());
+	let key = (label, nonce);
 	let (tx, rx) = mpsc::channel();
 	let port = open(&main.user_data_dir, tx).map_err(|e| e.to_string())?;
-	let (ports, label) = (ports.inner().clone(), window.label().to_owned());
-	let key = (label.clone(), nonce.clone());
-	{
-		let mut map = ports.0.lock().unwrap();
-		// A reused nonce replaces (and so closes) the old port.
-		map.insert(key.clone(), (Arc::new(port), false));
-	}
+	// A reused nonce is refused (the dropped new port closes), so an old port's pump or timer never removes a newer entry.
+	match ports.0.lock().unwrap().entry(key.clone()) {
+		std::collections::hash_map::Entry::Occupied(_) => return Err("port nonce already in use".into()),
+		std::collections::hash_map::Entry::Vacant(slot) => slot.insert((Arc::new(port), false)),
+	};
 	let pumping = (ports.clone(), key.clone());
 	std::thread::spawn(move || {
 		while let Ok(frame) = rx.recv() {
@@ -316,6 +319,8 @@ mod tests {
 			late.0.lock().unwrap().insert(("w".into(), "n-1".into()), (port, false));
 		});
 		assert!(ports.claim("w", "n-1").await.is_some());
+		assert!(ports.claim("w", "n-1").await.is_none(), "claimed once");
+		assert!(ports.get("other-window", "n-1").is_none(), "other windows can't see it");
 		inserting.await.unwrap();
 		ports.remove("w", "n-1");
 		assert!(ports.get("w", "n-1").is_none());

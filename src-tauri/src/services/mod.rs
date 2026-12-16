@@ -2,7 +2,6 @@
 //! "Main-process services: upstream → Rust"). Each keeps upstream's channel, command and event
 //! names, argument and return shapes, and error names.
 
-#[cfg_attr(not(test), expect(dead_code, reason = "wired into ipc.rs in ROADMAP 4.2b; delete this line then"))]
 pub mod extension_host_starter;
 pub mod files;
 pub mod keyboard_layout;
