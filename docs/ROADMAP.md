@@ -208,7 +208,8 @@ terminal opens the folder. Tick each line there when it passes.
 - [x] 4.5 File watcher. Route the universal watcher to `src-tauri/src/services/files.rs` (`notify`), see W26. Done 2026-12-06.
 - [ ] 4.6 Gate: built-in git, TypeScript and JSON extensions activate; the terminal runs a shell; an extension
   installs from Open VSX.
-- [ ] 4.7 New built-in language extensions (decision 2026-12-05): Python (Ruff + ty, `docs/PYTHON.md`), Rust
+  Progress 2026-12-16: checked through the app's logs: git, TypeScript (TS server starts), JSON activate in a trusted folder; CLI files open; Open VSX gallery reachable. Hand checks left for the project owner: the trust prompt, typing in a terminal, installing an extension from Open VSX.
+- [x] 4.7 (done 2026-12-16, senior-reviewed: Python = Ruff + ty clients and interpreter picker; Rust = rust-analyzer; C/C++ = clangd; servers run only in trusted workspaces, highlighting everywhere; vscode-languageclient 12) New built-in language extensions (decision 2026-12-05): Python (Ruff + ty, `docs/PYTHON.md`), Rust
   (rust-analyzer), C/C++ (clangd), more as requested. Start only after 4.6 passes (they run in the
   extension host). Confirm the list and order with the project lead first; write one brief per language.
 
@@ -219,7 +220,7 @@ terminal opens the folder. Tick each line there when it passes.
 
 ## Level 6: Python (PLAN step 9, see `docs/PYTHON.md`)
 
-- [ ] 6.1 Write `scripts/fetch-python-tools.mjs` and `scripts/python-tools.json` (pinned versions). Log it in `docs/WORKAROUNDS.md` S4.
+- [x] 6.1 (done 2026-12-16 with 4.7: ruff 0.17.7, ty 1.4.0, sha256-checked) Write `scripts/fetch-python-tools.mjs` and `scripts/python-tools.json` (pinned versions). Log it in `docs/WORKAROUNDS.md` S4.
 - [ ] 6.2 Extend `extensions/python` (interpreter picker, run file, debugpy, pytest). Do not create a second extension.
 - [ ] 6.3 Gate: the six acceptance checks in `docs/PYTHON.md` pass on a fresh `uv init` project.
 

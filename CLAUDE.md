@@ -294,7 +294,7 @@ Status as of 2026-12-16 (details per step in `docs/PLAN.md`):
   theme fix so built-in extensions stay enabled when the app folder is an untrusted workspace.
 - **Level 2 done:** ROADMAP 2.9 gate passed 2026-12-05 (hand check: edit, save, quit, reopen).
 - **Level 3 progress (2026-12-06):** 3.1-3.10 code done and reviewed (3.6 is Codex's). 3.10 multiple windows is on `claude/3.10-windows` and is merged into the main line only after the 9 hand checks in `docs/HANDOFF.md` pass. Hand checks pending in the AUDIT "Step 6 checklist" (3.11); 3.8/3.9 are tested after Level 8 packaging. Item 3.12 (storage broadcast between windows) is done. Manual GUI gates are run by the project owner: scripted keystrokes don't reach the webview.
-- **Level 4 progress (2026-12-16):** done in code and senior-reviewed: 4.1 MessagePort broker (renderer `ipcMessagePort.acquire` → Rust `Ports` → Unix socket, W50/W63), 4.2 extension host (`extensionHostStarter` registered; the host gets its port; eager extensions activate), 4.3 shared process under Node (W64), 4.4 pty host (W48), 4.5 file watcher; plus the `externalTerminal` and `extensionhostdebugservice` channels (W65). **Next task: the 4.6 gate** (hand checks by the project owner). Gates on `2d833980`: typecheck 0, layers OK, compile OK, test-node 10,334 passing / 0 failing, cargo test 98+16, build and clippy 0 warnings, pnpm audit 0 high (1 moderate, dev-only glob), cargo audit 0 vulnerabilities.
+- **Level 4 progress (2026-12-16):** all code done and senior-reviewed: 4.1-4.5 (MessagePort broker W50/W63, extension host, shared process W64, pty host W48, file watcher), `externalTerminal`/`extensionhostdebugservice` (W65), CLI file args (W66), and 4.7 language extensions (Python: Ruff + ty from `scripts/fetch-python-tools.mjs`; Rust: rust-analyzer; C/C++: clangd; servers only in trusted workspaces). **Next: the 4.6 hand checks by the project owner**, then Level 5 (webviews: spike done, design in docs/HANDOFF.md). Gates on `05b7ce8e`: typecheck 0, layers OK, compile OK, test-node 10,334 / 0 failing, cargo test 101+16, build and clippy 0 warnings, pnpm audit 0 high (1 moderate, dev-only glob), cargo audit 0 vulnerabilities.
 - **Review 2026-12-06:** a full Opus review found 73 issues (4 high). All fixes are done, senior-reviewed and merged into `claude/3.10-windows` (2026-12-15), and 3.12 is done with them. A second round (2026-12-15) fixed the known errors, including the 14 old "Extension Gallery Service" failures, and stripped the layout chat part and GitHub connectors. Gates on the merged tree: typecheck 0, layers OK, compile OK, test-node 10,334 passing / **0 failing**, cargo test 86 + 16, build 0 warnings. New error candidates: docs/HANDOFF.md "Now".
 - **Dead-code cleanup done (2026-12-05):** Settings Sync leftovers, 13 built-in extensions,
   Markdown rich-link cards + `linkPresentation` API, policy plumbing + `PolicyConfiguration`, Copilot mission
@@ -354,7 +354,7 @@ Read the log:
   port it if the workbench needs it.
 - To see the window, Safari → Develop → (this Mac) → Tenacity opens the Web Inspector.
 
-**Next up:** the ROADMAP 4.6 gate (step 5 is done). The channels now in Rust are the ones registered in
+**Next up:** the ROADMAP 4.6 hand checks, then 5.1 webviews (step 5 is done). The channels now in Rust are the ones registered in
 `src-tauri/src/ipc.rs` -> `vscode_hello`. Add a missing method when the tracer names it.
 
 ### How a Rust channel is added (pattern to copy)
