@@ -6,7 +6,8 @@
 //! each path is a new port (message_port.rs) that Node connects to. Rust is:
 //! - the parent: sends the configuration, reads `ipcReady` / `initDone`;
 //! - the `main` client of the shared process: serves the channels it calls (logger, storage, ...);
-//! - the source of each window's port: `connect_window` (the window side is the port pump).
+//! - the broker of each window's connection: `request` hands the shared process the socket of the
+//!   port the preload opened (message_port.rs).
 //!
 //! shortcut: no `exit` lifecycle message at quit (the shared process exits when its parent socket
 //! closes, so its `onWillShutdown` listeners do not run); a crashed shared process is not
@@ -22,7 +23,7 @@ use serde_json::{Value, json};
 use tauri::{AppHandle, Manager};
 use tokio::sync::watch;
 
-use super::message_port::{self, Port};
+use super::message_port::{self, Ports, valid_nonce, Port};
 use super::node::{DANGEROUS_ENV, node_path};
 use crate::window_config::Main;
 
@@ -118,17 +119,36 @@ impl SharedProcess {
 		Ok(r)
 	}
 
-	/// A new port to the shared process for a window (`response` is a `response_channel` value,
-	/// the payload upstream sends along). Starts the process if needed and waits until it is ready.
-	pub async fn connect_window(&self, app: &AppHandle, response: &str) -> Result<(Port, Receiver<Vec<u8>>), String> {
+	/// The window asked (`vscode:createSharedProcess...Connection`, `nonce`) for a port: starts the
+	/// process if needed, waits until it is ready, then hands it the socket of the port the
+	/// window's preload opened (message_port.rs), with `response` as payload like upstream.
+	async fn connect_window(&self, app: &AppHandle, label: &str, nonce: &str, response: &str) -> Result<(), String> {
 		let running = self.running(app)?;
 		let mut stage = running.stage.clone();
 		let stage = stage.wait_for(|s| matches!(s, Stage::Ready | Stage::Failed(_))).await.map_err(|_| "The shared process exited".to_owned())?.clone();
 		if let Stage::Failed(e) = stage {
 			return Err(format!("The shared process failed: {e}"));
 		}
-		running.connect(Some(response)).map_err(|e| e.to_string())
+		let port = app.state::<Arc<Ports>>().claim(label, nonce).await.ok_or("the window never opened its port")?;
+		running.parent.send(port_message(Value::from(response), port.path())).map_err(|e| e.to_string())?;
+		eprintln!("Tenacity: shared process connected to {label} ({response})");
+		Ok(())
 	}
+}
+
+/// A window's `ipcRenderer.send(<request channel>, nonce)`; other channels are ignored.
+pub fn request(app: &AppHandle, label: &str, channel: &str, args: &[Value]) {
+	let Some(response) = response_channel(channel) else { return };
+	// Trust boundary: the nonce only names the window's own port entry.
+	let Some(nonce) = args.first().and_then(Value::as_str).filter(|n| valid_nonce(n)) else {
+		return eprintln!("Tenacity: bad shared process request '{channel}' {args:?}");
+	};
+	let (app, label, nonce) = (app.clone(), label.to_owned(), nonce.to_owned());
+	tauri::async_runtime::spawn(async move {
+		if let Err(e) = app.state::<SharedProcess>().connect_window(&app, &label, &nonce, response).await {
+			eprintln!("Tenacity: shared process connection for {label} failed: {e}");
+		}
+	});
 }
 
 fn forward(name: &'static str, pipe: impl Read + Send + 'static) {

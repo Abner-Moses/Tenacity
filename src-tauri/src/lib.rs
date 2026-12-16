@@ -135,6 +135,7 @@ pub fn run() {
 		.plugin(tauri_plugin_dialog::init())
 		.manage(ipc::Windows::default())
 		.manage(std::sync::Arc::new(services::message_port::Ports::default()))
+		.manage(services::shared_process::SharedProcess::default())
 		.manage(std::sync::Arc::new(services::pty_host::Channel::new(main.app_root.clone())))
 		.manage(main)
 		// Async: on macOS a sync handler runs on the main thread, and dev loads thousands of modules.

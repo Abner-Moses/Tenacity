@@ -27,7 +27,10 @@ impl Main {
 		let logs_path = user_data_dir.join("logs").join(chrono::Local::now().format("%Y%m%dT%H%M%S").to_string());
 		std::fs::create_dir_all(&logs_path)?;
 		let machine_id = machine_id(&user_data_dir)?;
-		Ok(Self { app_root, product, user_data_dir, logs_path, machine_id })
+		let main = Self { app_root, product, user_data_dir, logs_path, machine_id };
+		// Upstream main creates it (code/electron-main/main.ts); the shared process watches it.
+		std::fs::create_dir_all(main.extensions_path())?;
+		Ok(main)
 	}
 
 	/// `~/<sharedDataFolderName>`: application-wide shared storage.
