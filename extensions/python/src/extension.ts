@@ -4,6 +4,7 @@
  *--------------------------------------------------------------------------------------------*/
 import * as vscode from 'vscode';
 import { LanguageClient, LanguageClientOptions, ServerOptions } from 'vscode-languageclient/node';
+import { registerDebug } from './debug';
 import { discoverInterpreters, findBinary } from './tools';
 
 const INTERPRETER_KEY = 'python.interpreter';
@@ -98,6 +99,7 @@ export function activate(context: vscode.ExtensionContext): void {
 		vscode.workspace.onDidChangeConfiguration(e => e.affectsConfiguration('tenacity.python') && restart(context)),
 		vscode.workspace.onDidGrantWorkspaceTrust(() => restart(context)),
 	);
+	registerDebug(context, () => currentInterpreter(context));
 	restart(context);
 }
 

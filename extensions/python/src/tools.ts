@@ -49,3 +49,18 @@ export async function discoverInterpreters(workspaceRoot: string | undefined): P
 	add('System', '/usr/bin/python3');
 	return found;
 }
+
+/** F5 with no launch.json gives an empty config: make it "Current File". Pure, so it is unit-tested. */
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+type DebugConfig = { type: string; name: string; request: string; [key: string]: any };
+export function fillConfig(config: DebugConfig, activeLanguage: string | undefined, python: string): DebugConfig | undefined {
+	const filled = { ...config };
+	if (!filled.type && !filled.request && !filled.name) {
+		if (activeLanguage !== 'python') {
+			return undefined;
+		}
+		Object.assign(filled, { type: 'python', request: 'launch', name: 'Python: Current File', program: '${file}', console: 'integratedTerminal' });
+	}
+	filled.python ||= python;
+	return filled;
+}

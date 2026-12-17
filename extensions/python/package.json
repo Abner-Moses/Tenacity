@@ -103,7 +103,100 @@
           "scope": "machine"
         }
       }
-    }
+    },
+    "breakpoints": [
+      {
+        "language": "python"
+      }
+    ],
+    "debuggers": [
+      {
+        "type": "python",
+        "label": "Python (debugpy)",
+        "languages": [
+          "python"
+        ],
+        "configurationAttributes": {
+          "launch": {
+            "type": "object",
+            "properties": {
+              "program": {
+                "type": "string",
+                "description": "Python file to run.",
+                "default": "${file}"
+              },
+              "args": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                },
+                "description": "Command-line arguments.",
+                "default": []
+              },
+              "cwd": {
+                "type": "string",
+                "description": "Working directory.",
+                "default": "${workspaceFolder}"
+              },
+              "env": {
+                "type": "object",
+                "additionalProperties": {
+                  "type": "string"
+                },
+                "description": "Environment variables.",
+                "default": {}
+              },
+              "python": {
+                "type": "string",
+                "description": "Python interpreter. Defaults to the selected interpreter."
+              },
+              "console": {
+                "type": "string",
+                "enum": [
+                  "integratedTerminal",
+                  "externalTerminal",
+                  "internalConsole"
+                ],
+                "default": "integratedTerminal",
+                "description": "Where to run the program."
+              },
+              "justMyCode": {
+                "type": "boolean",
+                "default": true,
+                "description": "Debug only your own code."
+              },
+              "stopOnEntry": {
+                "type": "boolean",
+                "default": false,
+                "description": "Stop at the first line."
+              }
+            }
+          }
+        },
+        "initialConfigurations": [
+          {
+            "type": "python",
+            "request": "launch",
+            "name": "Python: Current File",
+            "program": "${file}",
+            "console": "integratedTerminal"
+          }
+        ],
+        "configurationSnippets": [
+          {
+            "label": "Python: Current File",
+            "description": "Debug the current Python file.",
+            "body": {
+              "type": "python",
+              "request": "launch",
+              "name": "Python: Current File",
+              "program": "${file}",
+              "console": "integratedTerminal"
+            }
+          }
+        ]
+      }
+    ]
   },
   "scripts": {
     "compile": "gulp compile-extension:python",
@@ -118,7 +211,9 @@
   "main": "./out/extension",
   "activationEvents": [
     "onLanguage:python",
-    "workspaceContains:**/*.py"
+    "workspaceContains:**/*.py",
+    "onDebugResolve:python",
+    "onDebugDynamicConfigurations:python"
   ],
   "dependencies": {
     "vscode-languageclient": "^12.0.0"
