@@ -50,6 +50,10 @@ export async function discoverInterpreters(workspaceRoot: string | undefined): P
 	return found;
 }
 
+export async function resolveInterpreter(selected: string | undefined, folder?: string): Promise<string> {
+	return selected || (await discoverInterpreters(folder))[0]?.path || 'python3';
+}
+
 /** Env that "activates" the venv containing `interpreter` (`<venv>/bin/python`): VIRTUAL_ENV plus `<venv>/bin` first on PATH. */
 // shortcut: only detects a venv by pyvenv.cfg next to bin/, no conda envs.
 export function venvEnv(interpreter: string, pathEnv: string | undefined): Record<string, string> {

@@ -4,7 +4,7 @@
  *--------------------------------------------------------------------------------------------*/
 import * as path from 'path';
 import * as vscode from 'vscode';
-import { discoverInterpreters, shellQuote, venvEnv } from './tools';
+import { resolveInterpreter, shellQuote, venvEnv } from './tools';
 
 export async function runFile(interpreterSetting: string): Promise<void> {
 	const editor = vscode.window.activeTextEditor;
@@ -20,7 +20,7 @@ export async function runFile(interpreterSetting: string): Promise<void> {
 	}
 	const file = editor.document.uri.fsPath;
 	const folder = vscode.workspace.getWorkspaceFolder(editor.document.uri)?.uri.fsPath ?? path.dirname(file);
-	const interpreter = interpreterSetting || (await discoverInterpreters(folder))[0]?.path || 'python3';
+	const interpreter = await resolveInterpreter(interpreterSetting, folder);
 	// A reused terminal keeps the env it was created with.
 	const terminal = vscode.window.terminals.find(t => t.name === 'Python' && t.exitStatus === undefined)
 		?? vscode.window.createTerminal({ name: 'Python', cwd: folder, env: venvEnv(interpreter, process.env.PATH) });

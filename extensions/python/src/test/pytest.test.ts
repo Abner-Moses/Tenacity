@@ -30,3 +30,20 @@ test('parseJunit: pass, fail, error, skip, entities', () => {
 		{ key: 'test_a::test_s', outcome: 'skipped', message: 'nope' },
 	]);
 });
+
+test('nested package id maps to the JUnit key (checked against real pytest)', () => {
+	assert.strictEqual(nodeKey('tests/sub/test_x.py::TestC::test_f[a.b c]'), 'tests.sub.test_x.TestC::test_f[a.b c]');
+	assert.deepStrictEqual(parseJunit('<testcase classname="tests.sub.test_x.TestC" name="test_f[a.b c]" time="0.0"></testcase>').map(r => r.key), ['tests.sub.test_x.TestC::test_f[a.b c]']);
+});
+
+test('parseCollect: stops before a warnings or ERRORS section', () => {
+	const warn = 'tests/a.py::t1\ntests/b.py::t2\n\n=== warnings summary ===\ntests/c.py::noise\n\n3 tests collected\n';
+	assert.deepStrictEqual(parseCollect(warn), ['tests/a.py::t1', 'tests/b.py::t2']);
+	const errs = 'tests/a.py::t1\n\n=== ERRORS ===\n___ ERROR collecting tests/x.py ___\ntests/x.py::boom\n!!! Interrupted !!!\n';
+	assert.deepStrictEqual(parseCollect(errs), ['tests/a.py::t1']);
+});
+
+test('parseJunit: &#10; in a message attribute decodes to a newline', () => {
+	const xml = '<testcase classname="t" name="f"><failure message="a&#10;b">x</failure></testcase>';
+	assert.strictEqual(parseJunit(xml)[0].message, 'a\nb');
+});
