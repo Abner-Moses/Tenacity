@@ -229,9 +229,9 @@ terminal opens the folder. Tick each line there when it passes.
 
 ## Level 7: Updater (PLAN step 10)
 
-- [ ] 7.1 Add `tauri-plugin-updater` with signature checks. Add "Check for Updates…" and an `update.url` setting (empty = disabled).
-  Progress 2026-12-17: done on `claude/7.1-updater`, in review; product.json `updateUrl` + `updatePublicKey` replace the setting (Rust cannot read user settings).
-- [ ] 7.2 Gate: a test against a local manifest with a signed dummy build.
+- [x] 7.1 (done 2026-12-17, W68) Add `tauri-plugin-updater` with signature checks. Add "Check for Updates…" and an `update.url` setting (empty = disabled).
+  Note: product.json `updateUrl` + `updatePublicKey` replace the setting (Rust cannot read user settings).
+- [x] 7.2 (done 2026-12-17: cargo tests serve a manifest from 127.0.0.1 with a key made at test time; tampered archive, wrong key and unsigned version are rejected) Gate: a test against a local manifest with a signed dummy build.
 
 ## Level 8: Packaging (PLAN step 11)
 
