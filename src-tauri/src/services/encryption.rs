@@ -3,7 +3,7 @@
 //! random 256-bit key lives in the macOS Keychain and values are sealed with AES-256-GCM.
 // shortcut: macOS only, the key store is the Keychain (security-framework).
 
-use std::sync::{Arc, OnceLock};
+use std::sync::Mutex;
 
 use aes_gcm::aead::{Aead, KeyInit};
 use aes_gcm::{Aes256Gcm, Nonce};
@@ -14,7 +14,8 @@ use security_framework::passwords::{get_generic_password, set_generic_password};
 use security_framework::random::SecRandom;
 use vscode_ipc::{CallError, EventStream, ServerChannel, Value};
 
-const SERVICE: &str = "Tenacity OSS Safe Storage";
+// Dev and release builds use separate items, like their separate user data folders.
+const SERVICE: &str = if cfg!(debug_assertions) { "Tenacity OSS Dev Safe Storage" } else { "Tenacity OSS Safe Storage" };
 const ACCOUNT: &str = "Tenacity OSS";
 const PREFIX: &str = "v1:";
 const NONCE_LEN: usize = 12;
@@ -35,7 +36,8 @@ fn keychain_key() -> Result<[u8; KEY_LEN], String> {
 		Err(e) if e.code() == NOT_FOUND => {
 			let key = random::<KEY_LEN>()?;
 			set_generic_password(SERVICE, ACCOUNT, &key).map_err(|e| format!("Keychain: {e}"))?;
-			Ok(key)
+			// Read back: whatever the Keychain holds is the key (another process may have won).
+			get_generic_password(SERVICE, ACCOUNT).map_err(|e| format!("Keychain: {e}"))?.try_into().map_err(|_| "Keychain key has the wrong length".to_owned())
 		}
 		Err(e) => Err(format!("Keychain: {e}")),
 	}
@@ -43,7 +45,7 @@ fn keychain_key() -> Result<[u8; KEY_LEN], String> {
 
 fn encrypt(key: &[u8; KEY_LEN], value: &str) -> Result<String, String> {
 	let nonce = random::<NONCE_LEN>()?;
-	let sealed = Aes256Gcm::new(key.into()).encrypt(&Nonce::try_from(nonce.as_slice()).map_err(|_| "bad nonce".to_owned())?, value.as_bytes()).map_err(|_| "Encryption failed".to_owned())?;
+	let sealed = Aes256Gcm::new(key.into()).encrypt(&Nonce::from(nonce), value.as_bytes()).map_err(|_| "Encryption failed".to_owned())?;
 	Ok(format!("{PREFIX}{}", STANDARD.encode([nonce.as_slice(), &sealed].concat())))
 }
 
@@ -58,10 +60,26 @@ fn decrypt(key: &[u8; KEY_LEN], value: &str) -> Result<String, String> {
 	String::from_utf8(plain).map_err(|_| bad())
 }
 
-#[derive(Default)]
-pub struct Channel {
-	key: Arc<OnceLock<[u8; KEY_LEN]>>,
+// One key for the whole process: every window's channel shares it, and the lock is held across
+// read-or-create so two windows can't each create (and overwrite) the Keychain item.
+static KEY: Mutex<Option<[u8; KEY_LEN]>> = Mutex::new(None);
+
+fn key_with(cache: &Mutex<Option<[u8; KEY_LEN]>>, load: impl FnOnce() -> Result<[u8; KEY_LEN], String>) -> Result<[u8; KEY_LEN], String> {
+	let mut cached = cache.lock().unwrap_or_else(|e| e.into_inner());
+	if let Some(key) = *cached {
+		return Ok(key);
+	}
+	let key = load()?;
+	*cached = Some(key);
+	Ok(key)
 }
+
+/// Blocking (the Keychain may prompt): call only from `spawn_blocking`.
+fn key() -> Result<[u8; KEY_LEN], String> {
+	key_with(&KEY, keychain_key)
+}
+
+pub struct Channel;
 
 fn string_arg(arg: &serde_json::Value) -> Result<String, CallError> {
 	arg[0].as_str().map(str::to_owned).ok_or_else(|| CallError::message("Expected a string argument"))
@@ -70,19 +88,10 @@ fn string_arg(arg: &serde_json::Value) -> Result<String, CallError> {
 impl ServerChannel for Channel {
 	fn call(&self, _ctx: &str, command: &str, arg: Value) -> BoxFuture<'static, Result<Value, CallError>> {
 		let arg = arg.into_json();
-		let cell = self.key.clone();
 		let command = command.to_owned();
 		async move {
-			// Blocking (the Keychain may prompt): only called inside `spawn_blocking`.
-			let key = move || -> Result<[u8; KEY_LEN], String> {
-				if let Some(key) = cell.get() {
-					return Ok(*key);
-				}
-				let key = keychain_key()?;
-				Ok(*cell.get_or_init(|| key))
-			};
 			let blocking = |f: Box<dyn FnOnce() -> Result<String, String> + Send>| async move {
-				tokio::task::spawn_blocking(f).await.map_err(|e| CallError::message(e.to_string()))?.map_err(CallError::message)
+				tauri::async_runtime::spawn_blocking(f).await.map_err(|e| CallError::message(e.to_string()))?.map_err(CallError::message)
 			};
 			Ok(match command.as_str() {
 				"encrypt" => {
@@ -93,7 +102,7 @@ impl ServerChannel for Channel {
 					let value = string_arg(&arg)?;
 					Value::String(blocking(Box::new(move || decrypt(&key()?, &value))).await?)
 				}
-				"isEncryptionAvailable" => Value::Object(tokio::task::spawn_blocking(move || key().is_ok()).await.unwrap_or(false).into()),
+				"isEncryptionAvailable" => Value::Object(tauri::async_runtime::spawn_blocking(|| key().is_ok()).await.unwrap_or(false).into()),
 				"getKeyStorageProvider" => Value::String("keychain_access".into()),
 				// Upstream throws this on macOS too.
 				"setUsePlainTextEncryption" => return Err(CallError::message("Setting plain text encryption is not supported on macOS.")),
@@ -120,6 +129,23 @@ mod tests {
 		assert!(sealed.starts_with("v1:"));
 		assert_eq!(decrypt(&KEY, &sealed).unwrap(), "s3cret ✓");
 		assert_ne!(sealed, encrypt(&KEY, "s3cret ✓").unwrap(), "nonce must be random");
+	}
+
+	#[test]
+	fn concurrent_callers_share_one_key_and_load_once() {
+		let cache = Mutex::new(None);
+		let loads = std::sync::atomic::AtomicUsize::new(0);
+		let load = || {
+			loads.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
+			std::thread::sleep(std::time::Duration::from_millis(20));
+			Ok([loads.load(std::sync::atomic::Ordering::SeqCst) as u8; KEY_LEN])
+		};
+		let keys: Vec<_> = std::thread::scope(|s| {
+			let handles: Vec<_> = (0..4).map(|_| s.spawn(|| key_with(&cache, load).unwrap())).collect();
+			handles.into_iter().map(|h| h.join().unwrap()).collect()
+		});
+		assert!(keys.iter().all(|k| *k == keys[0]));
+		assert_eq!(loads.load(std::sync::atomic::Ordering::SeqCst), 1);
 	}
 
 	#[test]
