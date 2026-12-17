@@ -239,8 +239,7 @@
   "activationEvents": [
     "onLanguage:python",
     "workspaceContains:**/*.py",
-    "onDebugResolve:python",
-    "onDebugDynamicConfigurations:python"
+    "onDebugResolve:python"
   ],
   "dependencies": {
     "vscode-languageclient": "^12.0.0"

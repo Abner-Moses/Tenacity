@@ -3,8 +3,10 @@
  *  Licensed under the MIT License. See License.txt in the project root for license information.
  *--------------------------------------------------------------------------------------------*/
 import * as vscode from 'vscode';
+import * as path from 'path';
 import { execFile } from 'child_process';
-import { discoverInterpreters, fillConfig, findBinary } from './tools';
+import * as fs from 'fs';
+import { fillConfig, findBinary, resolveInterpreter } from './tools';
 
 function hasDebugpy(python: string): Promise<boolean> {
 	return new Promise(resolve => execFile(python, ['-c', 'import debugpy'], { timeout: 10000 }, err => resolve(!err)));
@@ -24,29 +26,32 @@ async function offerInstall(python: string): Promise<void> {
 }
 
 export function registerDebug(context: vscode.ExtensionContext, selectedInterpreter: () => string): void {
-	const interpreter = async () => selectedInterpreter() || (await discoverInterpreters(vscode.workspace.workspaceFolders?.[0]?.uri.fsPath))[0]?.path || 'python3';
 	context.subscriptions.push(
 		vscode.debug.registerDebugConfigurationProvider('python', {
-			async resolveDebugConfiguration(_folder, config) {
+			async resolveDebugConfiguration(folder, config) {
 				if (!vscode.workspace.isTrusted) {
 					vscode.window.showErrorMessage('Python: debugging runs workspace code and is disabled in a restricted workspace.');
 					return undefined;
 				}
-				const filled = fillConfig(config, vscode.window.activeTextEditor?.document.languageId, await interpreter());
+				const filled = fillConfig(config, vscode.window.activeTextEditor?.document.languageId, await resolveInterpreter(selectedInterpreter(), folder?.uri.fsPath));
 				if (!filled) {
 					vscode.window.showErrorMessage('Python: open a Python file to debug, or add a launch configuration.');
+					return undefined;
+				}
+				if (path.isAbsolute(filled.python) && !fs.existsSync(filled.python)) {
+					vscode.window.showErrorMessage(`Python interpreter not found: ${filled.python}`);
+					return undefined;
+				}
+				if (!await hasDebugpy(filled.python)) {
+					await offerInstall(filled.python);
+					return undefined;
 				}
 				return filled;
 			}
 		}),
 		vscode.debug.registerDebugAdapterDescriptorFactory('python', {
-			async createDebugAdapterDescriptor(session) {
-				const python: string = session.configuration.python;
-				if (!await hasDebugpy(python)) {
-					await offerInstall(python);
-					return undefined;
-				}
-				return new vscode.DebugAdapterExecutable(python, ['-m', 'debugpy.adapter']);
+			createDebugAdapterDescriptor(session) {
+				return new vscode.DebugAdapterExecutable(session.configuration.python, ['-m', 'debugpy.adapter']);
 			}
 		}),
 	);
