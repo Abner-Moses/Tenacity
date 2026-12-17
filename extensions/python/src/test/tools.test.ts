@@ -7,7 +7,7 @@ import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
 import { test } from 'node:test';
-import { discoverInterpreters, findBinary, venvEnv } from '../tools';
+import { discoverInterpreters, findBinary, shellQuote, venvEnv } from '../tools';
 
 function exe(dir: string, name: string): string {
 	fs.mkdirSync(dir, { recursive: true });
@@ -43,4 +43,9 @@ test('venvEnv: activates a venv, ignores a plain interpreter', () => {
 	assert.deepStrictEqual(venvEnv(py, '/usr/bin'), {});
 	fs.writeFileSync(path.join(root, '.venv', 'pyvenv.cfg'), '');
 	assert.deepStrictEqual(venvEnv(py, '/usr/bin'), { VIRTUAL_ENV: path.join(root, '.venv'), PATH: `${path.join(root, '.venv', 'bin')}${path.delimiter}/usr/bin` });
+});
+
+test('shellQuote: survives space, single quote, $ and backtick', () => {
+	assert.strictEqual(shellQuote("/a b/it's $x`y`.py"), `'/a b/it'\\''s $x\`y\`.py'`);
+	assert.strictEqual(require('child_process').execFileSync('/bin/sh', ['-c', `printf %s ${shellQuote("a b'c$d`e")}`]).toString(), "a b'c$d`e");
 });

@@ -60,3 +60,9 @@ export function venvEnv(interpreter: string, pathEnv: string | undefined): Recor
 	}
 	return { VIRTUAL_ENV: venv, PATH: [bin, ...(pathEnv ?? '').split(path.delimiter).filter(Boolean)].join(path.delimiter) };
 }
+
+/** Single-quotes `s` for a POSIX shell (zsh, bash, fish). */
+// shortcut: macOS only, POSIX quoting; Windows needs its own quoting
+export function shellQuote(s: string): string {
+	return `'${s.replace(/'/g, `'\\''`)}'`;
+}
