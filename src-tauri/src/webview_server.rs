@@ -5,12 +5,14 @@
 use std::io::{Read, Write};
 use std::net::{Ipv4Addr, TcpListener, TcpStream};
 use std::path::Path;
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 const PRE: &str = "out/vs/workbench/contrib/webview/browser/pre";
 const MAX_HEADER: usize = 8 * 1024;
-/// Webview ids are 52 lowercase base32 characters (webviewElement.ts).
+/// Webview ids are 52 chars of `[0-9a-v]`: `BigInt(hex).toString(32).padStart(52, '0')` (iframe.ts).
 const HASH_LEN: usize = 52;
+/// Total time allowed to receive one request head, so a trickling client can't hold a thread.
+const HEAD_DEADLINE: Duration = Duration::from_secs(10);
 
 /// Binds `127.0.0.1:0` and serves in the background; returns the port and the URL token.
 pub fn start(app_root: &Path) -> std::io::Result<(u16, String)> {
@@ -32,11 +34,12 @@ pub fn start(app_root: &Path) -> std::io::Result<(u16, String)> {
 fn handle(mut stream: TcpStream, dir: &Path, token: &str, port: u16) -> std::io::Result<()> {
 	stream.set_read_timeout(Some(Duration::from_secs(5)))?;
 	stream.set_write_timeout(Some(Duration::from_secs(5)))?;
+	let deadline = Instant::now() + HEAD_DEADLINE;
 	let mut buf = Vec::new();
 	let mut chunk = [0u8; 1024];
 	while !buf.windows(4).any(|w| w == b"\r\n\r\n") {
 		let n = stream.read(&mut chunk)?;
-		if n == 0 || buf.len() + n > MAX_HEADER {
+		if n == 0 || Instant::now() > deadline || buf.len() + n > MAX_HEADER {
 			return Ok(()); // closed, or too large: drop
 		}
 		buf.extend_from_slice(&chunk[..n]);
@@ -86,9 +89,9 @@ fn respond(head: &str, dir: &Path, token: &str, port: u16) -> (&'static str, Str
 	("200 OK", headers, body)
 }
 
-/// `<52 base32 chars>.localhost:<port>`, exactly.
-fn host_ok(host: &str, port: u16) -> bool {
-	host.strip_suffix(&format!(".localhost:{port}")).is_some_and(|h| h.len() == HASH_LEN && h.bytes().all(|b| matches!(b, b'a'..=b'z' | b'2'..=b'7')))
+/// `<52 chars of [0-9a-v]>.localhost:<port>`, exactly.
+pub(crate) fn host_ok(host: &str, port: u16) -> bool {
+	host.strip_suffix(&format!(".localhost:{port}")).is_some_and(|h| h.len() == HASH_LEN && h.bytes().all(|b| matches!(b, b'0'..=b'9' | b'a'..=b'v')))
 }
 
 
@@ -113,7 +116,7 @@ mod tests {
 			std::fs::write(pre.join(f), f).unwrap();
 		}
 		let (port, token) = start(&root).unwrap();
-		let host = format!("{}.localhost:{port}", "a2".repeat(26));
+		let host = format!("{}.localhost:{port}", "0189".repeat(13));
 		(root, port, token, host)
 	}
 
@@ -159,11 +162,18 @@ mod tests {
 	fn host_must_match_exactly() {
 		let (_r, port, t, _) = setup();
 		let path = format!("/{t}/index.html");
-		let h = "a2".repeat(26);
-		for host in [format!("localhost:{port}"), format!("127.0.0.1:{port}"), format!("evil.com:{port}"), format!("{h}.localhost:1"), format!("{h}.localhost"), format!("{}.localhost:{port}", "A2".repeat(26)), format!("{}.localhost:{port}", "a1".repeat(26)), format!("x{h}.localhost:{port}"), format!("{h}.localhost:{port}.evil.com")] {
+		let h = "0189".repeat(13);
+		for host in [format!("localhost:{port}"), format!("127.0.0.1:{port}"), format!("evil.com:{port}"), format!("{h}.localhost:1"), format!("{h}.localhost"), format!("{}.localhost:{port}", "A2".repeat(26)), format!("{}.localhost:{port}", "w".repeat(52)), format!("{}.localhost:{port}", "z".repeat(52)), format!("{}.localhost:{port}", "v".repeat(51)), format!("x{h}.localhost:{port}"), format!("{h}.localhost:{port}.evil.com")] {
 			assert!(req(port, &path, &host).starts_with("HTTP/1.1 404"), "{host}");
 		}
 		assert!(get(port, &format!("GET {path} HTTP/1.1\r\n\r\n")).starts_with("HTTP/1.1 404"));
+	}
+
+	#[test]
+	fn host_alphabet_is_base32_digits_0_to_v() {
+		assert!(host_ok(&format!("{}.localhost:9", "0189".repeat(13)), 9));
+		assert!(host_ok(&format!("{}.localhost:9", "v".repeat(52)), 9));
+		assert!(!host_ok(&format!("{}.localhost:9", "w".repeat(52)), 9));
 	}
 
 	#[test]

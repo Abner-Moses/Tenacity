@@ -9,6 +9,7 @@ pub mod files;
 pub mod keyboard_layout;
 pub mod lifecycle;
 pub mod logger;
+pub mod webview;
 pub mod menubar;
 pub mod message_port;
 pub mod native_host;

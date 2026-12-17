@@ -76,7 +76,7 @@ pub fn open_window_with(app: &AppHandle, folder: Option<PathBuf>, files: Vec<ser
 			// so no other page gets the preload (and with it the environment).
 			// wry gives no frame info, so this also filters iframes: allow the loopback webview origin (W14).
 			.on_navigation(move |url| {
-				url.scheme() == "vscode-file" || (url.scheme() == "http" && url.host_str().is_some_and(|h| h.ends_with(".localhost")) && url.port() == Some(webview_port))
+				url.scheme() == "vscode-file" || (url.scheme() == "http" && url.host_str().zip(url.port()).is_some_and(|(h, p)| webview_server::host_ok(&format!("{h}:{p}"), webview_port)))
 			})
 			.on_new_window(|_, _| tauri::webview::NewWindowResponse::Deny);
 		#[cfg(target_os = "macos")]
