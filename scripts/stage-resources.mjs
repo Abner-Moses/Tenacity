@@ -1,6 +1,7 @@
 // Stages everything the packaged app needs into <repo>/.build/stage/{app,node,tools} (tauri.conf.json bundle.resources
 // copies these into Contents/Resources). Run after `pnpm run compile`, fetch-node.mjs and fetch-python-tools.mjs.
 // Idempotent: wipes the stage first. Usage: node scripts/stage-resources.mjs
+// Deploy runs the packages' install scripts, which is how the native addons (node-pty, spdlog, ...) get their build/Release.
 // shortcut: macOS only, host arch.
 import { execFile } from 'node:child_process';
 import { cp, mkdtemp, readdir, readFile, readlink, rename, rm, mkdir, symlink } from 'node:fs/promises';
@@ -65,7 +66,7 @@ for (const dir of pkgs) {
 	if (!(await hasDeps(dir))) continue;
 	const tmp = await mkdtemp(join(root, '.build/.tmp-deploy-'));
 	try {
-		await run('pnpm', ['--filter', `./${dir}`, 'deploy', '--prod', '--legacy', '--ignore-scripts', tmp], { cwd: root, maxBuffer: 1 << 26 });
+		await run('pnpm', ['--filter', `./${dir}`, 'deploy', '--prod', '--legacy', tmp], { cwd: root, maxBuffer: 1 << 26 });
 		const dest = join(app, dir, 'node_modules');
 		if (dir === '.') {
 			await rename(join(tmp, 'node_modules'), dest);
