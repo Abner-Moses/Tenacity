@@ -1,5 +1,6 @@
 {
 	"$schema": "https://schema.tauri.app/config/2",
+	"version": "../package.json",
 	"productName": "Tenacity OSS",
 	"identifier": "com.continuum.tenacity-oss",
 	"app": {
@@ -10,7 +11,7 @@
 		}
 	},
 	"plugins": {
-		"updater": { "pubkey": "" }
+		"updater": { "pubkey": "", "requireSignedVersion": true }
 	},
 	"bundle": {
 		"active": true,

@@ -5,8 +5,9 @@
 //! The renderer never reaches the plugin (no updater permission in `capabilities/`): only this channel does.
 // shortcut: macOS archive updates only (`UpdateType.Archive`); no automatic check on startup or polling
 // (upstream polls and honours `update.mode`): only "Check for Updates…" checks. `isLatestVersion` is
-// derived from the state, not a new request. The current version is the crate version, not product.json's.
+// derived from the state, not a new request. The current version is tauri.conf.json `version` (= package.json's).
 
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
 
 use futures::future::{BoxFuture, FutureExt};
@@ -18,6 +19,7 @@ use tokio::sync::broadcast;
 use vscode_ipc::{CallError, EventStream, ServerChannel, Value};
 
 // `StateType` / `DisablementReason` / `UpdateType` values in update.ts.
+const NOT_BUILT: i64 = 0;
 const MISSING_CONFIGURATION: i64 = 4;
 const INVALID_CONFIGURATION: i64 = 5;
 const ARCHIVE: i64 = 1;
@@ -28,6 +30,7 @@ struct Inner {
 	state: Mutex<Json>,
 	pending: Mutex<Option<Update>>,
 	events: broadcast::Sender<Json>,
+	checked: AtomicBool,
 }
 
 #[derive(Clone)]
@@ -51,7 +54,10 @@ fn updater<R: Runtime>(app: &impl Manager<R>, url: Url, pubkey: &str) -> tauri_p
 }
 
 /// The manifest URL and key from product.json, with the state they imply.
-fn configure(product: &Json) -> (Option<(Url, String)>, Json) {
+fn configure(product: &Json, dev: bool) -> (Option<(Url, String)>, Json) {
+	if dev {
+		return (None, disabled(NOT_BUILT));
+	}
 	let text = |key: &str| product[key].as_str().unwrap_or_default().trim().to_owned();
 	let (url, key) = (text("updateUrl"), text("updatePublicKey"));
 	if url.is_empty() || key.is_empty() {
@@ -65,8 +71,8 @@ fn configure(product: &Json) -> (Option<(Url, String)>, Json) {
 
 impl Channel {
 	pub fn new(app: AppHandle, product: &Json) -> Self {
-		let (config, state) = configure(product);
-		Self(Arc::new(Inner { app, config, state: Mutex::new(state), pending: Mutex::new(None), events: broadcast::channel(16).0 }))
+		let (config, state) = configure(product, crate::window_config::DEV);
+		Self(Arc::new(Inner { app, config, state: Mutex::new(state), pending: Mutex::new(None), events: broadcast::channel(16).0, checked: AtomicBool::new(false) }))
 	}
 }
 
@@ -76,20 +82,27 @@ impl Inner {
 		let _ = self.events.send(state);
 	}
 
-	fn current_type(&self) -> String {
-		self.state.lock().unwrap()["type"].as_str().unwrap_or_default().to_owned()
+	/// Sets `next` only if the state's type is `from`, under one lock; false when another caller got there first.
+	fn transition(&self, from: &str, next: Json) -> bool {
+		let mut state = self.state.lock().unwrap();
+		if state["type"] != from {
+			return false;
+		}
+		*state = next.clone();
+		let _ = self.events.send(next);
+		true
 	}
 
 	async fn check(&self, explicit: bool) {
 		let Some((url, key)) = &self.config else { return };
-		if self.current_type() != "idle" {
+		if !self.transition("idle", json!({ "type": "checking for updates", "explicit": explicit })) {
 			return;
 		}
-		self.set(json!({ "type": "checking for updates", "explicit": explicit }));
 		let result = match updater(&self.app, url.clone(), key) {
 			Ok(updater) => updater.check().await,
 			Err(e) => Err(e),
 		};
+		self.checked.store(result.is_ok(), Ordering::Relaxed);
 		match result {
 			Ok(Some(update)) => {
 				self.set(json!({ "type": "available for download", "update": iupdate(&update) }));
@@ -102,19 +115,23 @@ impl Inner {
 
 	/// Downloads (the plugin verifies the signature) and installs the pending update in place.
 	async fn download(&self, explicit: bool) {
-		if self.current_type() != "available for download" {
-			return;
-		}
 		let Some(update) = self.pending.lock().unwrap().take() else { return };
 		let info = iupdate(&update);
 		let progress = |downloaded: u64, total: Option<u64>| {
 			self.set(json!({ "type": "downloading", "update": info, "explicit": explicit, "overwrite": false, "downloadedBytes": downloaded, "totalBytes": total }));
 		};
-		progress(0, None);
-		let mut downloaded = 0u64;
+		if !self.transition("available for download", json!({ "type": "downloading", "update": info, "explicit": explicit, "overwrite": false, "downloadedBytes": 0, "totalBytes": null })) {
+			return;
+		}
+		let (mut downloaded, mut percent) = (0u64, 0u64);
 		let bytes = update.download(|chunk, total| {
 			downloaded += chunk as u64;
-			progress(downloaded, total);
+			// Only a changed whole percent is worth an event to every window.
+			let now = total.filter(|t| *t > 0).map_or(0, |t| downloaded * 100 / t);
+			if now != percent {
+				percent = now;
+				progress(downloaded, total);
+			}
 		}, || {}).await;
 		match bytes.and_then(|bytes| update.install(bytes)) {
 			Ok(()) => self.set(json!({ "type": "ready", "update": info, "explicit": explicit, "overwrite": false })),
@@ -123,8 +140,10 @@ impl Inner {
 	}
 
 	fn latest(&self) -> Value {
-		match self.current_type().as_str() {
-			"idle" if self.state.lock().unwrap()["error"].is_null() => Value::from_json(json!(true)),
+		let state = self.state.lock().unwrap();
+		match state["type"].as_str().unwrap_or_default() {
+			// Only after a check completed: a fresh idle (no check yet) carries no answer.
+			"idle" if state["error"].is_null() && self.checked.load(Ordering::Relaxed) => Value::from_json(json!(true)),
 			"available for download" | "downloading" | "ready" => Value::from_json(json!(false)),
 			_ => Value::Undefined,
 		}
@@ -141,10 +160,9 @@ impl ServerChannel for Channel {
 				"checkForUpdates" => inner.check(explicit).await,
 				"downloadUpdate" => inner.download(explicit).await,
 				"quitAndInstall" => {
-					if let Some(update) = inner.pending.lock().unwrap().as_ref() {
-						inner.set(json!({ "type": "restarting", "update": iupdate(update) }));
-					}
-					inner.app.restart()
+					let windows = inner.app.state::<crate::ipc::Windows>();
+					let folder = windows.labels().first().and_then(|label| windows.folder(label));
+					super::native_host::relaunch(&inner.app, folder);
 				}
 				"_getInitialState" => return Ok(Value::from_json(inner.state.lock().unwrap().clone())),
 				"isLatestVersion" => return Ok(inner.latest()),
@@ -190,8 +208,9 @@ mod tests {
 		(STANDARD.encode(pair.pk.to_box().unwrap().to_string()), pair.sk)
 	}
 
-	fn sign(sk: &minisign::SecretKey, data: &[u8]) -> String {
-		STANDARD.encode(minisign::sign(None, sk, Cursor::new(data), Some("t"), None).unwrap().to_string())
+	fn sign(sk: &minisign::SecretKey, data: &[u8], version: &str) -> String {
+		let comment = format!("version:{version}");
+		STANDARD.encode(minisign::sign(None, sk, Cursor::new(data), Some(&comment), None).unwrap().to_string())
 	}
 
 	/// Serves `/manifest.json` (pointing at `/app.tar.gz`) and `archive` on 127.0.0.1; returns the manifest URL.
@@ -213,11 +232,11 @@ mod tests {
 	}
 
 	/// Plugin check + download against the local server (http is allowed only here, in a debug test build).
-	async fn fetch(archive: &[u8], signed: &[u8], sign_key: &minisign::SecretKey, verify_key: &str) -> tauri_plugin_updater::Result<Vec<u8>> {
+	async fn fetch(archive: &[u8], signed: &[u8], signed_version: &str, sign_key: &minisign::SecretKey, verify_key: &str) -> tauri_plugin_updater::Result<Vec<u8>> {
 		let mut context = tauri::test::mock_context(tauri::test::noop_assets());
-		context.config_mut().plugins.0.insert("updater".into(), json!({ "pubkey": "" }));
+		context.config_mut().plugins.0.insert("updater".into(), json!({ "pubkey": "", "requireSignedVersion": true }));
 		let app = tauri::test::mock_builder().plugin(tauri_plugin_updater::Builder::new().build()).build(context).unwrap();
-		let url = serve(archive.to_vec(), sign(sign_key, signed));
+		let url = serve(archive.to_vec(), sign(sign_key, signed, signed_version));
 		let update = updater(app.handle(), url, verify_key)?.check().await?.expect("manifest version is newer");
 		update.download(|_, _| {}, || {}).await
 	}
@@ -226,13 +245,13 @@ mod tests {
 	async fn accepts_a_correctly_signed_archive() {
 		let (public, secret) = keypair();
 		let archive = b"dummy update archive";
-		assert_eq!(fetch(archive, archive, &secret, &public).await.unwrap(), archive);
+		assert_eq!(fetch(archive, archive, "999.0.0", &secret, &public).await.unwrap(), archive);
 	}
 
 	#[tokio::test(flavor = "multi_thread")]
 	async fn rejects_a_tampered_archive() {
 		let (public, secret) = keypair();
-		let err = fetch(b"tampered archive", b"dummy update archive", &secret, &public).await.unwrap_err();
+		let err = fetch(b"tampered archive", b"dummy update archive", "999.0.0", &secret, &public).await.unwrap_err();
 		assert!(matches!(err, tauri_plugin_updater::Error::Minisign(_)), "{err}");
 	}
 
@@ -241,16 +260,27 @@ mod tests {
 		let (_, secret) = keypair();
 		let (other_public, _) = keypair();
 		let archive = b"dummy update archive";
-		let err = fetch(archive, archive, &secret, &other_public).await.unwrap_err();
+		let err = fetch(archive, archive, "999.0.0", &secret, &other_public).await.unwrap_err();
 		assert!(matches!(err, tauri_plugin_updater::Error::Minisign(_)), "{err}");
+	}
+
+	#[tokio::test(flavor = "multi_thread")]
+	async fn rejects_a_manifest_version_that_is_not_the_signed_one() {
+		let (public, secret) = keypair();
+		let archive = b"dummy update archive";
+		// Replay: a validly signed old release announced as 999.0.0.
+		let err = fetch(archive, archive, "1.0.0", &secret, &public).await.unwrap_err();
+		assert!(matches!(err, tauri_plugin_updater::Error::SignedVersionMismatch { .. }), "{err}");
 	}
 
 	#[test]
 	fn missing_or_invalid_configuration_is_disabled() {
-		let state = |product: Json| configure(&product).1;
+		let state = |product: Json| configure(&product, false).1;
 		assert_eq!(state(json!({})), disabled(MISSING_CONFIGURATION));
 		assert_eq!(state(json!({ "updateUrl": "https://x.test/m.json" })), disabled(MISSING_CONFIGURATION));
 		assert_eq!(state(json!({ "updateUrl": "http://x.test/m.json", "updatePublicKey": "k" })), disabled(INVALID_CONFIGURATION));
 		assert_eq!(state(json!({ "updateUrl": "https://x.test/m.json", "updatePublicKey": "k" }))["type"], "idle");
+		let product = json!({ "updateUrl": "https://x.test/m.json", "updatePublicKey": "k" });
+		assert_eq!(configure(&product, true).1, disabled(NOT_BUILT));
 	}
 }
