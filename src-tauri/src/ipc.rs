@@ -198,6 +198,7 @@ pub fn vscode_hello(window: WebviewWindow, windows: State<'_, Windows>, main: St
 	server.register("userDataProfiles", Arc::new(crate::services::profiles::Channel::new(main.profile())));
 	server.register("keyboardLayout", Arc::new(crate::services::keyboard_layout::Channel(window.app_handle().clone())));
 	server.register("menubar", Arc::new(crate::services::menubar::Channel(menubar.inner().clone())));
+	server.register("encryption", Arc::new(crate::services::encryption::Channel));
 	server.register("localPty", pty.inner().clone());
 	// One per window: a reload drops it with the old server, which kills that window's extension hosts.
 	server.register("extensionHostStarter", Arc::new(crate::services::extension_host_starter::Channel::new(main.app_root.clone(), main.user_data_dir.clone(), window.label().to_owned(), ports.inner().clone())));
