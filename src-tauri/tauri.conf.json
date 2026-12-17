@@ -14,6 +14,7 @@
 		"targets": ["app", "dmg"],
 		"category": "DeveloperTool",
 		"copyright": "© Continuum",
+		"resources": { "../.build/stage/app": "app", "../.build/stage/node": "node", "../.build/stage/tools": "tools" },
 		"icon": ["icons/icon.png", "icons/icon.icns"],
 		"fileAssociations": [
 			{ "ext": [], "name": "Document", "role": "Editor", "rank": "Alternate", "contentTypes": ["public.item", "public.folder"] }

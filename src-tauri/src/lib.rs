@@ -17,10 +17,11 @@ use tauri::{AppHandle, Manager, WebviewUrl, WebviewWindowBuilder};
 const PRELOAD: &str = include_str!("../../preload/preload.js");
 
 /// Where `out/`, `extensions/` and `node_modules/` live.
-/// shortcut: dev builds use the repo checkout; switch to the bundle's resource dir when packaging lands.
+/// `TENACITY_APP_ROOT`, else `<Resources>/app` in a bundle, else the repo checkout (dev).
 fn app_root() -> PathBuf {
 	std::env::var_os("TENACITY_APP_ROOT")
 		.map(PathBuf::from)
+		.or_else(|| services::node::bundle_resources().map(|r| r.join("app")))
 		.unwrap_or_else(|| PathBuf::from(env!("CARGO_MANIFEST_DIR")).join(".."))
 		.canonicalize()
 		.expect("app root exists")
