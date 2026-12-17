@@ -224,7 +224,7 @@ terminal opens the folder. Tick each line there when it passes.
 
 - [x] 6.1 (done 2026-12-16 with 4.7: ruff 0.17.7, ty 1.4.0, sha256-checked) Write `scripts/fetch-python-tools.mjs` and `scripts/python-tools.json` (pinned versions). Log it in `docs/WORKAROUNDS.md` S4.
 - [ ] 6.2 Extend `extensions/python` (interpreter picker, run file, debugpy, pytest). Do not create a second extension.
-  Progress 2026-12-17: run file merged; debugpy + pytest done, in review (HANDOFF).
+  Progress 2026-12-17: code done and reviewed (run file, debugpy, pytest); tick after HAND-CHECKS B1.
 - [ ] 6.3 Gate: the six acceptance checks in `docs/PYTHON.md` pass on a fresh `uv init` project. Steps: `docs/HAND-CHECKS.md` B1.
 
 ## Level 7: Updater (PLAN step 10)
