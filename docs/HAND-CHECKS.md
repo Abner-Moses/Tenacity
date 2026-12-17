@@ -71,7 +71,7 @@ Setup: `cd ~/tc && uv init py && cd py && uv add pytest debugpy`. Add `test_x.py
 
 ### B2. Updates and keychain (ROADMAP 7.1, 3.6)
 1. Command Palette > "Check for Updates…" is absent or reports updates as disabled; no error dialog (no update URL is configured yet).
-2. Sign in to something that stores a secret (e.g. an Open VSX extension that uses GitHub sign-in), quit, start again: you're still signed in. macOS may ask once for Keychain access to "Tenacity OSS Safe Storage": Allow.
+2. Sign in to something that stores a secret (e.g. an Open VSX extension that uses GitHub sign-in), quit, start again: you're still signed in. macOS asks for Keychain access to "Tenacity OSS Dev Safe Storage" (dev build) once after every rebuild, because each build has a new ad-hoc signature: Always Allow. The built app uses "Tenacity OSS Safe Storage".
 
 ## Part C: the built app (ROADMAP 8.2/8.3, 3.8, 3.9)
 Use the `.dmg` HANDOFF names. Drag the app to /Applications. It isn't signed yet: right-click > Open the first time.
