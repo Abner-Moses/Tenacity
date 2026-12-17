@@ -6,7 +6,10 @@ each). The plan itself lives in `docs/ROADMAP.md`; don't duplicate it here.
 
 ## Now
 
-Updated 2026-12-16 by Claude (Opus lead).
+Updated 2026-12-17 by Claude (Opus lead).
+
+- 5.1 webviews (2026-12-17): code done on `claude/5.1-webviews` (7348618d + this docs commit), built on `claude/3.10-windows`. Rust: `src-tauri/src/webview_server.rs` (loopback server), `services/webview.rs` (no-op channel, W67), nav guard in lib.rs, `webviewEndpoint` in window_config.rs. TS: `webviewExternalEndpoint` reads `webviewEndpoint` from the window config (fails closed); the Electron `vscode-webview://` override is deleted; CSP frame-src allows `http://*.localhost:*`. Senior review found one blocker (Host check used RFC base32; the hash is `BigInt.toString(32)`, digits 0-9a-v), fixed. Gates: typecheck 0, layers OK, compile OK, test-node 10,334 / 0 (one ExtHostSearch timeout under load, 3 clean reruns), cargo test 107 + 16, build and clippy 0 warnings. App: server listens on 127.0.0.1 only, 404 without token, no renderer errors. Not verified: a webview actually rendering. Next: owner hand check 5.2: open a .md and run "Markdown: Open Preview" (Cmd+Shift+V); an extension's details page; release notes. Tip: `"workbench.editorAssociations": {"*.md": "vscode.markdown.preview.editor"}` in a folder's .vscode/settings.json opens .md files as preview. Merge order: 3.10 hand checks, merge 3.10 into the main line, then 5.1.
+- Noticed: running from a worktree, `seti.woff` is refused (its path points into the main checkout, outside allowed roots); not a 5.1 issue. `pnpm run test-node -- --grep` does not filter (mocha `--delay`).
 
 - Branch: `claude/3.10-windows` (tip after this docs commit). It holds 3.10 slices 1-4, all Level 4 work below and all 9 review-fix branches (merged 2026-12-15); the main line `claude/great-johnson-yfcc6q` has the Level 4 Rust/Node slices but not 3.10 yet. Merge 3.10 into the main line after the manual checks below pass.
 - Done and reviewed: 3.10 multiple windows (registry, windows own folders, openWindow, per-window events, quit/close veto across windows); 3.12 storage broadcast between windows; 4.1 Rust MessagePort broker; 4.2a extensionHostStarter channel (not registered yet); 4.3 Node MessagePort shim; 4.4 pty host + localPty bridge; 4.5 file watcher in Rust; the 2026-12-06 review fixes (below).

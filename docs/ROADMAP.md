@@ -216,6 +216,7 @@ terminal opens the folder. Tick each line there when it passes.
 ## Level 5: Webviews (PLAN step 8)
 
 - [ ] 5.1 Serve `vscode-webview` content from a token-protected loopback origin `http://127.0.0.1:<port>` (W14).
+  Progress 2026-12-17: code done and senior-reviewed on `claude/5.1-webviews` (webview_server.rs: 127.0.0.1, per-run token, Host check `<52 chars [0-9a-v]>.localhost:<port>`, 3-file allow-list; nav guard uses the same Host rule; CSP frame-src `http://*.localhost:*`; no-op `webview` channel, W67). Left: the 5.2 hand check (markdown preview renders).
 - [ ] 5.2 Gate: markdown preview, an extension's details page, and release notes all render.
 
 ## Level 6: Python (PLAN step 9, see `docs/PYTHON.md`)
