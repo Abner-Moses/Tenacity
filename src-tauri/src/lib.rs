@@ -168,6 +168,7 @@ pub fn run() {
 
 	tauri::Builder::default()
 		.plugin(tauri_plugin_dialog::init())
+		.plugin(tauri_plugin_updater::Builder::new().build())
 		.manage(ipc::Windows::default())
 		.manage(std::sync::Arc::new(services::message_port::Ports::default()))
 		.manage(services::shared_process::SharedProcess::default())
@@ -200,6 +201,7 @@ pub fn run() {
 			dock_quit::install(app.handle());
 			app.manage(services::native_host::NativeHost::new(app.handle().clone()));
 			app.manage(services::menubar::Menubar::new(app.handle().clone()));
+			app.manage(services::update::Channel::new(app.handle().clone(), &app.state::<window_config::Main>().product));
 			app.on_menu_event(|app, event| app.state::<std::sync::Arc<services::menubar::Menubar>>().on_click(event.id().as_ref()));
 			open_window_with(app.handle(), launch.folder.clone(), launch.ipaths())?;
 			let handle = app.handle().clone();

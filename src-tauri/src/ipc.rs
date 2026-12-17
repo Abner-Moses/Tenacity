@@ -201,6 +201,7 @@ pub fn vscode_hello(window: WebviewWindow, windows: State<'_, Windows>, main: St
 	server.register("localPty", pty.inner().clone());
 	// One per window: a reload drops it with the old server, which kills that window's extension hosts.
 	server.register("extensionHostStarter", Arc::new(crate::services::extension_host_starter::Channel::new(main.app_root.clone(), main.user_data_dir.clone(), window.label().to_owned(), ports.inner().clone())));
+	server.register("update", Arc::new(window.state::<crate::services::update::Channel>().inner().clone()));
 	server.register("url", Arc::new(crate::services::url::Channel(window.app_handle().clone())));
 	server.register("externalTerminal", Arc::new(crate::services::external_terminal::Channel::new(main.app_root.clone())));
 	server.register("extensionhostdebugservice", Arc::new(crate::services::extension_host_debug::Channel));

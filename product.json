@@ -23,6 +23,8 @@
 	"licenseFileName": "LICENSE.txt",
 	"reportIssueUrl": "https://github.com/Abner-Moses/Tenacity/issues/new",
 	"urlProtocol": "tenacity",
+	"updateUrl": "",
+	"updatePublicKey": "",
 	"builtInExtensionsEnabledWithAutoUpdates": [],
 	"builtInExtensions": [
 		{

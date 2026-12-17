@@ -14,6 +14,7 @@ tauri-build = { version = "2", features = [] }
 [dependencies]
 tauri = { version = "2", features = [] }
 tauri-plugin-dialog = "2"
+tauri-plugin-updater = "2"
 vscode-ipc = { path = "../crates/vscode-ipc" }
 serde_json = "1"
 percent-encoding = "2"
@@ -38,3 +39,5 @@ objc2 = "0.6.5"
 
 [dev-dependencies]
 tokio = { version = "1", features = ["macros", "rt"] }
+minisign = "0.7"
+tauri = { version = "2", features = ["test"] }
