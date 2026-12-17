@@ -2,6 +2,7 @@
 	"displayName": "Python Language Basics",
 	"description": "Provides syntax highlighting, bracket matching and folding in Python files.",
 	"command.selectInterpreter": "Select Interpreter",
+	"command.runFile": "Run Python File",
 	"command.restartServers": "Restart Language Servers",
 	"config.interpreter": "Path to the Python interpreter passed to the type server. A choice made with \"Python: Select Interpreter\" is stored per workspace and wins over this setting.",
 	"config.typeServer": "Language server for types, completion and navigation. \"basedpyright\" is looked up on PATH as basedpyright-langserver.",

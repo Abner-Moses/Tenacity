@@ -4,6 +4,7 @@
  *--------------------------------------------------------------------------------------------*/
 import * as vscode from 'vscode';
 import { LanguageClient, LanguageClientOptions, ServerOptions } from 'vscode-languageclient/node';
+import { runFile } from './runFile';
 import { discoverInterpreters, findBinary } from './tools';
 
 const INTERPRETER_KEY = 'python.interpreter';
@@ -94,6 +95,7 @@ const restart = (context: vscode.ExtensionContext) => pending = pending.then(() 
 export function activate(context: vscode.ExtensionContext): void {
 	context.subscriptions.push(
 		vscode.commands.registerCommand('tenacity.python.selectInterpreter', () => selectInterpreter(context)),
+		vscode.commands.registerCommand('tenacity.python.runFile', () => runFile(currentInterpreter(context))),
 		vscode.commands.registerCommand('tenacity.python.restartServers', () => restart(context)),
 		vscode.workspace.onDidChangeConfiguration(e => e.affectsConfiguration('tenacity.python') && restart(context)),
 		vscode.workspace.onDidGrantWorkspaceTrust(() => restart(context)),
