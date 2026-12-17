@@ -182,6 +182,7 @@ terminal opens the folder. Tick each line there when it passes.
 - [x] 3.4 (code done 2026-12-05, W40; manual check pending in AUDIT Step 6 checklist) Hot exit and backups (upstream `backupMainService.ts`). Done when: an unsaved edit survives a quit and restart.
 - [x] 3.5 (code done 2026-12-05, W42; manual check pending in AUDIT Step 6 checklist) Quit and close veto (upstream `lifecycleMainService.ts`). Done when: quitting with unsaved changes asks first.
 - [ ] 3.6 (→ Codex C8) Keychain: `encryption` channel with the `keyring` crate (`src-tauri/src/services/encryption.rs`).
+  Progress 2026-12-17: Claude took it (Codex inactive); security-framework + aes-gcm; running on `claude/3.6-keychain`.
   Done when: a stored secret reads back after restart.
 - [x] 3.7 (code done 2026-12-06, W43, W44; manual check pending) `tenacity` shell command (`launch` channel). Done when: `tenacity .` in a terminal opens this folder
   in the running app.
@@ -223,16 +224,19 @@ terminal opens the folder. Tick each line there when it passes.
 
 - [x] 6.1 (done 2026-12-16 with 4.7: ruff 0.17.7, ty 1.4.0, sha256-checked) Write `scripts/fetch-python-tools.mjs` and `scripts/python-tools.json` (pinned versions). Log it in `docs/WORKAROUNDS.md` S4.
 - [ ] 6.2 Extend `extensions/python` (interpreter picker, run file, debugpy, pytest). Do not create a second extension.
+  Progress 2026-12-17: run file merged; debugpy + pytest done, in review (HANDOFF).
 - [ ] 6.3 Gate: the six acceptance checks in `docs/PYTHON.md` pass on a fresh `uv init` project.
 
 ## Level 7: Updater (PLAN step 10)
 
 - [ ] 7.1 Add `tauri-plugin-updater` with signature checks. Add "Check for Updates…" and an `update.url` setting (empty = disabled).
+  Progress 2026-12-17: done on `claude/7.1-updater`, in review; product.json `updateUrl` + `updatePublicKey` replace the setting (Rust cannot read user settings).
 - [ ] 7.2 Gate: a test against a local manifest with a signed dummy build.
 
 ## Level 8: Packaging (PLAN step 11)
 
 - [ ] 8.1 Write `scripts/stage-resources.mjs` (S3 in `docs/WORKAROUNDS.md`). Stage `out/`, built-in extensions, production `node_modules`,
+  Progress 2026-12-17: done on `claude/8.1-stage`, in review.
   Node 24 and the Ruff/ty binaries.
 - [ ] 8.2 Run `cargo tauri build`. Done when: `Tenacity OSS.app` and a `.dmg` are produced.
   Then run the 3.8 and 3.9 manual checks on the built .app (`open "tenacity://..."`, drop a file on the Dock icon).

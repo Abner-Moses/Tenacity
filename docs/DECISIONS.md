@@ -30,3 +30,4 @@
 | 2026-12-16 | Flat layout: `workbench.experimental.modernUI` defaults to false (W61). |
 | 2026-12-16 | All UI icons are orange, except semantic ones: error red, warning yellow, test pass and fail. Color keeps its meaning where it carries information. |
 | 2026-12-16 | No "built with" credit line in the UI. Credits live in the README and the license files. |
+| 2026-12-17 | Keychain (ROADMAP 3.6): the Rust `encryption` channel uses the `security-framework` crate (macOS Keychain) plus `aes-gcm`, not `keyring`. Claude takes 3.6 because Codex has been inactive since 2026-12-02. |
