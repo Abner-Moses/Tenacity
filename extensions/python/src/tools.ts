@@ -49,3 +49,14 @@ export async function discoverInterpreters(workspaceRoot: string | undefined): P
 	add('System', '/usr/bin/python3');
 	return found;
 }
+
+/** Env that "activates" the venv containing `interpreter` (`<venv>/bin/python`): VIRTUAL_ENV plus `<venv>/bin` first on PATH. */
+// shortcut: only detects a venv by pyvenv.cfg next to bin/, no conda envs.
+export function venvEnv(interpreter: string, pathEnv: string | undefined): Record<string, string> {
+	const bin = path.dirname(interpreter);
+	const venv = path.dirname(bin);
+	if (!fs.existsSync(path.join(venv, 'pyvenv.cfg'))) {
+		return {};
+	}
+	return { VIRTUAL_ENV: venv, PATH: [bin, ...(pathEnv ?? '').split(path.delimiter).filter(Boolean)].join(path.delimiter) };
+}

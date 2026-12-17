@@ -65,8 +65,35 @@
         "command": "tenacity.python.restartServers",
         "title": "%command.restartServers%",
         "category": "Python"
+      },
+      {
+        "command": "tenacity.python.runFile",
+        "title": "%command.runFile%",
+        "category": "Python",
+        "icon": "$(play)"
       }
     ],
+    "menus": {
+      "editor/title/run": [
+        {
+          "command": "tenacity.python.runFile",
+          "when": "resourceLangId == python && isWorkspaceTrusted"
+        }
+      ],
+      "editor/context": [
+        {
+          "command": "tenacity.python.runFile",
+          "when": "resourceLangId == python && isWorkspaceTrusted",
+          "group": "navigation@1"
+        }
+      ],
+      "commandPalette": [
+        {
+          "command": "tenacity.python.runFile",
+          "when": "editorLangId == python && isWorkspaceTrusted"
+        }
+      ]
+    },
     "configuration": {
       "title": "Python",
       "properties": {

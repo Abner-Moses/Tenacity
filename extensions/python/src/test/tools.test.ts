@@ -7,7 +7,7 @@ import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
 import { test } from 'node:test';
-import { discoverInterpreters, findBinary } from '../tools';
+import { discoverInterpreters, findBinary, venvEnv } from '../tools';
 
 function exe(dir: string, name: string): string {
 	fs.mkdirSync(dir, { recursive: true });
@@ -35,4 +35,12 @@ test('discoverInterpreters finds a workspace .venv', async () => {
 	const py = exe(path.join(root, '.venv', 'bin'), 'python');
 	assert.strictEqual((await discoverInterpreters(root))[0].path, py);
 	fs.rmSync(root, { recursive: true });
+});
+
+test('venvEnv: activates a venv, ignores a plain interpreter', () => {
+	const root = fs.mkdtempSync(path.join(os.tmpdir(), 'pyenv-'));
+	const py = exe(path.join(root, '.venv', 'bin'), 'python');
+	assert.deepStrictEqual(venvEnv(py, '/usr/bin'), {});
+	fs.writeFileSync(path.join(root, '.venv', 'pyvenv.cfg'), '');
+	assert.deepStrictEqual(venvEnv(py, '/usr/bin'), { VIRTUAL_ENV: path.join(root, '.venv'), PATH: `${path.join(root, '.venv', 'bin')}${path.delimiter}/usr/bin` });
 });
