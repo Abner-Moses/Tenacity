@@ -19,7 +19,10 @@ const PRELOAD: &str = include_str!("../../preload/preload.js");
 /// Where `out/`, `extensions/` and `node_modules/` live.
 /// `TENACITY_APP_ROOT`, else `<Resources>/app` in a bundle, else the repo checkout (dev).
 fn app_root() -> PathBuf {
-	std::env::var_os("TENACITY_APP_ROOT")
+	// Overrides are for development only: a release build ignores them.
+	cfg!(debug_assertions)
+		.then(|| std::env::var_os("TENACITY_APP_ROOT"))
+		.flatten()
 		.map(PathBuf::from)
 		.or_else(|| services::node::bundle_resources().map(|r| r.join("app")))
 		.unwrap_or_else(|| PathBuf::from(env!("CARGO_MANIFEST_DIR")).join(".."))

@@ -59,8 +59,17 @@ const adopt = async (from, to, links) => {
 		}
 	}
 };
+// Moves `from`'s entries into `to`, merging directories (pnpm's hoist dir `.pnpm/node_modules` and scopes recur per extension).
+const mergeInto = async (from, to) => {
+	await mkdir(to, { recursive: true });
+	for (const e of await readdir(from, { withFileTypes: true })) {
+		const dst = join(to, e.name);
+		if (e.isDirectory() && !e.isSymbolicLink() && (e.name === 'node_modules' || e.name.startsWith('@'))) await mergeInto(join(from, e.name), dst);
+		else if (!existsSync(dst)) await rename(join(from, e.name), dst);
+	}
+};
 const hasDeps = async dir => Object.keys(JSON.parse(await readFile(join(root, dir, 'package.json'), 'utf8')).dependencies ?? {}).length > 0;
-const pkgs = ['.', ...extDirs, ...extDirs.map(d => `${d}/server`).filter(d => existsSync(join(root, d, 'package.json')))];
+const pkgs = ['.', 'extensions', ...extDirs, ...extDirs.map(d => `${d}/server`).filter(d => existsSync(join(root, d, 'package.json')))];
 await mkdir(shared, { recursive: true });
 for (const dir of pkgs) {
 	if (!(await hasDeps(dir))) continue;
@@ -71,9 +80,7 @@ for (const dir of pkgs) {
 		if (dir === '.') {
 			await rename(join(tmp, 'node_modules'), dest);
 		} else {
-			for (const k of await readdir(join(tmp, 'node_modules/.pnpm'))) {
-				if (!existsSync(join(shared, k))) await rename(join(tmp, 'node_modules/.pnpm', k), join(shared, k));
-			}
+			await mergeInto(join(tmp, 'node_modules/.pnpm'), shared);
 			await mkdir(dest, { recursive: true });
 			await adopt(join(tmp, 'node_modules'), dest, join(tmp, 'node_modules'));
 		}
@@ -83,6 +90,13 @@ for (const dir of pkgs) {
 	}
 }
 
+// Not needed at runtime: build-machine paths (pnpm store dir), other platforms' binaries, test fixtures, upstream's Electron entry points.
+const prune = ['node_modules/.modules.yaml', 'node_modules/.pnpm/lock.yaml', 'extensions/node_modules/.pnpm/lock.yaml', 'out/main.js', 'out/mainImpl.js'];
+for (const p of prune) await rm(join(app, p), { force: true });
+for (const d of await readdir(join(app, 'extensions'))) await rm(join(app, 'extensions', d, 'test-workspace'), { recursive: true, force: true });
+for (const base of [join(app, 'node_modules/@vscode/ripgrep-universal/bin')]) {
+	for (const d of await readdir(base).catch(() => [])) if (!d.startsWith('darwin-')) await rm(join(base, d), { recursive: true, force: true });
+}
 await cp(join(root, '.build/node'), join(stage, 'node'), { recursive: true });
 await cp(join(root, '.build/tools'), join(stage, 'tools'), { recursive: true, filter: p => !/\/\.[^/]*$/.test(p) || p.endsWith('/tools') });
 const { stdout } = await run('du', ['-sk', stage]);

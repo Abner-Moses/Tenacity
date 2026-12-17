@@ -7,9 +7,15 @@ use std::path::{Path, PathBuf};
 
 use serde_json::{Value, json};
 
-/// Running out of sources (`out/` from `pnpm run compile`), like upstream's `VSCODE_DEV`.
-/// shortcut: debug builds are dev, release builds are "built"; revisit when packaging lands (step 11).
+/// Debug build: `VSCODE_DEV`, renderer errors to stderr, `-dev` user-data dir.
 pub const DEV: bool = cfg!(debug_assertions);
+
+/// Whether the workbench runs from unbundled sources (`workbench-dev.html` + import map for CSS).
+/// shortcut: the .app ships unbundled `out/` (no gulp bundle step yet, W-bundle), so this is true unless the
+/// bundled `workbench.desktop.main.css` exists; drop it when a bundle step exists.
+fn unbundled(app_root: &Path) -> bool {
+	!app_root.join("out/vs/workbench/workbench.desktop.main.css").exists()
+}
 
 /// Everything the main process decides once per launch.
 pub struct Main {
@@ -54,7 +60,7 @@ impl Main {
 	}
 
 	pub fn workbench_html(&self) -> PathBuf {
-		self.app_root.join(format!("out/vs/code/electron-browser/workbench/workbench{}.html", if DEV { "-dev" } else { "" }))
+		self.app_root.join(format!("out/vs/code/electron-browser/workbench/workbench{}.html", if unbundled(&self.app_root) { "-dev" } else { "" }))
 	}
 
 	/// `<userData>/Backups/<id>` (`registerFolderBackup` / `registerWorkspaceBackup`): for a folder the id is
@@ -107,7 +113,7 @@ impl Main {
 			"zoomLevel": 0,
 			// Unbuilt sources keep English inline; there is no nls.messages.json (bootstrap-esm.ts).
 			"nls": { "messages": [], "language": null },
-			"cssModules": if DEV { css_modules(&self.app_root.join("out")) } else { Vec::new() },
+			"cssModules": if unbundled(&self.app_root) { css_modules(&self.app_root.join("out")) } else { Vec::new() },
 			"machineId": self.machine_id,
 			"sqmId": "",
 			"devDeviceId": self.machine_id,

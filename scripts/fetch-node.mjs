@@ -8,6 +8,13 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { promisify } from 'node:util';
 
+// Pinned next to .nvmrc: bump both together (hashes from https://nodejs.org/dist/v<version>/SHASUMS256.txt).
+const pinned = {
+	'24.22.3': {
+		arm64: 'ff6e17d4874b76d272212b908cc020d6e815fba5a6c7eaaa06add725840307fd',
+		x64: '977614af0504c81045e7fd85596dbca0e5f951b96681516dadafedcca8c447f7',
+	},
+};
 const run = promisify(execFile);
 const root = join(dirname(fileURLToPath(import.meta.url)), '..');
 const version = (await readFile(join(root, '.nvmrc'), 'utf8')).trim().replace(/^v/, '');
@@ -33,8 +40,8 @@ const sums = (await get(`${base}/SHASUMS256.txt`)).toString('utf8');
 const expected = sums.split('\n').map(l => l.trim().split(/\s+/)).find(([, f]) => f === `${name}.tar.gz`)?.[0];
 const bytes = await get(`${base}/${name}.tar.gz`);
 const actual = createHash('sha256').update(bytes).digest('hex');
-if (!expected || actual !== expected) {
-	console.error(`sha256 mismatch for ${name}.tar.gz: expected ${expected}, got ${actual}`);
+if (!expected || actual !== expected || actual !== pinned[version]?.[arch]) {
+	console.error(`sha256 mismatch for ${name}.tar.gz: expected ${pinned[version]?.[arch] ?? '(no pin for this version: update scripts/fetch-node.mjs)'}, SHASUMS ${expected}, got ${actual}`);
 	process.exit(1);
 }
 await rm(outDir, { recursive: true, force: true });

@@ -12,9 +12,9 @@ pub fn bundle_resources() -> Option<PathBuf> {
 	dir.join("app").is_dir().then_some(dir)
 }
 
-/// The bundled Node 24 in a bundle; else `TENACITY_NODE`, else the Homebrew dev Node. `TENACITY_NODE` wins everywhere.
+/// Debug builds: `TENACITY_NODE` wins. Then the bundled Node 24 in a bundle, else the Homebrew dev Node.
 pub fn node_path() -> PathBuf {
-	if let Some(p) = std::env::var_os("TENACITY_NODE") {
+	if cfg!(debug_assertions) && let Some(p) = std::env::var_os("TENACITY_NODE") {
 		return p.into();
 	}
 	if let Some(node) = bundle_resources().map(|r| r.join("node/bin/node")).filter(|n| n.is_file()) {
