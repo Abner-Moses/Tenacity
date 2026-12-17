@@ -18,6 +18,8 @@ pub struct Main {
 	pub user_data_dir: PathBuf,
 	pub logs_path: PathBuf,
 	pub machine_id: String,
+	/// Loopback webview server (W14): port and URL token.
+	pub webview: (u16, String),
 }
 
 impl Main {
@@ -27,7 +29,8 @@ impl Main {
 		let logs_path = user_data_dir.join("logs").join(chrono::Local::now().format("%Y%m%dT%H%M%S").to_string());
 		std::fs::create_dir_all(&logs_path)?;
 		let machine_id = machine_id(&user_data_dir)?;
-		let main = Self { app_root, product, user_data_dir, logs_path, machine_id };
+		let webview = crate::webview_server::start(&app_root)?;
+		let main = Self { app_root, product, user_data_dir, logs_path, machine_id, webview };
 		// Upstream main creates it (code/electron-main/main.ts); the shared process watches it.
 		std::fs::create_dir_all(main.extensions_path())?;
 		Ok(main)
@@ -120,6 +123,8 @@ impl Main {
 			"colorScheme": { "dark": dark, "highContrast": false },
 			"perfMarks": [],
 			"os": { "release": release, "hostname": hostname, "arch": crate::node_arch() },
+			// `{{uuid}}` stays literal: the workbench swaps in a per-webview hash.
+			"webviewEndpoint": format!("http://{{{{uuid}}}}.localhost:{}/{}", self.webview.0, self.webview.1),
 		});
 		// Absent, not `null`, for an empty window: `toWorkspaceIdentifier` only treats `undefined` as "no backup path".
 		if let Some(workspace) = folder.and_then(workspace) {
@@ -376,8 +381,9 @@ mod tests {
 
 	#[test]
 	fn window_config_embeds_the_default_profile() {
-		let main = Main { app_root: PathBuf::new(), product: json!({}), user_data_dir: PathBuf::from("/u"), logs_path: PathBuf::new(), machine_id: String::new() };
+		let main = Main { app_root: PathBuf::new(), product: json!({}), user_data_dir: PathBuf::from("/u"), logs_path: PathBuf::new(), machine_id: String::new(), webview: (7, "tok".into()) };
 		let config = main.window_config(1, None, Vec::new(), false);
+		assert_eq!(config["webviewEndpoint"], "http://{{uuid}}.localhost:7/tok");
 		assert_eq!(config["profiles"]["profile"], main.profile());
 		// An empty window (files, no folder) has neither key: `null` would crash `toWorkspaceIdentifier`.
 		assert!(config.get("workspace").is_none() && config.get("backupPath").is_none());
@@ -389,7 +395,7 @@ mod tests {
 		// Node: createHash('md5').update('/some/Path'.toLowerCase()).digest('hex'), the same as `getFolderHash` on macOS.
 		assert_eq!(workspace_id(Path::new("/some/Path")), "c6182edbc8e4bd421532c19d56375555");
 		let dir = std::env::temp_dir().join(format!("tenacity-backup-{}", std::process::id()));
-		let main = Main { app_root: PathBuf::new(), product: json!({}), user_data_dir: dir.clone(), logs_path: PathBuf::new(), machine_id: String::new() };
+		let main = Main { app_root: PathBuf::new(), product: json!({}), user_data_dir: dir.clone(), logs_path: PathBuf::new(), machine_id: String::new(), webview: (1, String::new()) };
 		let path = main.backup_path(Path::new("/some/Path")).unwrap();
 		assert_eq!(path, dir.join("Backups").join(workspace_id(Path::new("/some/Path"))));
 		assert!(path.is_dir());

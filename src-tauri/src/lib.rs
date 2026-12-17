@@ -7,6 +7,7 @@ mod launch;
 mod protocol;
 mod services;
 mod shell_env;
+mod webview_server;
 mod window_config;
 
 use std::path::PathBuf;
@@ -60,6 +61,7 @@ pub fn open_window(app: &AppHandle, folder: Option<PathBuf>) -> tauri::Result<St
 pub fn open_window_with(app: &AppHandle, folder: Option<PathBuf>, files: Vec<serde_json::Value>) -> tauri::Result<String> {
 	let (label, id) = app.state::<ipc::Windows>().add(folder, files);
 	let main = app.state::<window_config::Main>();
+	let webview_port = main.webview.0;
 	let url = format!("vscode-file://vscode-app{}", main.workbench_html().display()).parse().map_err(tauri::Error::InvalidUrl)?;
 	let preload = PRELOAD.replace("__TENACITY_BOOT__", &boot_info(&main.app_root).to_string());
 	let (handle, l) = (app.clone(), label.clone());
@@ -72,8 +74,10 @@ pub fn open_window_with(app: &AppHandle, folder: Option<PathBuf>, files: Vec<ser
 			.initialization_script(&preload)
 			// Upstream app.ts `will-navigate` / `setWindowOpenHandler`: the window never leaves the workbench,
 			// so no other page gets the preload (and with it the environment).
-			// shortcut: wry gives no frame info, so this also filters iframes; allow the webview origin here with W14.
-			.on_navigation(|url| url.scheme() == "vscode-file")
+			// wry gives no frame info, so this also filters iframes: allow the loopback webview origin (W14).
+			.on_navigation(move |url| {
+				url.scheme() == "vscode-file" || (url.scheme() == "http" && url.host_str().is_some_and(|h| h.ends_with(".localhost")) && url.port() == Some(webview_port))
+			})
 			.on_new_window(|_, _| tauri::webview::NewWindowResponse::Deny);
 		#[cfg(target_os = "macos")]
 		let builder = builder.title_bar_style(tauri::TitleBarStyle::Overlay).hidden_title(true);
