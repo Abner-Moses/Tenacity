@@ -97,6 +97,8 @@ for (const d of await readdir(join(app, 'extensions'))) await rm(join(app, 'exte
 for (const base of [join(app, 'node_modules/@vscode/ripgrep-universal/bin')]) {
 	for (const d of await readdir(base).catch(() => [])) if (!d.startsWith('darwin-')) await rm(join(base, d), { recursive: true, force: true });
 }
+// node-gyp build intermediates (they embed the build machine's paths); the .node binaries stay.
+await run('find', [join(app, 'node_modules'), join(app, 'extensions/node_modules'), '(', '-name', '.deps', '-o', '-name', 'obj.target', '-o', '-name', 'config.gypi', '-o', '-name', '*.mk', '-o', '-name', 'Makefile', ')', '-prune', '-exec', 'rm', '-rf', '{}', '+']);
 await cp(join(root, '.build/node'), join(stage, 'node'), { recursive: true });
 await cp(join(root, '.build/tools'), join(stage, 'tools'), { recursive: true, filter: p => !/\/\.[^/]*$/.test(p) || p.endsWith('/tools') });
 const { stdout } = await run('du', ['-sk', stage]);
