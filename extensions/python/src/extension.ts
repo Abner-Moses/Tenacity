@@ -5,6 +5,7 @@
 import * as vscode from 'vscode';
 import { LanguageClient, LanguageClientOptions, ServerOptions } from 'vscode-languageclient/node';
 import { runFile } from './runFile';
+import { registerDebug } from './debug';
 import { discoverInterpreters, findBinary } from './tools';
 import { registerTesting } from './testing';
 
@@ -101,6 +102,7 @@ export function activate(context: vscode.ExtensionContext): void {
 		vscode.workspace.onDidChangeConfiguration(e => e.affectsConfiguration('tenacity.python') && restart(context)),
 		vscode.workspace.onDidGrantWorkspaceTrust(() => restart(context)),
 	);
+	registerDebug(context, () => currentInterpreter(context));
 	restart(context);
 	// pytest runs the workspace's code, so never in a restricted workspace
 	if (vscode.workspace.isTrusted) {
