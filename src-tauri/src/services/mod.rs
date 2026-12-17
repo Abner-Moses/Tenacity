@@ -19,6 +19,7 @@ pub mod profiles;
 pub mod pty_host;
 pub mod shared_process;
 pub mod storage;
+pub mod update;
 pub mod url;
 pub mod workspaces;
 
