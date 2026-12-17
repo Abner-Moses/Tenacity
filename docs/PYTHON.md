@@ -42,7 +42,7 @@ Extend the existing folder; don't create a second extension.
   build time.
 
 ## Acceptance test (PLAN step 9 gate)
-In a fresh `uv init` project with `pytest` and an intentional error:
+In a fresh `uv init` project with `pytest` and an intentional error (steps: `docs/HAND-CHECKS.md` B1):
 1. A Ruff diagnostic and a ty type error both show in Problems.
 2. Format on save rewrites the file (Ruff).
 3. Go to Definition into a stdlib module works (ty).

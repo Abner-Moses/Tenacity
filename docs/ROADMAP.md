@@ -190,7 +190,7 @@ terminal opens the folder. Tick each line there when it passes.
 - [x] 3.9 (code done 2026-12-06, W45; test after Level 8) Finder open-file events. Done when: a file dropped on the app icon opens in the app. Test by hand after Level 8 packaging (decision 2026-12-05).
 - [x] 3.10 Multiple windows. Remove the "window id 1" shortcut (W24 in `docs/WORKAROUNDS.md`) and update the row. Done 2026-12-06 (code, reviewed); manual checks are in docs/HANDOFF.md.
   Done when: File > New Window opens a second window, and each window has its own folder.
-- [ ] 3.11 Gate: run the "Step 6 checklist" in `docs/AUDIT.md`. All items pass.
+- [ ] 3.11 Gate: run the "Step 6 checklist" in `docs/AUDIT.md`. All items pass. Steps: `docs/HAND-CHECKS.md` A1.
 - [x] 3.12 Broadcast onDidChangeStorage to the other windows (W52). Done 2026-12-15 (`claude/fix-storage`); manual check: two windows, change a setting-backed storage value in one (e.g. toggle the sidebar or open a view), the other sees it without reload.
 
 ## Level 4: Node processes (PLAN step 7)
@@ -207,7 +207,7 @@ terminal opens the folder. Tick each line there when it passes.
 - [ ] 4.4 Pty host. Run `src/vs/platform/terminal/node/ptyHostMain.ts` under Node with the same polyfill.
   Progress 2026-12-06: done in code (child-process path, localPty bridge, restart, profiles); manual check: a terminal runs a shell.
 - [x] 4.5 File watcher. Route the universal watcher to `src-tauri/src/services/files.rs` (`notify`), see W26. Done 2026-12-06.
-- [ ] 4.6 Gate: built-in git, TypeScript and JSON extensions activate; the terminal runs a shell; an extension
+- [ ] 4.6 Gate: built-in git, TypeScript and JSON extensions activate; the terminal runs a shell; an extension Steps: `docs/HAND-CHECKS.md` A3.
   installs from Open VSX.
   Progress 2026-12-16: checked through the app's logs: git, TypeScript (TS server starts), JSON activate in a trusted folder; CLI files open; Open VSX gallery reachable. Hand checks left for the project owner: the trust prompt, typing in a terminal, installing an extension from Open VSX.
 - [x] 4.7 (done 2026-12-16, senior-reviewed: Python = Ruff + ty clients and interpreter picker; Rust = rust-analyzer; C/C++ = clangd; servers run only in trusted workspaces, highlighting everywhere; vscode-languageclient 12) New built-in language extensions (decision 2026-12-05): Python (Ruff + ty, `docs/PYTHON.md`), Rust
@@ -218,14 +218,14 @@ terminal opens the folder. Tick each line there when it passes.
 
 - [ ] 5.1 Serve `vscode-webview` content from a token-protected loopback origin `http://127.0.0.1:<port>` (W14).
   Progress 2026-12-17: code done and senior-reviewed on `claude/5.1-webviews` (webview_server.rs: 127.0.0.1, per-run token, Host check `<52 chars [0-9a-v]>.localhost:<port>`, 3-file allow-list; nav guard uses the same Host rule; CSP frame-src `http://*.localhost:*`; no-op `webview` channel, W67). Left: the 5.2 hand check (markdown preview renders).
-- [ ] 5.2 Gate: markdown preview, an extension's details page, and release notes all render.
+- [ ] 5.2 Gate: markdown preview, an extension's details page, and release notes all render. Steps: `docs/HAND-CHECKS.md` A4.
 
 ## Level 6: Python (PLAN step 9, see `docs/PYTHON.md`)
 
 - [x] 6.1 (done 2026-12-16 with 4.7: ruff 0.17.7, ty 1.4.0, sha256-checked) Write `scripts/fetch-python-tools.mjs` and `scripts/python-tools.json` (pinned versions). Log it in `docs/WORKAROUNDS.md` S4.
 - [ ] 6.2 Extend `extensions/python` (interpreter picker, run file, debugpy, pytest). Do not create a second extension.
   Progress 2026-12-17: run file merged; debugpy + pytest done, in review (HANDOFF).
-- [ ] 6.3 Gate: the six acceptance checks in `docs/PYTHON.md` pass on a fresh `uv init` project.
+- [ ] 6.3 Gate: the six acceptance checks in `docs/PYTHON.md` pass on a fresh `uv init` project. Steps: `docs/HAND-CHECKS.md` B1.
 
 ## Level 7: Updater (PLAN step 10)
 
@@ -240,7 +240,7 @@ terminal opens the folder. Tick each line there when it passes.
   Node 24 and the Ruff/ty binaries.
 - [ ] 8.2 Run `cargo tauri build`. Done when: `Tenacity OSS.app` and a `.dmg` are produced.
   Then run the 3.8 and 3.9 manual checks on the built .app (`open "tenacity://..."`, drop a file on the Dock icon).
-- [ ] 8.3 Gate: CI produces a `.dmg` that launches on a clean Mac and passes the Level 3 checklist. Code signing
+- [ ] 8.3 Gate: CI produces a `.dmg` that launches on a clean Mac and passes the Level 3 checklist. Code signing Steps: `docs/HAND-CHECKS.md` C.
   and notarization wait for an Apple Developer ID.
 
 ## Level 9: Branding leftovers (PLAN step 4)

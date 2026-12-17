@@ -140,6 +140,7 @@ Read these before changing anything:
 - `docs/AUDIT.md`: what the original codebase does with Electron, in plain terms.
 - `docs/WORKAROUNDS.md`: **every** workaround and extra script. Update it in the same commit as the change.
 - `docs/DECISIONS.md`: project decisions. Don't re-litigate them.
+- `docs/HAND-CHECKS.md`: every check the project owner runs by hand (GUI gates). Add new ones there, nowhere else.
 - `docs/PYTHON.md`: the Python support design (Ruff + ty).
 
 ## How to work here
