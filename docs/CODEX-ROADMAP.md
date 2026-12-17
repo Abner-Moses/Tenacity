@@ -53,7 +53,7 @@ upstream **main-process implementation** before writing Rust. Same channel name,
 argument and return shapes, error names. One unit test per non-trivial function. Gates: the four +
 `cargo test --workspace`. Commit `[codex] main: port <channel> channel`.
 
-- [ ] **C8 `encryption` channel (= ROADMAP 3.6).** Upstream: client
+- [x] (done by Claude, 2026-12-17, W69) **C8 `encryption` channel (= ROADMAP 3.6).** Upstream: client
   `src/vs/workbench/services/encryption/electron-browser/encryptionService.ts` (registers
   `'encryption'` as a main-process remote service), interface `src/vs/platform/encryption/common/encryptionService.ts`,
   implementation `src/vs/platform/encryption/electron-main/encryptionMainService.ts`, registration

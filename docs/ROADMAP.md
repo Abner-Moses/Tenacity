@@ -181,8 +181,7 @@ terminal opens the folder. Tick each line there when it passes.
 - [x] 3.3 (code done 2026-12-05, W41; manual check pending in AUDIT Step 6 checklist) Recent folders. Done when: a folder opened once appears under File > Open Recent after restart.
 - [x] 3.4 (code done 2026-12-05, W40; manual check pending in AUDIT Step 6 checklist) Hot exit and backups (upstream `backupMainService.ts`). Done when: an unsaved edit survives a quit and restart.
 - [x] 3.5 (code done 2026-12-05, W42; manual check pending in AUDIT Step 6 checklist) Quit and close veto (upstream `lifecycleMainService.ts`). Done when: quitting with unsaved changes asks first.
-- [ ] 3.6 (→ Codex C8) Keychain: `encryption` channel with the `keyring` crate (`src-tauri/src/services/encryption.rs`).
-  Progress 2026-12-17: Claude took it (Codex inactive); security-framework + aes-gcm; running on `claude/3.6-keychain`.
+- [x] 3.6 (done 2026-12-17 by Claude, W69; real Keychain: HAND-CHECKS B2) (→ Codex C8) Keychain: `encryption` channel with the `keyring` crate (`src-tauri/src/services/encryption.rs`).
   Done when: a stored secret reads back after restart.
 - [x] 3.7 (code done 2026-12-06, W43, W44; manual check pending) `tenacity` shell command (`launch` channel). Done when: `tenacity .` in a terminal opens this folder
   in the running app.
@@ -236,10 +235,11 @@ terminal opens the folder. Tick each line there when it passes.
 ## Level 8: Packaging (PLAN step 11)
 
 - [ ] 8.1 Write `scripts/stage-resources.mjs` (S3 in `docs/WORKAROUNDS.md`). Stage `out/`, built-in extensions, production `node_modules`,
-  Progress 2026-12-17: done on `claude/8.1-stage`, in review.
+  Progress 2026-12-17: written and senior-reviewed; review fixes done on `claude/8.2-bundle`; merges with 8.2.
   Node 24 and the Ruff/ty binaries.
 - [ ] 8.2 Run `cargo tauri build`. Done when: `Tenacity OSS.app` and a `.dmg` are produced.
   Then run the 3.8 and 3.9 manual checks on the built .app (`open "tenacity://..."`, drop a file on the Dock icon).
+  Progress 2026-12-17: tauri-cli installed; `cargo tauri build` not run to completion yet (HANDOFF "Next task" 2).
 - [ ] 8.3 Gate: CI produces a `.dmg` that launches on a clean Mac and passes the Level 3 checklist. Code signing Steps: `docs/HAND-CHECKS.md` C.
   and notarization wait for an Apple Developer ID.
 
