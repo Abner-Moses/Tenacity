@@ -82,8 +82,10 @@ The original plan, in order. After each one, reload the window and see how far t
 (`encryption`), `keyboardLayout`, `tenacity` shell command (`launch`), `tenacity://` (`url`),
 Finder open-file events, multiple windows, auxiliary (floating) editor windows.
 
-**Gate:** a manual checklist on macOS (in AUDIT.md): menus, dialogs, recent folders, quit with
+**Gate:** a manual checklist on macOS (`docs/HAND-CHECKS.md` A1, A2): menus, dialogs, recent folders, quit with
 unsaved changes, reopen restores the session, `tenacity .` from a terminal.
+
+**Status 2026-12-17:** code done and reviewed (3.1-3.10, 3.12; 3.6 Keychain on `claude/3.6-keychain`); waits for the owner's hand checks.
 
 ## ☐ Step 7: Node processes
 - **Pipe broker:** a DOM `MessageChannel` in the preload, pumped over a Tauri binary `Channel` to
@@ -98,22 +100,30 @@ unsaved changes, reopen restores the session, `tenacity .` from a terminal.
 - **Pty host:** `platform/terminal/node/ptyHostMain.ts` under Node with the same polyfill.
 
 **Gate:** built-in git, TypeScript and JSON extensions activate; the terminal runs a shell; an
-extension installs from Open VSX.
+extension installs from Open VSX (`docs/HAND-CHECKS.md` A3).
+
+**Status 2026-12-17:** code done and reviewed (ROADMAP 4.1-4.5, 4.7); waits for the owner's hand checks.
 
 ## ☐ Step 8: Webviews
 Serve `vscode-webview` content from a token-protected loopback origin
 (`http://127.0.0.1:<port>`), because WebKit won't run service workers on custom schemes.
 Upstream's web build does the same (`webviewExternalEndpoint`).
 
-**Gate:** markdown preview, an extension's details page, release notes.
+**Gate:** markdown preview, an extension's details page, release notes (`docs/HAND-CHECKS.md` A4).
+
+**Status 2026-12-17:** code done and reviewed (`claude/5.1-webviews`, W14, W67); waits for the owner's hand checks.
 
 ## ☐ Step 9: Python (see PYTHON.md)
 **Gate:** in a uv project, diagnostics come from Ruff and ty, format-on-save works, go-to-definition
-works, a breakpoint hits under debugpy, and pytest tests show in the Testing view.
+works, a breakpoint hits under debugpy, and pytest tests show in the Testing view (`docs/HAND-CHECKS.md` B1).
 
-## ☐ Step 10: Updater foundation
-`tauri-plugin-updater` with signature verification, a "Check for Updates…" command, and a
-`update.url` setting (empty = disabled). No release server yet.
+**Status 2026-12-17:** code done and reviewed (Ruff, ty, interpreter picker, run file, debugpy, pytest); waits for the owner's hand checks.
+
+## ✅ Step 10: Updater foundation
+`tauri-plugin-updater` with signature verification, a "Check for Updates…" command, and
+product.json `updateUrl` + `updatePublicKey` (empty = disabled; Rust can't read user settings, W68). No release server yet.
+
+**Status 2026-12-17:** done (ROADMAP 7.1, 7.2).
 
 **Gate:** a test against a local manifest with a signed dummy build.
 
@@ -123,7 +133,9 @@ works, a breakpoint hits under debugpy, and pytest tests show in the Testing vie
 (write `scripts/stage-resources.mjs` at this point, not before). Code signing and notarization
 come when an Apple Developer ID is available.
 
-**Gate:** CI produces a `.dmg` that launches on a clean Mac and passes the step 6 checklist.
+**Gate:** CI produces a `.dmg` that launches on a clean Mac and passes the step 6 checklist (`docs/HAND-CHECKS.md` C).
+
+**Status 2026-12-17:** 8.1 staging written and reviewed; review fixes and `cargo tauri build` in progress on `claude/8.2-bundle` (see HANDOFF).
 
 ---
 
