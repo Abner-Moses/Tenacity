@@ -5,6 +5,7 @@
 import * as vscode from 'vscode';
 import { LanguageClient, LanguageClientOptions, ServerOptions } from 'vscode-languageclient/node';
 import { discoverInterpreters, findBinary } from './tools';
+import { registerTesting } from './testing';
 
 const INTERPRETER_KEY = 'python.interpreter';
 const INSTALL_HINT = 'Install Ruff and ty with: uv tool install ruff ty';
@@ -99,6 +100,13 @@ export function activate(context: vscode.ExtensionContext): void {
 		vscode.workspace.onDidGrantWorkspaceTrust(() => restart(context)),
 	);
 	restart(context);
+	// pytest runs the workspace's code, so never in a restricted workspace
+	if (vscode.workspace.isTrusted) {
+		registerTesting(context, () => currentInterpreter(context));
+	} else {
+		const d = vscode.workspace.onDidGrantWorkspaceTrust(() => { d.dispose(); registerTesting(context, () => currentInterpreter(context)); });
+		context.subscriptions.push(d);
+	}
 }
 
 export function deactivate(): Promise<void> {
