@@ -11,7 +11,6 @@ import { refineServiceDecorator } from '../../../../platform/instantiation/commo
 import { AbstractNativeEnvironmentService } from '../../../../platform/environment/common/environmentService.js';
 import { memoize } from '../../../../base/common/decorators.js';
 import { URI } from '../../../../base/common/uri.js';
-import { Schemas } from '../../../../base/common/network.js';
 import { IProductService } from '../../../../platform/product/common/productService.js';
 import { joinPath } from '../../../../base/common/resources.js';
 import { decodeBase64, VSBuffer } from '../../../../base/common/buffer.js';
@@ -119,7 +118,12 @@ export class NativeWorkbenchEnvironmentService extends AbstractNativeEnvironment
 	get extHostLogsPath(): URI { return joinPath(this.windowLogsPath, 'exthost'); }
 
 	@memoize
-	get webviewExternalEndpoint(): string { return `${Schemas.vscodeWebview}://{{uuid}}`; }
+	get webviewExternalEndpoint(): string {
+		if (!this.configuration.webviewEndpoint) {
+			throw new Error(`'webviewEndpoint' is missing from the window configuration. Webviews will not work!`);
+		}
+		return this.configuration.webviewEndpoint;
+	}
 
 	@memoize
 	get skipReleaseNotes(): boolean { return !!this.args['skip-release-notes']; }

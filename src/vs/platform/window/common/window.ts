@@ -455,6 +455,9 @@ export interface INativeWindowConfiguration extends IWindowConfiguration, Native
 	mainPid: number;
 	handle?: VSBuffer;
 
+	/** Tenacity: loopback origin template (`http://{{uuid}}.localhost:<port>/<token>`) webviews load from (W14). */
+	readonly webviewEndpoint?: string;
+
 	machineId: string;
 	sqmId: string;
 	devDeviceId: string;
