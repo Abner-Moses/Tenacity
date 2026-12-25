@@ -4,7 +4,6 @@
  *--------------------------------------------------------------------------------------------*/
 
 import { spawn } from 'child_process';
-import { promises as fs } from 'fs';
 import { AddressInfo, createServer } from 'net';
 import * as path from 'path';
 import * as vscode from 'vscode';
@@ -17,7 +16,6 @@ import { TestCase, TestFile, TestSuite, itemData } from './testTree';
  */
 const escapeRe = (s: string) => s.replace(/[.*+\-?^${}()|[\]\\]/g, '\\$&');
 
-const TEST_ELECTRON_SCRIPT_PATH = 'test/unit/electron/index.js';
 const TEST_BROWSER_SCRIPT_PATH = 'test/unit/browser/index.js';
 
 const ATTACH_CONFIG_NAME = 'Attach to VS Code';
@@ -215,18 +213,6 @@ export abstract class VSCodeTestRunner {
 
 	protected abstract binaryPath(): Promise<string>;
 
-	protected async readProductJson() {
-		const projectJson = await fs.readFile(
-			path.join(this.repoLocation.uri.fsPath, 'product.json'),
-			'utf-8'
-		);
-		try {
-			return JSON.parse(projectJson);
-		} catch (e) {
-			throw new Error(`Error parsing product.json: ${(e as Error).message}`);
-		}
-	}
-
 	private createWaitServer() {
 		const onReady = new vscode.EventEmitter<void>();
 		let ready = false;
@@ -274,55 +260,3 @@ export class BrowserTestRunner extends VSCodeTestRunner {
 		return [TEST_BROWSER_SCRIPT_PATH];
 	}
 }
-
-export class WindowsTestRunner extends VSCodeTestRunner {
-	/** @override */
-	protected async binaryPath() {
-		const { nameShort } = await this.readProductJson();
-		return path.join(this.repoLocation.uri.fsPath, `.build/electron/${nameShort}.exe`);
-	}
-
-	/** @override */
-	protected getDefaultArgs() {
-		return [TEST_ELECTRON_SCRIPT_PATH];
-	}
-}
-
-export class PosixTestRunner extends VSCodeTestRunner {
-	/** @override */
-	protected async binaryPath() {
-		const { applicationName } = await this.readProductJson();
-		return path.join(this.repoLocation.uri.fsPath, `.build/electron/${applicationName}`);
-	}
-
-	/** @override */
-	protected getDefaultArgs() {
-		return [TEST_ELECTRON_SCRIPT_PATH];
-	}
-}
-
-export class DarwinTestRunner extends PosixTestRunner {
-	/** @override */
-	protected override getDefaultArgs() {
-		return [
-			TEST_ELECTRON_SCRIPT_PATH,
-			'--no-sandbox'
-		];
-	}
-
-	/** @override */
-	protected override async binaryPath() {
-		const { nameLong, nameShort } = await this.readProductJson();
-		return path.join(
-			this.repoLocation.uri.fsPath,
-			`.build/electron/${nameLong}.app/Contents/MacOS/${nameShort}`
-		);
-	}
-}
-
-export const PlatformTestRunner =
-	process.platform === 'win32'
-		? WindowsTestRunner
-		: process.platform === 'darwin'
-			? DarwinTestRunner
-			: PosixTestRunner;

@@ -32,14 +32,6 @@ async function main() {
 
 		await spawn('pnpm', ['run', 'update-grammar'], { cwd: `extensions/${extension}` });
 	}
-
-	// run integration tests
-
-	if (process.platform === 'win32') {
-		_spawn('.\\scripts\\test-integration.bat', [], { shell: true, env: process.env, stdio: 'inherit' });
-	} else {
-		_spawn('/bin/bash', ['./scripts/test-integration.sh'], { env: process.env, stdio: 'inherit' });
-	}
 }
 
 if (import.meta.main) {

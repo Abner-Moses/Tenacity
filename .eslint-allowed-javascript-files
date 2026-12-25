@@ -11,10 +11,6 @@
 .pnpmfile.mjs
 .vscode-test.js
 build/.pnpmfile.mjs
-build/azure-pipelines/common/installPlaywright.js
-build/azure-pipelines/github-check-run.js
-build/builtin/browser-main.js
-build/builtin/main.js
 eslint.config.js
 extensions/cpp/build/update-grammars.js
 extensions/css-language-features/server/test/index.js
@@ -48,7 +44,6 @@ extensions/vscode-colorize-tests/test/colorize-fixtures/test.js
 extensions/vscode-colorize-tests/test/colorize-fixtures/test6916.js
 extensions/yaml/build/update-grammar.js
 gulpfile.mjs
-scripts/code-perf.js
 scripts/code-server.js
 scripts/code-web.js
 scripts/xterm-update.js
