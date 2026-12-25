@@ -159,13 +159,7 @@ const { createPackage, uncache } = nodeRequire('asar') as {
 
 	suiteTeardown(async () => {
 		uncache(packagedArchivePath);
-		const previousNoAsar = process.noAsar;
-		process.noAsar = true;
-		try {
-			await rm(fixtureDirectory, { recursive: true, force: true, maxRetries: 3, retryDelay: 100 });
-		} finally {
-			process.noAsar = previousNoAsar;
-		}
+		await rm(fixtureDirectory, { recursive: true, force: true, maxRetries: 3, retryDelay: 100 });
 	});
 
 	for (const condition of [undefined, 'require', 'import']) {
