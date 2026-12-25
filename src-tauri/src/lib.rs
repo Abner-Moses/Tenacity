@@ -19,15 +19,16 @@ const PRELOAD: &str = include_str!("../../preload/preload.js");
 /// Where `out/`, `extensions/` and `node_modules/` live.
 /// `TENACITY_APP_ROOT`, else `<Resources>/app` in a bundle, else the repo checkout (dev).
 fn app_root() -> PathBuf {
-	// Overrides are for development only: a release build ignores them.
-	cfg!(debug_assertions)
-		.then(|| std::env::var_os("TENACITY_APP_ROOT"))
-		.flatten()
+	// Overrides and the checkout path are for development only: a release build runs from its bundle
+	// (and must not carry the build machine's path).
+	#[cfg(debug_assertions)]
+	let dev = std::env::var_os("TENACITY_APP_ROOT")
 		.map(PathBuf::from)
 		.or_else(|| services::node::bundle_resources().map(|r| r.join("app")))
-		.unwrap_or_else(|| PathBuf::from(env!("CARGO_MANIFEST_DIR")).join(".."))
-		.canonicalize()
-		.expect("app root exists")
+		.or_else(|| Some(PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("..")));
+	#[cfg(not(debug_assertions))]
+	let dev = services::node::bundle_resources().map(|r| r.join("app"));
+	dev.expect("app files not found: run the bundled .app").canonicalize().expect("app root exists")
 }
 
 /// What `window.vscode.process` reports before the window config arrives.

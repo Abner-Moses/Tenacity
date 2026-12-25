@@ -16,7 +16,7 @@ on:
   workflow_dispatch:
 
 concurrency:
-  group: macos-${{ github.ref }}
+  group: macos-${{ github.ref }}-${{ github.event_name }}
   cancel-in-progress: true
 
 jobs:
