@@ -4,6 +4,9 @@ Tenacity OSS: the VS Code workbench, stripped to the essentials, on Tauri with a
 process. macOS first. Work in **tracer bullets**: get one thin path working end to end, then widen
 it. Every step ends green (its gate passes) and is committed.
 
+**Overall (2026-12-26): all code is written. Steps marked ◐ wait only for the owner's hand checks
+(`docs/HAND-CHECKS.md`); signing and notarization also need an Apple Developer ID.**
+
 Status key: ✅ done · ◐ partly done · ☐ not started
 
 ---
@@ -58,7 +61,7 @@ Done: IPC protocol (`crates/vscode-ipc`), `vscode_hello`/`vscode_message` bridge
 and `menubar` (native macOS menu). Verified on the stripped workbench: the window opens a folder, restores
 the editor, shows the native menu bar, and the tracer log has 0 `NotImplemented` lines.
 **Gate passed 2026-12-05 (ROADMAP 2.9, by hand):** edited `/tmp/t/a.py`, saved (the line is on disk),
-quit with Cmd+Q, relaunched: `/tmp/t` reopened with `a.py`. 2026-12-15: the 2026-12-06 review fixes and all known errors are fixed and merged into `claude/3.10-windows` (test-node 0 failing); details in `docs/HANDOFF.md` "Now".
+quit with Cmd+Q, relaunched: `/tmp/t` reopened with `a.py`.
 The original plan, in order. After each one, reload the window and see how far the workbench gets.
 1. `vscode:windowConfig`: build `INativeWindowConfiguration` in Rust (see the upstream
    construction in `platform/windows/electron-main/windowImpl.ts` and `windowsMainService.ts`).
@@ -83,7 +86,7 @@ Finder open-file events, multiple windows, auxiliary (floating) editor windows.
 **Gate:** a manual checklist on macOS (`docs/HAND-CHECKS.md` A1, A2): menus, dialogs, recent folders, quit with
 unsaved changes, reopen restores the session, `tenacity .` from a terminal.
 
-**Status 2026-12-17:** code done and reviewed (3.1-3.10, 3.12; 3.6 Keychain on `claude/3.6-keychain`); waits for the owner's hand checks.
+**Status 2026-12-26:** code done and reviewed (3.1-3.10, 3.12); waits for the owner's hand checks.
 
 ## ◐ Step 7: Node processes
 - **Pipe broker:** a DOM `MessageChannel` in the preload, pumped over a Tauri binary `Channel` to
@@ -100,7 +103,7 @@ unsaved changes, reopen restores the session, `tenacity .` from a terminal.
 **Gate:** built-in git, TypeScript and JSON extensions activate; the terminal runs a shell; an
 extension installs from Open VSX (`docs/HAND-CHECKS.md` A3).
 
-**Status 2026-12-17:** code done and reviewed (ROADMAP 4.1-4.5, 4.7); waits for the owner's hand checks.
+**Status 2026-12-26:** code done and reviewed (ROADMAP 4.1-4.5, 4.7); waits for the owner's hand checks.
 
 ## ◐ Step 8: Webviews
 Serve `vscode-webview` content from a token-protected loopback origin
@@ -109,13 +112,13 @@ Upstream's web build does the same (`webviewExternalEndpoint`).
 
 **Gate:** markdown preview, an extension's details page, release notes (`docs/HAND-CHECKS.md` A4).
 
-**Status 2026-12-17:** code done and reviewed (`claude/5.1-webviews`, W14, W67); waits for the owner's hand checks.
+**Status 2026-12-26:** code done and reviewed (W14, W67); waits for the owner's hand checks.
 
 ## ◐ Step 9: Python (see PYTHON.md)
 **Gate:** in a uv project, diagnostics come from Ruff and ty, format-on-save works, go-to-definition
 works, a breakpoint hits under debugpy, and pytest tests show in the Testing view (`docs/HAND-CHECKS.md` B1).
 
-**Status 2026-12-17:** code done and reviewed (Ruff, ty, interpreter picker, run file, debugpy, pytest); waits for the owner's hand checks.
+**Status 2026-12-26:** code done and reviewed (Ruff, ty, interpreter picker, run file, debugpy, pytest); waits for the owner's hand checks.
 
 ## ✅ Step 10: Updater foundation
 `tauri-plugin-updater` with signature verification, a "Check for Updates…" command, and

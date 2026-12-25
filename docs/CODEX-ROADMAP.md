@@ -16,8 +16,7 @@ runs; **delegate** = a subagent from `.codex/agents/`. Split each item over seve
 
 ## Part A: finish the strip (ROADMAP 1.4–1.5)
 
-**Part A is done (by Claude, 2026-12-05).** Codex starts at the first unticked item: **C8** (`encryption`). If the
-`keyring` dependency has no answer in `docs/DECISIONS.md`, skip to **C9** (`keyboardLayout`), as C8 says.
+**Part A is done (by Claude, 2026-12-05).** Part B is done too, so Codex has no open item; new ones come from Claude or the project lead.
 
 - [x] (done by Claude, 2026-12-05, 9b1cab4b) **C1 = ROADMAP 1.4a Telemetry and experiments.** Driver: gpt-6.2-sol. Delegate the ~10
   mechanical typecheck fixes to `strip-fixer` (gpt-6.1-terra), one file group per subagent.
@@ -62,7 +61,7 @@ argument and return shapes, error names. One unit test per non-trivial function.
   write it in HANDOFF "Open questions" and skip to C9 if no answer is recorded in DECISIONS.md).
   Done when: `encrypt` then `decrypt` round-trips in a unit test; `isEncryptionAvailable` returns true
   on macOS; registered in `src-tauri/src/ipc.rs` → `vscode_hello`.
-- [ ] **C9 `keyboardLayout` channel (part of ROADMAP Level 2).** Upstream: interface and client
+- [x] (done by Claude, 2026-12-05, ROADMAP 2.5) **C9 `keyboardLayout` channel (part of ROADMAP Level 2).** Upstream: interface and client
   `src/vs/platform/keyboardLayout/common/keyboardLayout.ts` / `keyboardLayoutService.ts`,
   implementation `src/vs/platform/keyboardLayout/electron-main/keyboardLayoutMainService.ts`,
   registration `app.ts` (~line 1307). Upstream uses the `native-keymap` addon; the Rust version may

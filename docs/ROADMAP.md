@@ -30,7 +30,7 @@ Do this on each new Mac. Commands are from CLAUDE.md "Setup on a new Mac".
 - [ ] 0.6 Run `cargo test --workspace` in the repo root. Done when: exit code is 0.
 - [ ] 0.7 If `cargo` or `pnpm` prints "Could not resolve host", it is a DNS problem. Retry. Do not change code.
 
-## Level 1: Finish the strip (PLAN step 3) — HIGHEST PRIORITY
+## Level 1: Finish the strip (PLAN step 3)
 
 Current state (2026-12-05): **Level 1 is done.** The strip is merged into `claude/great-johnson-yfcc6q` (from
 `claude/L1-strip-finish`) and all four gates pass (`wip/strip` is obsolete). Next: Level 2, item 2.1.
@@ -177,10 +177,10 @@ terminal opens the folder. Tick each line there when it passes.
 - [x] 3.1 (done 2026-12-05, W38) Finish `nativeHost` dialogs: `showMessageBox`, `showOpenDialog`, `showSaveDialog`, `pick*AndOpen`.
   Use `tauri-plugin-dialog` (decision 2026-12-05; it uses `rfd` underneath).
   Done when: opening a file from the File menu shows a native dialog and returns a path.
-- [x] 3.2 (code done 2026-12-05, W39; manual check pending in AUDIT Step 6 checklist) Native menu. Done when: each menu entry from the workbench appears, and one shortcut runs its command.
-- [x] 3.3 (code done 2026-12-05, W41; manual check pending in AUDIT Step 6 checklist) Recent folders. Done when: a folder opened once appears under File > Open Recent after restart.
-- [x] 3.4 (code done 2026-12-05, W40; manual check pending in AUDIT Step 6 checklist) Hot exit and backups (upstream `backupMainService.ts`). Done when: an unsaved edit survives a quit and restart.
-- [x] 3.5 (code done 2026-12-05, W42; manual check pending in AUDIT Step 6 checklist) Quit and close veto (upstream `lifecycleMainService.ts`). Done when: quitting with unsaved changes asks first.
+- [x] 3.2 (code done 2026-12-05, W39; manual check pending: HAND-CHECKS A1) Native menu. Done when: each menu entry from the workbench appears, and one shortcut runs its command.
+- [x] 3.3 (code done 2026-12-05, W41; manual check pending: HAND-CHECKS A1) Recent folders. Done when: a folder opened once appears under File > Open Recent after restart.
+- [x] 3.4 (code done 2026-12-05, W40; manual check pending: HAND-CHECKS A1) Hot exit and backups (upstream `backupMainService.ts`). Done when: an unsaved edit survives a quit and restart.
+- [x] 3.5 (code done 2026-12-05, W42; manual check pending: HAND-CHECKS A1) Quit and close veto (upstream `lifecycleMainService.ts`). Done when: quitting with unsaved changes asks first.
 - [x] 3.6 (done 2026-12-17 by Claude, W69; real Keychain: HAND-CHECKS B2) (→ Codex C8) Keychain: `encryption` channel with the `keyring` crate (`src-tauri/src/services/encryption.rs`).
   Done when: a stored secret reads back after restart.
 - [x] 3.7 (code done 2026-12-06, W43, W44; manual check pending) `tenacity` shell command (`launch` channel). Done when: `tenacity .` in a terminal opens this folder
@@ -223,7 +223,7 @@ terminal opens the folder. Tick each line there when it passes.
 
 - [x] 6.1 (done 2026-12-16 with 4.7: ruff 0.17.7, ty 1.4.0, sha256-checked) Write `scripts/fetch-python-tools.mjs` and `scripts/python-tools.json` (pinned versions). Log it in `docs/WORKAROUNDS.md` S4.
 - [x] 6.2 (code done, hand check in 6.3) Extend `extensions/python` (interpreter picker, run file, debugpy, pytest). Do not create a second extension.
-  Progress 2026-12-17: code done and reviewed (run file, debugpy, pytest); tick after HAND-CHECKS B1.
+  Progress 2026-12-17: code done and reviewed (run file, debugpy, pytest); hand check: HAND-CHECKS B1.
 - [ ] 6.3 Gate: the six acceptance checks in `docs/PYTHON.md` pass on a fresh `uv init` project. Steps: `docs/HAND-CHECKS.md` B1.
 
 ## Level 7: Updater (PLAN step 10)
@@ -241,7 +241,7 @@ terminal opens the folder. Tick each line there when it passes.
   The 3.8/3.9 checks are `docs/HAND-CHECKS.md` C.
 - [ ] 8.3 Gate: CI produces a `.dmg` that launches on a clean Mac and passes the Level 3 checklist. Code signing Steps: `docs/HAND-CHECKS.md` C.
   and notarization wait for an Apple Developer ID.
-  Progress 2026-12-26: CI `dmg` job written (`.github/workflows/macos.yml`, runs on workflow_dispatch and `v*` tags only); never run on GitHub yet.
+  Progress 2026-12-26: CI `dmg` job written (`.github/workflows/macos.yml`, runs on workflow_dispatch and `v*` tags only); the first run failed on a leftover telemetry package's download (now removed); result of the next run: `docs/HANDOFF.md`.
 
 ## Level 9: Branding leftovers (PLAN step 4)
 

@@ -7,12 +7,14 @@ instead of Electron.
 - **Essential:** editor, explorer, search, git, terminal, debugger, tasks, notebooks, testing,
   extensions (from [Open VSX](https://open-vsx.org)).
 - **No AI, no Microsoft cloud services, no telemetry.**
-- **Rust core:** the main process is Rust (Tauri 2). Node runs only the extension host.
+- **Rust core:** the main process is Rust (Tauri 2). Node runs only
+  what must be JavaScript: the extension host, extension management and the terminal backend.
 - **Python built in:** Ruff and ty (both Rust) for linting, formatting and type checking, plus
   debugging and tests.
 - **macOS first.**
 
-> Status: early port. See [`docs/PLAN.md`](docs/PLAN.md).
+> Status: feature complete, in final testing, not released yet. The remaining manual checks are in
+> [`docs/HAND-CHECKS.md`](docs/HAND-CHECKS.md); the plan is in [`docs/PLAN.md`](docs/PLAN.md).
 
 ## Building (development)
 
@@ -20,6 +22,16 @@ instead of Electron.
 cargo test --workspace          # Rust core tests
 ELECTRON_SKIP_BINARY_DOWNLOAD=1 pnpm install && pnpm run compile   # workbench (TypeScript)
 cargo run -p tenacity           # run the app
+```
+
+To build the app and a `.dmg` (unsigned, written to `target/release/bundle/`), after the compile above:
+
+```bash
+cargo install tauri-cli --version "=2.13.1" --locked   # once
+node scripts/fetch-node.mjs
+node scripts/fetch-python-tools.mjs
+node scripts/stage-resources.mjs
+node scripts/bundle-macos.mjs
 ```
 
 Requirements: macOS, Node 24 (see `.nvmrc`), pnpm via corepack, Rust stable (1.89 or newer).

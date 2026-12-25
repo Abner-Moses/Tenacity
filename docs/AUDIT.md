@@ -69,7 +69,7 @@ addon) and its script are in git history up to `1ee9c4f6`.
 | protocols | `protocol.handle` | `register_uri_scheme_protocol` ✅ |
 | IPC | `ipcMain`, `MessageChannelMain` | `vscode-ipc` ✅ + pipe broker |
 | helper processes | `utilityProcess.fork` | `std::process::Command` running bundled Node |
-| secrets | `safeStorage` | macOS Keychain (`keyring`) |
+| secrets | `safeStorage` | macOS Keychain (`security-framework`) |
 | Chromium internals (tracing, crash reporter, GPU info, screen capture) | n/a | dropped |
 
 ## Named IPC channels the window uses

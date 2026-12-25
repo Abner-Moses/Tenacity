@@ -17,7 +17,7 @@ replaces it), GPU/crash/tracing processes, remote server.
 ## Renderer ↔ main
 
 The workbench reaches native code **only** through `window.vscode`, which `preload/preload.js`
-creates (upstream: `src/vs/base/parts/sandbox/electron-browser/preload.ts`):
+creates (it replaces Electron's `preload.ts`):
 
 | `window.vscode` member | Tenacity implementation |
 |---|---|
@@ -26,7 +26,7 @@ creates (upstream: `src/vs/base/parts/sandbox/electron-browser/preload.ts`):
 | main → renderer `vscode:message` | Rust `Channel::send(Raw(bytes))`; the preload emits it to `vscode:message` listeners |
 | other `ipcRenderer.send/invoke('vscode:*')` | `vscode_send` / `vscode_invoke` with JSON args (named channels, see AUDIT.md) |
 | main → renderer named events (`vscode:openFiles`, …) | same `Channel`, JSON `{channel, args}` |
-| `ipcMessagePort.acquire` | **not yet**: Rust-brokered ports to Node processes (PLAN step 7) |
+| `ipcMessagePort.acquire` | ports to the Node processes, brokered by Rust (`services/message_port.rs`, W50) |
 | `webFrame.setZoomLevel(l)` | `webview.setZoom(1.2^l)` |
 | `webUtils.getPathForFile` | `''` for now; Tauri drag-drop events later |
 | `process.*` | static boot info injected by Rust (`__TENACITY_BOOT__`), `versions` **without** `electron` |
@@ -47,12 +47,10 @@ same. Errors keep their `name` (file-system errors are told apart by name, for e
 ## Main-process services: upstream → Rust
 
 The `electron-main` paths below are upstream files, deleted here on 2026-12-26 (read them in the initial commit, `9e39aa22`).
-Channel names are taken from `src/vs/code/electron-main/app.ts` (`registerChannel` calls). Module
-paths are where each one goes. **Ported so far (2026-12-01):** `vscode:windowConfig`,
-`vscode:fetchShellEnv`, `logger`, `storage`, `localFilesystem`. Create each other module when you
-port it, not before.
+Channel names are taken from `src/vs/code/electron-main/app.ts` (`registerChannel` calls). All
+of them are ported; the module paths are relative to `src-tauri/src`.
 
-| channel | upstream source | Rust module (to create) | notes |
+| channel | upstream source | Rust module | notes |
 |---|---|---|---|
 | `vscode:windowConfig` (named) | `platform/windows/electron-main/windowImpl.ts` (config build), `platform/window/common/window.ts` | `window_config.rs` | first thing the workbench asks for |
 | `logger` | `platform/log/electron-main` | `services/logger.rs` | write to `<userData>/logs` |
@@ -62,15 +60,15 @@ port it, not before.
 | `workspaces` | `platform/workspaces/electron-main` | `services/workspaces.rs` | recents, untitled workspaces |
 | `menubar` | `platform/menubar/electron-main/menubar.ts` | `services/menubar.rs` | native macOS menu |
 | `url` | `platform/url/electron-main` | `services/url.rs` | `tenacity://` deep links |
-| `launch` | `platform/launch/electron-main` | `services/launch.rs` | `tenacity` CLI → running instance |
+| `launch` | `platform/launch/electron-main` | `launch.rs` (a Unix socket, not a channel) | `tenacity` CLI → running instance |
 | `encryption` | `platform/encryption/electron-main` | `services/encryption.rs` | macOS Keychain (`security-framework` crate) |
 | `keyboardLayout` | `platform/keyboardLayout/electron-main` | `services/keyboard_layout.rs` | macOS TIS |
-| `extensionHostStarter` | `platform/extensions/electron-main/extensionHostStarter.ts` | `services/ext_host.rs` | spawns Node ext host (named-pipe mode) |
-| `localPty` | `platform/terminal/electron-main` | `services/pty.rs` | proxies to Node pty host |
+| `extensionHostStarter` | `platform/extensions/electron-main/extensionHostStarter.ts` | `services/extension_host_starter.rs` | spawns Node ext host (named-pipe mode) |
+| `localPty` | `platform/terminal/electron-main` | `services/pty_host.rs` | proxies to Node pty host |
 | `update` | `platform/update/electron-main` | `services/update.rs` | foundation only (`tauri-plugin-updater`) |
-| `webview` | `platform/webview/electron-main` | `services/webview.rs` | find-in-page etc. + loopback origin |
+| `webview` | `platform/webview/electron-main` | `services/webview.rs` | no-op (W67); pages come from `webview_server.rs` |
 | `externalTerminal` | `platform/externalTerminal/electron-main` | `services/external_terminal.rs` | open Terminal.app |
-| `extensionhostdebugservice` | `platform/debug/electron-main` | `services/ext_host_debug.rs` | extension debugging |
+| `extensionhostdebugservice` | `platform/debug/electron-main` | `services/extension_host_debug.rs` | extension debugging |
 | `userDataProfiles` | `platform/userDataProfile/electron-main` | `services/profiles.rs` | **default profile only** (profiles UI is stripped) |
 | `policy`, `nativeManagedSettings`, `fileManagedSettings` | `platform/policy` | n/a | enterprise policy: **strip** |
 | `diagnostics`, `process`, `sign`, `sandboxHelper`, `meteredConnection`, browserView, `webContentExtractor`, MCP, onboarding, `utilityProcessWorker` | various | n/a | **strip** (see STRIPPED.md) |
@@ -83,14 +81,14 @@ Rust in `src-tauri` (port of `lifecycleMainService.ts`, `windowsMainService.ts`,
 
 | scheme | status | notes |
 |---|---|---|
-| `vscode-file://vscode-app/<abs path>` | **done** (`src-tauri/src/protocol.rs`) | serves only under allowed roots (app root now; add extensions dir, global storage and workspace storage when those exist, as upstream does) |
-| `vscode-webview://` | todo | WebKit won't run service workers on custom schemes: serve webviews from a token-protected `http://127.0.0.1:<port>` origin instead |
-| `file://` | todo | upstream blocks it in the renderer; do the same |
+| `vscode-file://vscode-app/<abs path>` | **done** (`src-tauri/src/protocol.rs`) | serves only under allowed roots (app root, extensions, global and workspace storage); frames may open only our own two pages (W57) |
+| `vscode-webview://` | **replaced** (`src-tauri/src/webview_server.rs`, W14) | WebKit won't run service workers on custom schemes, so webviews load from a token-protected loopback origin, `http://<id>.localhost:<port>` |
+| `file://` | **blocked** as a page or frame | the navigation guard refuses it (W57) |
 
 ## Paths (macOS)
 
 | what | path | upstream equivalent |
 |---|---|---|
-| app root (`out/`, `extensions/`) | dev: repo checkout (`TENACITY_APP_ROOT` overrides); bundled: `Tenacity OSS.app/Contents/Resources` | `appRoot` |
-| user data | `~/Library/Application Support/Tenacity OSS` | `~/Library/Application Support/Code - OSS` |
+| app root (`out/`, `extensions/`) | dev: repo checkout (`TENACITY_APP_ROOT` overrides); bundled: `Tenacity OSS.app/Contents/Resources/app` | `appRoot` |
+| user data | `~/Library/Application Support/Tenacity OSS`; debug builds: `tenacity-oss-dev` | `~/Library/Application Support/Code - OSS` |
 | extensions | `~/.tenacity-oss/extensions` (from `product.json#dataFolderName`) | `~/.vscode-oss/extensions` |
