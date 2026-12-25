@@ -4,7 +4,7 @@
 // Deploy runs the packages' install scripts, which is how the native addons (node-pty, spdlog, ...) get their build/Release.
 // shortcut: macOS only, host arch.
 import { execFile } from 'node:child_process';
-import { cp, mkdtemp, readdir, readFile, readlink, rename, rm, mkdir, symlink } from 'node:fs/promises';
+import { cp, mkdtemp, readdir, readFile, readlink, rename, rm, mkdir, symlink, writeFile } from 'node:fs/promises';
 import { existsSync } from 'node:fs';
 import { dirname, join, relative, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -26,7 +26,18 @@ await rm(stage, { recursive: true, force: true });
 await mkdir(app, { recursive: true });
 const copy = (src, dst, filter) => cp(join(root, src), join(app, dst ?? src), { recursive: true, filter });
 
-await copy('out', 'out', p => !p.endsWith('.map'));
+// No tests: nothing loads them at runtime and some bundled ones embed the checkout path.
+await copy('out', 'out', p => !p.endsWith('.map') && !p.endsWith('.test.js'));
+// compile appends `//# sourceURL=file:///<checkout>/...` to some .js files (dev debugging); drop that last line, it holds the build machine's path.
+const stripSourceURL = async dir => {
+	for (const f of await readdir(dir, { recursive: true })) {
+		if (!f.endsWith('.js')) continue;
+		const text = await readFile(join(dir, f), 'utf8');
+		const stripped = text.replace(/\n\/\/# sourceURL=file:.*\n?$/, '');
+		if (stripped !== text) await writeFile(join(dir, f), stripped);
+	}
+};
+await stripSourceURL(join(app, 'out'));
 for (const f of ['product.json', 'package.json']) await copy(f);
 
 // Built-in extensions: runtime files only (no sources, tests, build config). Dependencies come from `pnpm deploy` below.
