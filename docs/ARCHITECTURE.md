@@ -46,6 +46,7 @@ same. Errors keep their `name` (file-system errors are told apart by name, for e
 
 ## Main-process services: upstream → Rust
 
+The `electron-main` paths below are upstream files, deleted here on 2026-12-26 (read them in the initial commit, `9e39aa22`).
 Channel names are taken from `src/vs/code/electron-main/app.ts` (`registerChannel` calls). Module
 paths are where each one goes. **Ported so far (2026-12-01):** `vscode:windowConfig`,
 `vscode:fetchShellEnv`, `logger`, `storage`, `localFilesystem`. Create each other module when you
@@ -62,7 +63,7 @@ port it, not before.
 | `menubar` | `platform/menubar/electron-main/menubar.ts` | `services/menubar.rs` | native macOS menu |
 | `url` | `platform/url/electron-main` | `services/url.rs` | `tenacity://` deep links |
 | `launch` | `platform/launch/electron-main` | `services/launch.rs` | `tenacity` CLI → running instance |
-| `encryption` | `platform/encryption/electron-main` | `services/encryption.rs` | macOS Keychain (`keyring` crate) |
+| `encryption` | `platform/encryption/electron-main` | `services/encryption.rs` | macOS Keychain (`security-framework` crate) |
 | `keyboardLayout` | `platform/keyboardLayout/electron-main` | `services/keyboard_layout.rs` | macOS TIS |
 | `extensionHostStarter` | `platform/extensions/electron-main/extensionHostStarter.ts` | `services/ext_host.rs` | spawns Node ext host (named-pipe mode) |
 | `localPty` | `platform/terminal/electron-main` | `services/pty.rs` | proxies to Node pty host |

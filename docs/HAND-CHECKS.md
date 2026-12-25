@@ -57,7 +57,7 @@ Scratch folders: `mkdir -p ~/tc/a ~/tc/b && printf 'one\ntwo\nthree\n' > ~/tc/a/
 2. Extensions view: click an installed extension: its details page renders the README.
 3. Command Palette > "Show Release Notes": the page renders, or shows a clear "not available" message (no blank editor).
 
-## Part B: after the Level 6-7 merges (HANDOFF says when)
+## Part B: Python, updates and keychain
 
 ### B1. Python (ROADMAP 6.3; the criteria are docs/PYTHON.md "Acceptance test")
 Setup: `cd ~/tc && uv init py && cd py && uv add pytest debugpy`. Add `test_x.py` with one passing test, one failing test and a test class; add `bad.py` with `import os` (unused) and `x: int = "s"`. Then `T ~/tc/py`.
@@ -74,7 +74,7 @@ Setup: `cd ~/tc && uv init py && cd py && uv add pytest debugpy`. Add `test_x.py
 2. Sign in to something that stores a secret (e.g. an Open VSX extension that uses GitHub sign-in), quit, start again: you're still signed in. macOS asks for Keychain access to "Tenacity OSS Dev Safe Storage" (dev build) once after every rebuild, because each build has a new ad-hoc signature: Always Allow. The built app uses "Tenacity OSS Safe Storage".
 
 ## Part C: the built app (ROADMAP 8.2/8.3, 3.8, 3.9)
-Use the `.dmg` HANDOFF names. Drag the app to /Applications. It isn't signed yet: right-click > Open the first time.
+Use the `.dmg` HANDOFF names. Drag the app to /Applications. It isn't signed yet: if macOS blocks it, open it once, then System Settings > Privacy & Security > Open Anyway.
 1. The app opens with the Tenacity icon and name and opens a folder; git, TypeScript and Python work as in A3 and B1.
 2. `open 'tenacity://file/tmp/x.txt'` reaches the app (the warning, then the file opens).
 3. Drop a file on the Dock icon: it opens in the app.

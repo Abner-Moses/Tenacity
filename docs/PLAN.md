@@ -23,9 +23,7 @@ starts and serves `vscode-file://`.
 ## ✅ Step 2: Toolchain and baseline compile
 1. Install Node 24.22.3 (`.nvmrc`) and `corepack enable` (pnpm comes from `package.json#packageManager`).
 2. `ELECTRON_SKIP_BINARY_DOWNLOAD=1 pnpm install`. Native addons must build for **Node**, not
-   Electron 43. Set `npm_config_runtime=node` and `npm_config_target=24.22.3`, or remove the
-   `nativeBuild` block in `package.json`. If it's more than two env vars, write
-   `scripts/install.mjs` and log it in WORKAROUNDS.md.
+   Electron 43. Set `npm_config_runtime=node` and `npm_config_target=24.22.3` (now set through `package.json#nativeBuild`, W16).
 3. `pnpm run compile` → `out/` exists. Record how long it takes and any failures in AUDIT.md.
 4. `cargo run -p tenacity`. The window loads `workbench.html` and fails at
    `vscode:windowConfig` (expected until step 5). Check the WKWebView console (Safari →
@@ -50,7 +48,7 @@ Done: `product.json`, `tauri.conf.json` (name, bundle id, copyright), **app icon
 pixel-art lighthouse, cleaned up: smooth rounded corners, Apple's 824/1024 icon grid, C2PA metadata removed;
 sources `resources/tenacity/logo-{day,night}.svg`; 2026-12-02: both logos cleaned up (tower kept as drawn, banded sky, rounded day clouds, re-shaded day rock, straight night beam behind the tower, stars, a hidden `>_` prompt in the lantern glass); the day logo has no beam and an unlit lamp; app icon = day version in `src-tauri/icons/icon.{png,icns}`).
 2026-12-05: user-visible `localize()` strings, the editor playground and the trusted-domains file now say "Tenacity OSS" instead of "VS Code" / "Visual Studio Code" (the About dialog already shows `nameLong`; it has no copyright line). Left on purpose: extension-author schema descriptions (`extensionsRegistry.ts`), theme IDs, telemetry/debug/test strings, `Code - OSS Dev` dev-product fallback.
-Dev user-data folder renamed to `tenacity-oss-dev` (TS + Rust, 2026-12-05); the dev extensions control file `.vscode-oss-dev` is now `.tenacity-oss-dev`. Copilot versions and product fields removed. Step 4 is done; `scripts/code-oss-launcher` still mentions code-oss-dev.
+Dev user-data folder renamed to `tenacity-oss-dev` (TS + Rust, 2026-12-05); the dev extensions control file `.vscode-oss-dev` is now `.tenacity-oss-dev`. Copilot versions and product fields removed. Step 4 is done.
 
 ## ✅ Step 5: Rust main, tracer bullet (one window you can edit files in)
 Done: IPC protocol (`crates/vscode-ipc`), `vscode_hello`/`vscode_message` bridge, `vscode-file://`, preload,
@@ -60,7 +58,7 @@ Done: IPC protocol (`crates/vscode-ipc`), `vscode_hello`/`vscode_message` bridge
 and `menubar` (native macOS menu). Verified on the stripped workbench: the window opens a folder, restores
 the editor, shows the native menu bar, and the tracer log has 0 `NotImplemented` lines.
 **Gate passed 2026-12-05 (ROADMAP 2.9, by hand):** edited `/tmp/t/a.py`, saved (the line is on disk),
-quit with Cmd+Q, relaunched: `/tmp/t` reopened with `a.py`. **Next: the ROADMAP 4.6 hand checks (Level 4 code incl. 4.7 done 2026-12-16), then 5.1; Level 3 manual checks pending.** 2026-12-15: the 2026-12-06 review fixes and all known errors are fixed and merged into `claude/3.10-windows` (test-node 0 failing); details in `docs/HANDOFF.md` "Now".
+quit with Cmd+Q, relaunched: `/tmp/t` reopened with `a.py`. 2026-12-15: the 2026-12-06 review fixes and all known errors are fixed and merged into `claude/3.10-windows` (test-node 0 failing); details in `docs/HANDOFF.md` "Now".
 The original plan, in order. After each one, reload the window and see how far the workbench gets.
 1. `vscode:windowConfig`: build `INativeWindowConfiguration` in Rust (see the upstream
    construction in `platform/windows/electron-main/windowImpl.ts` and `windowsMainService.ts`).
@@ -76,7 +74,7 @@ The original plan, in order. After each one, reload the window and see how far t
 
 **Gate:** open a folder, edit a file, save, reload: the window restores the same state.
 
-## ☐ Step 6: Rust main, the rest of the native surface
+## ◐ Step 6: Rust main, the rest of the native surface
 `nativeHost` (rest), dialogs (`rfd` or `tauri-plugin-dialog`), native macOS menu (`menubar`),
 `workspaces` + recents, hot exit/backups, lifecycle (quit veto, close veto), Keychain
 (`encryption`), `keyboardLayout`, `tenacity` shell command (`launch`), `tenacity://` (`url`),
@@ -87,7 +85,7 @@ unsaved changes, reopen restores the session, `tenacity .` from a terminal.
 
 **Status 2026-12-17:** code done and reviewed (3.1-3.10, 3.12; 3.6 Keychain on `claude/3.6-keychain`); waits for the owner's hand checks.
 
-## ☐ Step 7: Node processes
+## ◐ Step 7: Node processes
 - **Pipe broker:** a DOM `MessageChannel` in the preload, pumped over a Tauri binary `Channel` to
   Rust, which bridges it to the Node process over a Unix socket. This implements
   `ipcMessagePort.acquire` (upstream: `base/parts/ipc/electron-browser/ipc.mp.ts`).
@@ -104,7 +102,7 @@ extension installs from Open VSX (`docs/HAND-CHECKS.md` A3).
 
 **Status 2026-12-17:** code done and reviewed (ROADMAP 4.1-4.5, 4.7); waits for the owner's hand checks.
 
-## ☐ Step 8: Webviews
+## ◐ Step 8: Webviews
 Serve `vscode-webview` content from a token-protected loopback origin
 (`http://127.0.0.1:<port>`), because WebKit won't run service workers on custom schemes.
 Upstream's web build does the same (`webviewExternalEndpoint`).
@@ -113,7 +111,7 @@ Upstream's web build does the same (`webviewExternalEndpoint`).
 
 **Status 2026-12-17:** code done and reviewed (`claude/5.1-webviews`, W14, W67); waits for the owner's hand checks.
 
-## ☐ Step 9: Python (see PYTHON.md)
+## ◐ Step 9: Python (see PYTHON.md)
 **Gate:** in a uv project, diagnostics come from Ruff and ty, format-on-save works, go-to-definition
 works, a breakpoint hits under debugpy, and pytest tests show in the Testing view (`docs/HAND-CHECKS.md` B1).
 
@@ -127,7 +125,7 @@ product.json `updateUrl` + `updatePublicKey` (empty = disabled; Rust can't read 
 
 **Gate:** a test against a local manifest with a signed dummy build.
 
-## ☐ Step 11: Packaging
+## ◐ Step 11: Packaging
 `cargo tauri build` → `Tenacity OSS.app` + `.dmg`. Stage `out/`, built-in extensions, production
 `node_modules`, a Node 24 binary and the Ruff/ty binaries as Tauri `resources`
 (write `scripts/stage-resources.mjs` at this point, not before). Code signing and notarization
@@ -135,7 +133,7 @@ come when an Apple Developer ID is available.
 
 **Gate:** CI produces a `.dmg` that launches on a clean Mac and passes the step 6 checklist (`docs/HAND-CHECKS.md` C).
 
-**Status 2026-12-17:** 8.1 staging written and reviewed; review fixes and `cargo tauri build` in progress on `claude/8.2-bundle` (see HANDOFF).
+**Status 2026-12-26:** done (ROADMAP 8.1, 8.2); the CI `dmg` job exists. Waits for the owner's hand checks.
 
 ---
 

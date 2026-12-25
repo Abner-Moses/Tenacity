@@ -42,11 +42,11 @@ then run `pnpm run typecheck-client` and work through the errors. Most of the co
       `workbench/contrib/terminalContrib/{chat,chatAgentTools}`.
       Kept `workbench/contrib/inlineCompletions` (schema + renameSymbolTracker serve the core editor ghost text); its Copilot status-bar item was deleted.
       Left: `Parts.CHAT_PART` layout plumbing in `workbench/browser/layout.ts` (+ layout tests, navigationActions, contextkeys) is dead code; `accessibility.chat.*` settings in `accessibilityConfiguration.ts`.
-- [ ] Extension API: in `workbench/api/common/extHost.api.impl.ts` keep the `chat`, `lm`,
+- [x] Extension API: in `workbench/api/common/extHost.api.impl.ts` keep the `chat`, `lm`,
       `mcp`-related namespaces as **inert** objects (no models, no participants, registrations
       return no-op disposables). Delete their `extHost*`/`mainThread*` implementation files.
 - [x] `extensions/prompt-basics`, `extensions/mermaid-markdown-features` (chat Mermaid rendering).
-- [ ] Settings: remove `chat.*` and AI settings. `chat.disableAIFeatures` goes away with them.
+- [x] Settings: remove `chat.*` and AI settings. `chat.disableAIFeatures` goes away with them.
 
 ## 2. Microsoft cloud services
 - [x] Settings Sync: `platform/userDataSync`, `workbench/services/userDataSync`, `workbench/contrib/userDataSync`.
@@ -92,13 +92,16 @@ then run `pnpm run typecheck-client` and work through the errors. Most of the co
       implementations (`updateService.darwin.ts`, `updateService.win32.ts`, …).
 
 ## 4. Electron itself (as the Rust port replaces it)
-- [ ] `electron-main` and `electron-utility` folders, each one deleted once its Rust replacement
-      lands (map in ARCHITECTURE.md). Last: `/src/main.ts`, `/src/mainImpl.ts`, `code/electron-main`.
-- [ ] Electron packaging in `/build` (`/build/gulpfile.vscode.ts` Electron parts, `/build/lib/electron.ts`,
-      `/build/darwin`, `/build/win32`, `/build/linux`, `/build/azure-pipelines`).
-- [ ] Native addons replaced or no longer needed: `@vscode/spdlog`, `@vscode/sqlite3` (Rust storage),
-      `@parcel/watcher` (Rust `notify`), `native-keymap`, `kerberos`, `@vscode/windows-*`, `@vscode/deviceid`, `@vscode/sudo-prompt`.
-- [ ] `scripts/audit-electron-usage.mjs` reports **zero** files importing `electron`.
+- [x] `electron-main` folders, `/src/main.ts`, `/src/mainImpl.ts` (2026-12-26). `electron-utility` stays: it is the
+      shared process, which runs under Node.
+- [x] Electron packaging in `/build`, `/build/azure-pipelines`, the launch and Electron test scripts (2026-12-26).
+- [x] Test suites that drive Electron or the removed server build: `test/{smoke,scenario,sanity,automation}`, `test/unit/electron` (2026-12-26).
+- [x] Native addons no longer needed: `@vscode/sqlite3`, `native-keymap`, `native-is-elevated`, `@vscode/deviceid`,
+      `@vscode/sudo-prompt`, `@vscode/windows-mutex`, `@vscode/os-proxy-resolver` (2026-12-26). Still used by the Node
+      processes: `@vscode/spdlog`, `@parcel/watcher`, `kerberos`, `node-pty`, `@vscode/native-watchdog`. `@vscode/windows-registry` and
+      `@vscode/windows-process-tree` are only imported in Windows branches.
+- [x] No file imports `electron` except one test helper, `TestIPCFileSystemProvider` (2026-12-26): its tree-sitter
+      tokenization test needs a DOM and file access in one process and can't run until it is ported to Node.
 
 ## Strip progress log
 

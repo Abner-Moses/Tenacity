@@ -101,7 +101,7 @@ Answer each line in HANDOFF.md under the item. "Probably" is not an answer.
 - [ ] Every class deleted whole was read first and nothing generic lived in it
       (CLAUDE.md "Strip conventions", the `ConfigurationDefaultsReloadContribution` example).
 - [ ] Every registration of a deleted thing is gone: `workbench.common.main.ts`,
-      `workbench.desktop.main.ts`, `workbench.web.main.ts`, `code/electron-main/app.ts`,
+      `workbench.desktop.main.ts`, `workbench.web.main.ts`,
       `package.json` scripts/deps, `product.json`.
 - [ ] Tests: tests of removed features deleted; tests of kept behaviour adapted, not deleted.
 - [ ] `git diff --stat` reviewed: no file changed that the task didn't need. No formatting-only churn.

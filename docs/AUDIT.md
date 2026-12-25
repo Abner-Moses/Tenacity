@@ -1,8 +1,8 @@
 # Audit: how Code-OSS depends on Electron
 
-Taken from Code-OSS 1.150.0 (Electron 43.8.13, Node 24.22.3). The generated detail (every file,
-API, channel and addon) is in `electron-api-inventory.md`. Regenerate it with
-`node scripts/audit-electron-usage.mjs > docs/electron-api-inventory.md`.
+Taken from Code-OSS 1.150.0 (Electron 43.8.13, Node 24.22.3). This is the state
+before the port: Electron left the tree on 2026-12-26. The generated inventory (every file, API, channel and
+addon) and its script are in git history up to `1ee9c4f6`.
 
 ## The short version
 
@@ -76,8 +76,7 @@ API, channel and addon) is in `electron-api-inventory.md`. Regenerate it with
 Requests (window → main): `vscode:hello`, `vscode:message`, `vscode:windowConfig`,
 `vscode:fetchShellEnv`, `vscode:notifyZoomLevel`, `vscode:registerAuxiliaryWindow`,
 `vscode:reloadWindow`, `vscode:openDevTools`, `vscode:toggleDevTools`,
-`vscode:createPtyHostMessageChannel`. The full list of events pushed to the window is in
-`electron-api-inventory.md`. The `vscode:browserView:*`, chat, agents and onboarding ones
+`vscode:createPtyHostMessageChannel`. The `vscode:browserView:*`, chat, agents and onboarding ones
 disappear with stripping.
 
 ## Step 6 checklist

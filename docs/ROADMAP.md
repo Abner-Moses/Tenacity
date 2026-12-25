@@ -150,7 +150,7 @@ what the log names, repeat. Read the first `[renderer] ...` line first.
   Done when: the app shows a native macOS menu bar, and the tracer log has no `menubar` entries.
 - [x] 2.7 (not needed 2026-12-05: the tracer never calls `url`; `tenacity://` URLs are 3.8) Port `url`. Upstream: `src/vs/platform/url/electron-main`. Rust target: `src-tauri/src/services/url.rs`.
   Done when: the tracer log has no `url` entries.
-- [ ] 2.8 Port `extensionHostStarter` (this is PLAN step 7 work, so only start it after Level 4 is planned).
+- [x] 2.8 (done as 4.2) Port `extensionHostStarter` (this is PLAN step 7 work, so only start it after Level 4 is planned).
   Upstream: `src/vs/platform/extensions/electron-main/extensionHostStarter.ts`. Rust target:
   `src-tauri/src/services/ext_host.rs`. Done when: the extension host starts (see Level 4).
 - [x] 2.9 Gate for Level 2 (passed 2026-12-05, by hand: save on disk, reopen restores `a.py`) (manual: needs a person, or Accessibility permission for the terminal so
@@ -194,16 +194,16 @@ terminal opens the folder. Tick each line there when it passes.
 
 ## Level 4: Node processes (PLAN step 7)
 
-- [ ] 4.1 MessagePort broker. A DOM `MessageChannel` in `preload/preload.js`, pumped over a Tauri binary
+- [x] 4.1 (code done) MessagePort broker. A DOM `MessageChannel` in `preload/preload.js`, pumped over a Tauri binary
   `Channel` to Rust, bridged to Node over a Unix socket (W12). Done when: `ipcMessagePort.acquire` returns a port.
   Progress 2026-12-06: Rust broker (message_port.rs) and Node shim (ipc.tenacityPort.ts, 4.3) done and tested; not wired to a process yet. Framing decision: one 4-byte length-prefixed codec on every port.
-- [ ] 4.2 Extension host. Spawn bundled Node with `out/bootstrap-fork.js --type=extensionHost`, using
+- [x] 4.2 (code done, hand check in 4.6) Extension host. Spawn bundled Node with `out/bootstrap-fork.js --type=extensionHost`, using
   named-pipe mode in `src/vs/workbench/api/node/extensionHostProcess.ts`. Framing: `src/vs/base/parts/ipc/common/ipc.net.ts`.
   Progress 2026-12-16: 4.2a and 4.2b done and reviewed (channel registered; the host claims its renderer port from `Ports` by nonce, W63). Hand check in 4.6.
-- [ ] 4.3 Shared process. Run `src/vs/code/electron-utility/sharedProcess/sharedProcessMain.ts` under Node with
+- [x] 4.3 (code done, hand check in 4.6) Shared process. Run `src/vs/code/electron-utility/sharedProcess/sharedProcessMain.ts` under Node with
   a small `process.parentPort` polyfill (W13). Done when: an extension installs from Open VSX.
   Progress 2026-12-16: done in code and reviewed (shared_process.rs, W64: one process per app, ready timeout, restart on demand, capped). Hand check in 4.6.
-- [ ] 4.4 Pty host. Run `src/vs/platform/terminal/node/ptyHostMain.ts` under Node with the same polyfill.
+- [x] 4.4 (code done, hand check in 4.6) Pty host. Run `src/vs/platform/terminal/node/ptyHostMain.ts` under Node with the same polyfill.
   Progress 2026-12-06: done in code (child-process path, localPty bridge, restart, profiles); manual check: a terminal runs a shell.
 - [x] 4.5 File watcher. Route the universal watcher to `src-tauri/src/services/files.rs` (`notify`), see W26. Done 2026-12-06.
 - [ ] 4.6 Gate: built-in git, TypeScript and JSON extensions activate; the terminal runs a shell; an extension Steps: `docs/HAND-CHECKS.md` A3.
@@ -215,14 +215,14 @@ terminal opens the folder. Tick each line there when it passes.
 
 ## Level 5: Webviews (PLAN step 8)
 
-- [ ] 5.1 Serve `vscode-webview` content from a token-protected loopback origin `http://127.0.0.1:<port>` (W14).
+- [x] 5.1 (code done, hand check in 5.2) Serve `vscode-webview` content from a token-protected loopback origin `http://127.0.0.1:<port>` (W14).
   Progress 2026-12-17: code done and senior-reviewed on `claude/5.1-webviews` (webview_server.rs: 127.0.0.1, per-run token, Host check `<52 chars [0-9a-v]>.localhost:<port>`, 3-file allow-list; nav guard uses the same Host rule; CSP frame-src `http://*.localhost:*`; no-op `webview` channel, W67). Left: the 5.2 hand check (markdown preview renders).
 - [ ] 5.2 Gate: markdown preview, an extension's details page, and release notes all render. Steps: `docs/HAND-CHECKS.md` A4.
 
 ## Level 6: Python (PLAN step 9, see `docs/PYTHON.md`)
 
 - [x] 6.1 (done 2026-12-16 with 4.7: ruff 0.17.7, ty 1.4.0, sha256-checked) Write `scripts/fetch-python-tools.mjs` and `scripts/python-tools.json` (pinned versions). Log it in `docs/WORKAROUNDS.md` S4.
-- [ ] 6.2 Extend `extensions/python` (interpreter picker, run file, debugpy, pytest). Do not create a second extension.
+- [x] 6.2 (code done, hand check in 6.3) Extend `extensions/python` (interpreter picker, run file, debugpy, pytest). Do not create a second extension.
   Progress 2026-12-17: code done and reviewed (run file, debugpy, pytest); tick after HAND-CHECKS B1.
 - [ ] 6.3 Gate: the six acceptance checks in `docs/PYTHON.md` pass on a fresh `uv init` project. Steps: `docs/HAND-CHECKS.md` B1.
 

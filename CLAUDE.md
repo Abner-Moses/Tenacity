@@ -23,8 +23,8 @@ When there is no specific task, pick up the next unfinished item without asking.
 6. Ask for a decision only when `docs/DECISIONS.md` doesn't cover it.
 7. Before stopping (always, even mid-item): rewrite the "Now" section of `docs/HANDOFF.md`, commit, push.
 
-Codex/GPT agents work from `AGENTS.md` and their own task list `docs/CODEX-ROADMAP.md` (ROADMAP
-items 1.4a–1.5b and 3.6 belong to Codex: don't take them unless HANDOFF says Codex is not active).
+Codex/GPT agents work from `AGENTS.md` and their own task list `docs/CODEX-ROADMAP.md` (don't
+take an unticked item from that list unless HANDOFF says Codex is not active).
 Branches: Claude pushes only to `claude/*`, Codex only to `codex/*`; claim an item by pushing
 `claude/<item-id>-<slug>` first, and merge `codex/main` into the main line only after review
 (`docs/BRANCHES.md`, mandatory). For bad agent work at any scale see `docs/RECOVERY.md`. Only Claude
@@ -220,7 +220,7 @@ and published.
 ```
 src/                 Workbench + shared TypeScript (from Code-OSS). Layers: common, browser, node,
                      electron-browser (renderer side, talks only via window.vscode),
-                     electron-main (being replaced by src-tauri; delete as you port).
+                     electron-utility (shared process, runs under Node). electron-main is gone.
 src-tauri/           Rust main process (Tauri 2 app, crate `tenacity`)
   src/lib.rs         app setup: window creation, protocol + IPC registration
   src/ipc.rs         renderer IPC: vscode:hello / vscode:message / named vscode:* channels
@@ -229,8 +229,8 @@ src-tauri/           Rust main process (Tauri 2 app, crate `tenacity`)
   capabilities/      Tauri permissions (vscode-file:// origin must be allowed explicitly)
 crates/vscode-ipc/   VS Code's binary RPC protocol in Rust (value codec, framing, ChannelServer)
 preload/preload.js   window.vscode for Tauri (replaces Electron's preload.ts)
-extensions/          built-in extensions (being stripped; Python support will live here)
-build/               Code-OSS gulp/TS build (Electron packaging parts are to be removed)
+extensions/          built-in extensions (Python support: extensions/python)
+build/               Code-OSS gulp/TS build (compile, lint, layer checks)
 scripts/             helper scripts (see docs/WORKAROUNDS.md)
 docs/                plan, architecture, audit, strip list, workarounds, decisions
 ```
@@ -264,16 +264,13 @@ pnpm run compile
 # Upstream checks to keep green while stripping
 pnpm run valid-layers-check
 pnpm run typecheck-client
-
-# What still depends on Electron (must shrink to zero)
-node scripts/audit-electron-usage.mjs > docs/electron-api-inventory.md
 ```
 
 ## Toolchain
 
 - Node **24.22.3** (`.nvmrc`; any 24.x at or above it works, e.g. `brew install node@24`, keg-only), pnpm via corepack (`corepack enable`), Rust stable (≥ 1.89, edition 2024; `File::lock` in launch.rs).
 - macOS: Xcode command-line tools. Nothing else is needed for Tauri.
-- CI: `.github/workflows/macos.yml` (cargo test + build on macos-latest). The repo is public,
+- CI: `.github/workflows/macos.yml` (cargo test + build; the `dmg` job runs on manual starts and `v*` tags). The repo is public,
   so standard runners are free. Keep the workflow lean and path-filtered.
 
 ## Current state and how to continue (read this first)
@@ -284,36 +281,17 @@ deleted feature leaves a win32/linux-only branch behind, delete that branch too.
 **The prioritized work list is `docs/ROADMAP.md`. Do its lowest unfinished level first.**
 How to add a Rust channel in detail: `src-tauri/src/services/README.md`.
 
-Status as of 2026-12-26 (details per step in `docs/PLAN.md`):
-- **Done:** steps 1, 2 and 5 (gate 2.9); **step 3 (strip)** and **step 4 (branding)**; all of ROADMAP Level 1;
-  step 5.1 (`vscode:windowConfig`, `vscode:fetchShellEnv`); step 5.2 (`logger`, `storage`, `localFilesystem`);
-  ROADMAP 2.1-2.7 (2026-12-05): tracer on the stripped workbench, `nativeHost` startup methods
-  (dialogs done in 3.1, W38), `userDataProfiles`, `workspaces`, `keyboardLayout`, `menubar`; logo and app icon.
-  The window opens a folder, restores the editor and shows the native menu bar; the tracer log has 0
-  `NotImplemented` lines.
-- **Branding pass done (2026-12-16):** palette, JetBrains Mono UI text, flat layout, orange icons, and a
-  theme fix so built-in extensions stay enabled when the app folder is an untrusted workspace.
-- **Level 2 done:** ROADMAP 2.9 gate passed 2026-12-05 (hand check: edit, save, quit, reopen).
-- **Level 3 progress (2026-12-06):** 3.1-3.10 code done and reviewed (3.6 is Codex's). 3.10 multiple windows is on `claude/3.10-windows` and is merged into the main line only after the 9 hand checks in `docs/HANDOFF.md` pass. Hand checks pending in the AUDIT "Step 6 checklist" (3.11); 3.8/3.9 are tested after Level 8 packaging. Item 3.12 (storage broadcast between windows) is done. Manual GUI gates are run by the project owner: scripted keystrokes don't reach the webview.
-- **Level 4 progress (2026-12-16):** all code done and senior-reviewed: 4.1-4.5 (MessagePort broker W50/W63, extension host, shared process W64, pty host W48, file watcher), `externalTerminal`/`extensionhostdebugservice` (W65), CLI file args (W66), and 4.7 language extensions (Python: Ruff + ty from `scripts/fetch-python-tools.mjs`; Rust: rust-analyzer; C/C++: clangd; servers only in trusted workspaces). **Next: the 4.6 hand checks by the project owner**, then Level 5 (webviews: spike done, design in docs/HANDOFF.md). Gates on `05b7ce8e`: typecheck 0, layers OK, compile OK, test-node 10,334 / 0 failing, cargo test 101+16, build and clippy 0 warnings, pnpm audit 0 high (1 moderate, dev-only glob), cargo audit 0 vulnerabilities.
-- **Level 5 progress (2026-12-17):** 5.1 webviews code done and senior-reviewed on `claude/5.1-webviews` (loopback server W14, no-op `webview` channel W67). Next: the 5.2 hand check by the project owner (markdown preview, extension details, release notes).
-- **Levels 5-8 progress (2026-12-17):** 5.1 webviews (W14, W67), 6.2 Python (run file, debugpy, pytest), 7.1/7.2 updater (W68) and 3.6 Keychain (W69) are code-done, senior-reviewed and merged on `claude/6.2-python`, which stacks on `claude/5.1-webviews` and `claude/3.10-windows`. 8.1 staging + review fixes are on `claude/8.2-bundle`; `cargo tauri build` (8.2) and the CI dmg job (8.3) are next. Gates on `claude/6.2-python`: typecheck 0, layers OK, compile OK, test-node 10,334 / 0, cargo test 131 / 0, build and clippy 0 warnings, python extension tests 13/13. Every owner check is in `docs/HAND-CHECKS.md`.
-- **Level 8 progress (2026-12-26):** 8.1/8.2 done on `claude/6.2-python`: `node scripts/bundle-macos.mjs` builds `Tenacity OSS.app` + dmg (W70-W72); 8.3 CI `dmg` job written, not run on GitHub yet; signing waits for a Developer ID.
-- **Review 2026-12-06:** a full Opus review found 73 issues (4 high). All fixes are done, senior-reviewed and merged into `claude/3.10-windows` (2026-12-15), and 3.12 is done with them. A second round (2026-12-15) fixed the known errors, including the 14 old "Extension Gallery Service" failures, and stripped the layout chat part and GitHub connectors. Gates on the merged tree: typecheck 0, layers OK, compile OK, test-node 10,334 passing / **0 failing**, cargo test 86 + 16, build 0 warnings. New error candidates: docs/HANDOFF.md "Now".
-- **Dead-code cleanup done (2026-12-05):** Settings Sync leftovers, 13 built-in extensions,
-  Markdown rich-link cards + `linkPresentation` API, policy plumbing + `PolicyConfiguration`, Copilot mission
-  control, agents window, sessions-window mode. Gates after it: typecheck 0, layers OK, compile OK, test-node
-  10,371 passing, cargo test 26 passed, tracer 0 `NotImplemented`.
+Status as of 2026-12-26: all planned code is written (ROADMAP Levels 1-8) and Electron is out of the tree.
+What is left are the owner's hand checks in `docs/HAND-CHECKS.md` (agents can't run them: scripted keystrokes
+don't reach the webview), then the merge into the main line. The current branch, gate results and next task are
+in `docs/HANDOFF.md` "Now"; the status per step is in `docs/PLAN.md`.
 - Kept on purpose: `IEditSessionIdentityService` (the git extension uses it); `IRemoteAgentService`,
   `platform/remote`, `services/remote`; `platform/github` (the extension API's GitHub bridge uses it).
 - Branding left on purpose: theme IDs, extension-author schema text, the `Code - OSS Dev` fallback in
-  `product.ts`, comments, license files; `scripts/code-oss-launcher` still mentions code-oss-dev.
+  `product.ts`, comments, license files.
   Docs links to code.visualstudio.com keep the name "VS Code".
 - **Open questions:** none (all answered 2026-12-05, see `docs/DECISIONS.md`).
-- **Compared with upstream Code-OSS 1.150.0** (the initial commit `9e39aa22`): files 21,691 -> 9,263,
-  `src/` TypeScript files 12,434 -> 5,161, built-in extensions 97 -> ~80. `base/` and `editor/` are
-  untouched. Electron code is still present (deleted per channel as Rust replaces it, STRIPPED
-  group 4) but never runs.
+- Upstream base: Code-OSS 1.150.0, the initial commit `9e39aa22`. `base/` and `editor/` are nearly untouched.
 
 ### Setup on a new Mac (once)
 ```bash
@@ -358,7 +336,7 @@ Read the log:
   port it if the workbench needs it.
 - To see the window, Safari → Develop → (this Mac) → Tenacity opens the Web Inspector.
 
-**Next up:** see `docs/HANDOFF.md` "Now": run the CI `dmg` job once (8.3); the owner runs `docs/HAND-CHECKS.md`. The channels now in Rust are the ones registered in
+**Next up:** see `docs/HANDOFF.md` "Now". The channels now in Rust are the ones registered in
 `src-tauri/src/ipc.rs` -> `vscode_hello`. Add a missing method when the tracer names it.
 
 ### How a Rust channel is added (pattern to copy)
