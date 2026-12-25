@@ -67,6 +67,7 @@ pub fn open_window_with(app: &AppHandle, folder: Option<PathBuf>, files: Vec<ser
 	let (label, id) = app.state::<ipc::Windows>().add(folder, files);
 	let main = app.state::<window_config::Main>();
 	let webview_port = main.webview.0;
+	let pages = main.pages();
 	let url = format!("vscode-file://vscode-app{}", main.workbench_html().display()).parse().map_err(tauri::Error::InvalidUrl)?;
 	let preload = PRELOAD.replace("__TENACITY_BOOT__", &boot_info(&main.app_root).to_string());
 	let (handle, l) = (app.clone(), label.clone());
@@ -79,9 +80,10 @@ pub fn open_window_with(app: &AppHandle, folder: Option<PathBuf>, files: Vec<ser
 			.initialization_script(&preload)
 			// Upstream app.ts `will-navigate` / `setWindowOpenHandler`: the window never leaves the workbench,
 			// so no other page gets the preload (and with it the environment).
-			// wry gives no frame info, so this also filters iframes: allow the loopback webview origin (W14).
+			// wry gives no frame info, so this also filters iframes: allow the loopback webview origin (W14)
+			// and only our own two vscode-file pages (upstream `isAllowedVsCodeFileRequest`), since that origin reaches IPC.
 			.on_navigation(move |url| {
-				url.scheme() == "vscode-file" || (url.scheme() == "http" && url.host_str().zip(url.port()).is_some_and(|(h, p)| webview_server::host_ok(&format!("{h}:{p}"), webview_port)))
+				(url.scheme() == "vscode-file" && protocol::allowed_page(url.host_str(), url.path(), &pages)) || (url.scheme() == "http" && url.host_str().zip(url.port()).is_some_and(|(h, p)| webview_server::host_ok(&format!("{h}:{p}"), webview_port)))
 			})
 			.on_new_window(|_, _| tauri::webview::NewWindowResponse::Deny);
 		#[cfg(target_os = "macos")]

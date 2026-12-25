@@ -19,6 +19,9 @@ concurrency:
   group: macos-${{ github.ref }}-${{ github.event_name }}
   cancel-in-progress: true
 
+permissions:
+  contents: read
+
 jobs:
   rust:
     if: github.ref_type != 'tag' # a tag push only builds the dmg
@@ -26,7 +29,7 @@ jobs:
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
-      - uses: Swatinem/rust-cache@v2
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
       - name: Check preload syntax
         run: node --check preload/preload.js
       - name: Test
@@ -52,8 +55,8 @@ jobs:
       - run: node scripts/fetch-node.mjs
       - run: node scripts/fetch-python-tools.mjs
       - run: node scripts/stage-resources.mjs
-      - uses: Swatinem/rust-cache@v2
-      - run: cargo install tauri-cli --version "^2" --locked
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+      - run: cargo install tauri-cli --version "=2.13.1" --locked
       # Unsigned: signing and notarization come later (ROADMAP 8.3); they must run after this script's resource copy.
       - run: node scripts/bundle-macos.mjs
       - uses: actions/upload-artifact@v4

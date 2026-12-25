@@ -63,6 +63,11 @@ impl Main {
 		self.app_root.join(format!("out/vs/code/electron-browser/workbench/workbench{}.html", if unbundled(&self.app_root) { "-dev" } else { "" }))
 	}
 
+	/// The only `vscode-file://` documents a frame may navigate to: the workbench and the web worker extension host.
+	pub fn pages(&self) -> [PathBuf; 2] {
+		[self.workbench_html(), self.app_root.join("out/vs/workbench/services/extensions/worker/webWorkerExtensionHostIframe.html")]
+	}
+
 	/// `<userData>/Backups/<id>` (`registerFolderBackup` / `registerWorkspaceBackup`): for a folder the id is
 	/// md5 of the lowercased fsPath (`getFolderHash`), for a `.code-workspace` it is the workspace id, which is the same formula.
 	/// shortcut: no backup for an empty window (upstream makes a random-id folder per window) and no `backupWorkspaces`
