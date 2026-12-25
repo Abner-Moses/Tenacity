@@ -54,8 +54,8 @@ jobs:
       - run: node scripts/stage-resources.mjs
       - uses: Swatinem/rust-cache@v2
       - run: cargo install tauri-cli --version "^2" --locked
-      # Unsigned: signing and notarization come later (ROADMAP 8.3).
-      - run: cargo tauri build --bundles app,dmg
+      # Unsigned: signing and notarization come later (ROADMAP 8.3); they must run after this script's resource copy.
+      - run: node scripts/bundle-macos.mjs
       - uses: actions/upload-artifact@v4
         with:
           name: tenacity-dmg
