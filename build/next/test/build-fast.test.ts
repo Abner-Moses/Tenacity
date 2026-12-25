@@ -236,7 +236,7 @@ suite('build-fast orchestration', () => {
 			await write(repoRoot, '.gitignore', '.build/\nout/\n**/out/\n**/dist/\n');
 			await write(repoRoot, 'package.json', JSON.stringify({ type: 'module', scripts: { gulp: 'node build-task.ts' } }));
 			await write(repoRoot, 'extensions/copilot/package.json', JSON.stringify({ scripts: { compile: 'node ../../build-task.ts copilot' } }));
-			await write(repoRoot, 'src/main.ts', 'export const value: number = 1;\n');
+			await write(repoRoot, 'src/bootstrap-fork.ts', 'export const value: number = 1;\n');
 			await write(repoRoot, 'src/data.json', '{"value":1}');
 			await write(repoRoot, 'extensions/git/src/git.ts', 'export const version = 1;');
 			await write(repoRoot, 'build-task.ts', `
@@ -264,12 +264,12 @@ suite('build-fast orchestration', () => {
 					appendFileSync(new URL('.build/tasks', root), 'client\\n');
 					if (existsSync(new URL('.build/fail', root))) { throw new Error('fixture failure'); }
 					mkdirSync(new URL('out', root), { recursive: true });
-					writeFileSync(new URL('out/bootstrap-fork.js', root), readFileSync(new URL('src/main.ts', root)));
+					writeFileSync(new URL('out/bootstrap-fork.js', root), readFileSync(new URL('src/bootstrap-fork.ts', root)));
 					if (existsSync(new URL('src/data.json', root))) {
 						writeFileSync(new URL('out/data.json', root), readFileSync(new URL('src/data.json', root)));
 					}
 					if (existsSync(new URL('.build/late', root))) {
-						writeFileSync(new URL('src/main.ts', root), 'export const value: number = 3;\\n');
+						writeFileSync(new URL('src/bootstrap-fork.ts', root), 'export const value: number = 3;\\n');
 					}
 				`);
 			runGit(repoRoot, ['add', '.']);
@@ -290,7 +290,7 @@ suite('build-fast orchestration', () => {
 			await capture();
 			await runBuildFast(repoRoot, false, true);
 			await capture();
-			await write(repoRoot, 'src/main.ts', 'export const value: number = 2;\n');
+			await write(repoRoot, 'src/bootstrap-fork.ts', 'export const value: number = 2;\n');
 			await fs.promises.rm(path.join(repoRoot, 'src/data.json'));
 			await runBuildFast(repoRoot, false, true);
 			assert.deepStrictEqual({

@@ -229,10 +229,7 @@ function scanBuiltinExtensions(extensionsRoot: string): Array<IScannedBuiltinExt
 				readmePath: readme ? path.join(extensionFolder, readme) : undefined,
 				changelogPath: changelog ? path.join(extensionFolder, changelog) : undefined,
 			});
-		} catch (e) {
-			if (required) {
-				throw new Error(`Unable to scan local extension ${extensionFolder}`, { cause: e });
-			}
+		} catch {
 			// Skip invalid extensions
 		}
 	}
