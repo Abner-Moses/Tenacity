@@ -6,21 +6,25 @@ each). The plan itself lives in `docs/ROADMAP.md`; don't duplicate it here.
 
 ## Now
 
-- Updated: 2026-12-26 by Claude (Opus lead).
-- Branch / last green commit: `claude/6.2-python` (tip after this docs commit; pushed). It stacks `claude/3.10-windows` (Levels 3-4) → `claude/5.1-webviews` → 6.2 Python, 7.1 updater, 3.6 keychain → 8.1-8.3 packaging (merged today from `claude/8.3-ci`). The main line `claude/great-johnson-yfcc6q` gets it all only after the owner's hand checks (merge order: 3.10, 5.1, then this branch).
-- Current items:
-  - 6.2 Python app check: DONE. ruff and ty servers run, `vscode.python` activates (`workspaceContains:**/*.py`), 0 errors in app and exthost logs. Not checked by script: pytest discovery and ty's diagnostic in the editor (HAND-CHECKS B1).
-  - 8.1/8.2: DONE and senior-reviewed. Build: `pnpm run compile`, `node scripts/fetch-node.mjs`, `node scripts/fetch-python-tools.mjs`, `node scripts/stage-resources.mjs`, `node scripts/bundle-macos.mjs` → `target/release/bundle/macos/Tenacity OSS.app` (785 MB, 771 symlinks, 0 broken) and `.../dmg/Tenacity OSS.dmg` (369 MB). The release app opens a folder and runs ptyHost, shared process and extension host on `Contents/Resources/node/bin/node`; 0 `[error]` log lines. W70 (Tauri drops symlinks → ditto + hdiutil), W71 (unbundled workbench), W72 (devtools debug-only). Review fixes: streamed build output, `--locked`, release never falls back to the checkout path, per-event CI concurrency.
-  - 8.3: CI `dmg` job written (workflow_dispatch and `v*` tags only; tag pushes skip the rust job). Never run on GitHub.
-- Gate results: on 4164910e (tester, one after another): typecheck 0; layers OK; compile OK; test-node 10,334 / 0; cargo test 131 / 0. After the packaging merge (no TS changes): cargo test 131 / 0, clippy 0 warnings.
+- Updated: 2026-12-26 by Claude (Opus 5.6 lead).
+- Branch: `claude/6.2-python` (tip after this docs commit; pushed). It stacks `claude/3.10-windows` → `claude/5.1-webviews` → 6.2 / 7.1 / 3.6 → 8.x packaging → this round. The main line `claude/great-johnson-yfcc6q` gets it only after the owner's hand checks.
+- Done this round:
+  - Electron is gone: `electron-main` sources, packaging, pipelines, Electron types and headers, 7 native addons, and the test suites that drove Electron or the removed server build. `package.json#nativeBuild` targets plain Node (W16).
+  - Last AI leftovers: `platform/otel`, chat settings, chat/voice signals, TypeScript Copilot fixes. `http.electronFetch` removed (turning it on broke every extension `fetch`).
+  - Release hygiene: no build-machine paths in the bundle (W73), `CONTRIBUTING.md`, `SECURITY.md`.
+  - Security review (0 critical, 0 high in our code; 3 medium and 3 of 4 low fixed): Select Interpreter needs workspace trust; frames may only open our two `vscode-file` pages (W57); CI tools pinned; webview server also holds the IPv6 port; the Keychain key is never overwritten.
+- Gate results, on a clean `pnpm install --frozen-lockfile`: typecheck 0; layers OK; compile OK; test-node 10,279 / 0 (55 fewer than before: tests of removed code); cargo test 117 + 16 / 0; clippy 0 warnings. Release build: .app 702 MB, dmg 336 MB, 0 home paths, 0 broken links; the app starts with pty host, shared process and extension host.
+- Next task (owner): `docs/HAND-CHECKS.md`, parts A and B on this branch, part C on the dmg. A4 matters most: this round tightened which pages frames may open.
 - Next task (agents):
-  1. Run the CI `dmg` job once (needs the branch pushed and the owner's OK to spend macOS minutes: about 30-60 min at 10x). If `cargo install tauri-cli` makes it slow, switch to a prebuilt tauri-cli.
-  2. Open-source cleanup before publishing (not blocking): the release binary carries ~440 `~/.cargo/registry/src` panic paths with the builder's username (fix: `--remap-path-prefix` or `trim-paths` in the release profile); 18 compiled files in `out/` carry `//# sourceURL=file:///Users/...` comments. CI builds show the runner's path, so releases from CI are fine.
-  3. W71 side effect: the release app shares the `tenacity-oss-dev` user-data folder with debug builds; fix when a gulp bundle step exists or give release its own name.
-- Next task (owner): `docs/HAND-CHECKS.md` part A and B on `claude/6.2-python`; part C on the dmg (`target/release/bundle/dmg/` in the `8.2-bundle` worktree, or the CI artifact): includes `open "tenacity://file/<path>"` reaching the release app (not confirmed by script: the confirm dialog isn't visible to agents).
+  1. Check the CI `dmg` job. Its first run failed because a leftover telemetry package downloaded ripgrep from GitHub's API (403); the package is removed.
+  2. After the hand checks pass: merge into the main line, prune merged branches and worktrees.
+- Known and accepted:
+  - `pnpm audit`: 2 high in `domutils` (through `node-html-parser`). Not reachable: it passes its own adapter to `css-select`, and the fixed version is an ES-module major.
+  - `capabilities/workbench.json` still grants `core:default`; try dropping it with a hand check of the app.
+  - `pnpm run test-build-scripts`: 3 old failures (two import removed `.github` files, one `/private/var` path mismatch). `treeSitterTokenizationFeature.test.ts` can't run (STRIPPED group 4).
+  - Running a release app from a new location refuses the old cached `seti.woff` path once at startup.
 - Unreviewed [codex] commits: none.
-- Open questions: none.
-- Noticed: the release app has no `[renderer]` console lines (debug-only, W28), so release renderer errors are only visible in the logs folder.
+- Open questions (owner): is the public repository intended now? Turn on private vulnerability reporting in the GitHub settings, which `SECURITY.md` relies on.
 
 Earlier notes (2026-12-16/17, kept for reference; the block above is current):
 - Noticed: running from a worktree, `seti.woff` is refused (its path points into the main checkout, outside allowed roots); not a 5.1 issue. `pnpm run test-node -- --grep` does not filter (mocha `--delay`).
