@@ -224,7 +224,7 @@ suite('AccountsActivityActionViewItem - account tiers', () => {
 				signOut() { },
 			},
 			configurationService: {
-				getValue: (key: string) => key === 'chat.disableAIFeatures' ? false : true,
+				getValue: () => true,
 			},
 			addAccountsFromProvider: async () => { },
 		};
