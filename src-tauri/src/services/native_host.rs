@@ -330,8 +330,12 @@ impl NativeHost {
 				Json::Null
 			}
 			"openDevTools" | "toggleDevTools" => {
-				let w = window()?;
-				if command == "toggleDevTools" && w.is_devtools_open() { w.close_devtools() } else { w.open_devtools() }
+				// shortcut: devtools exist only in debug builds (Tauri's `devtools` feature uses a private macOS API); release is a no-op.
+				#[cfg(debug_assertions)]
+				{
+					let w = window()?;
+					if command == "toggleDevTools" && w.is_devtools_open() { w.close_devtools() } else { w.open_devtools() }
+				}
 				Json::Null
 			}
 			// shortcut: no-ops until the feature behind them is ported (custom title bar controls,
