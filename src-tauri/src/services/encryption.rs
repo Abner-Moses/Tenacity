@@ -10,7 +10,8 @@ use aes_gcm::{Aes256Gcm, Nonce};
 use base64::Engine;
 use base64::engine::general_purpose::STANDARD;
 use futures::future::{BoxFuture, FutureExt};
-use security_framework::passwords::{get_generic_password, set_generic_password};
+use security_framework::os::macos::keychain::SecKeychain;
+use security_framework::passwords::get_generic_password;
 use security_framework::random::SecRandom;
 use vscode_ipc::{CallError, EventStream, ServerChannel, Value};
 
@@ -22,6 +23,8 @@ const NONCE_LEN: usize = 12;
 const KEY_LEN: usize = 32;
 // errSecItemNotFound
 const NOT_FOUND: i32 = -25300;
+/// `errSecDuplicateItem`
+const DUPLICATE_ITEM: i32 = -25299;
 
 fn random<const N: usize>() -> Result<[u8; N], String> {
 	let mut bytes = [0u8; N];
@@ -35,8 +38,11 @@ fn keychain_key() -> Result<[u8; KEY_LEN], String> {
 		Ok(bytes) => bytes.try_into().map_err(|_| "Keychain key has the wrong length".to_owned()),
 		Err(e) if e.code() == NOT_FOUND => {
 			let key = random::<KEY_LEN>()?;
-			set_generic_password(SERVICE, ACCOUNT, &key).map_err(|e| format!("Keychain: {e}"))?;
-			// Read back: whatever the Keychain holds is the key (another process may have won).
+			// Add only, never overwrite: another process may have stored its key first, and then that one is the key.
+			match SecKeychain::default().and_then(|k| k.add_generic_password(SERVICE, ACCOUNT, &key)) {
+				Err(e) if e.code() != DUPLICATE_ITEM => return Err(format!("Keychain: {e}")),
+				_ => {}
+			}
 			get_generic_password(SERVICE, ACCOUNT).map_err(|e| format!("Keychain: {e}"))?.try_into().map_err(|_| "Keychain key has the wrong length".to_owned())
 		}
 		Err(e) => Err(format!("Keychain: {e}")),

@@ -2,8 +2,8 @@
 //! custom schemes. Port of `webviewProtocolProvider.ts`: serves three files of `pre/`, nothing else.
 //! Guarded by an unguessable URL token and an exact `Host` check (blocks DNS rebinding).
 
-use std::io::{Read, Write};
-use std::net::{Ipv4Addr, TcpListener, TcpStream};
+use std::io::{ErrorKind, Read, Write};
+use std::net::{Ipv4Addr, Ipv6Addr, TcpListener, TcpStream};
 use std::path::Path;
 use std::time::{Duration, Instant};
 
@@ -14,20 +14,37 @@ const HASH_LEN: usize = 52;
 /// Total time allowed to receive one request head, so a trickling client can't hold a thread.
 const HEAD_DEADLINE: Duration = Duration::from_secs(10);
 
-/// Binds `127.0.0.1:0` and serves in the background; returns the port and the URL token.
-pub fn start(app_root: &Path) -> std::io::Result<(u16, String)> {
-	let listener = TcpListener::bind((Ipv4Addr::LOCALHOST, 0))?;
-	let port = listener.local_addr()?.port();
-	let token = uuid::Uuid::new_v4().simple().to_string();
-	let (dir, t) = (app_root.join(PRE), token.clone());
-	std::thread::spawn(move || {
-		for stream in listener.incoming().flatten() {
-			let (dir, t) = (dir.clone(), t.clone());
-			std::thread::spawn(move || {
-				let _ = handle(stream, &dir, &t, port);
-			});
+/// Listeners on one free port of `127.0.0.1` and `::1`. `*.localhost` resolves to `::1` first, so leaving that side
+/// unbound would let another local user take it. Only a machine without IPv6 gets the IPv4 one alone.
+fn bind() -> std::io::Result<(u16, Vec<TcpListener>)> {
+	for _ in 0..20 {
+		let v4 = TcpListener::bind((Ipv4Addr::LOCALHOST, 0))?;
+		let port = v4.local_addr()?.port();
+		match TcpListener::bind((Ipv6Addr::LOCALHOST, port)) {
+			Ok(v6) => return Ok((port, vec![v4, v6])),
+			Err(e) if e.kind() == ErrorKind::AddrNotAvailable => return Ok((port, vec![v4])),
+			Err(e) if e.kind() == ErrorKind::AddrInUse => continue,
+			Err(e) => return Err(e),
 		}
-	});
+	}
+	Err(ErrorKind::AddrInUse.into())
+}
+
+/// Binds the loopback addresses and serves in the background; returns the port and the URL token.
+pub fn start(app_root: &Path) -> std::io::Result<(u16, String)> {
+	let (port, listeners) = bind()?;
+	let token = uuid::Uuid::new_v4().simple().to_string();
+	for listener in listeners {
+		let (dir, t) = (app_root.join(PRE), token.clone());
+		std::thread::spawn(move || {
+			for stream in listener.incoming().flatten() {
+				let (dir, t) = (dir.clone(), t.clone());
+				std::thread::spawn(move || {
+					let _ = handle(stream, &dir, &t, port);
+				});
+			}
+		});
+	}
 	Ok((port, token))
 }
 
@@ -136,6 +153,16 @@ mod tests {
 		assert!(req(port, &format!("/{t}/fake.html"), &host).starts_with("HTTP/1.1 200"));
 		let head = get(port, &format!("HEAD /{t}/index.html HTTP/1.1\r\nHost: {host}\r\n\r\n"));
 		assert!(head.starts_with("HTTP/1.1 200") && !head.ends_with("index.html"));
+	}
+
+	#[test]
+	fn holds_the_ipv6_side_too() {
+		if TcpListener::bind((Ipv6Addr::LOCALHOST, 0)).is_err() {
+			return; // no IPv6 on this machine
+		}
+		let (_r, port, ..) = setup();
+		assert!(TcpStream::connect((Ipv6Addr::LOCALHOST, port)).is_ok());
+		assert_eq!(TcpListener::bind((Ipv6Addr::LOCALHOST, port)).unwrap_err().kind(), ErrorKind::AddrInUse);
 	}
 
 	#[test]
