@@ -21,7 +21,6 @@ const PROJECTS = [
 	'worker',
 	'node',
 	'electron-browser',
-	'electron-main',
 	'electron-utility',
 ];
 
