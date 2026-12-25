@@ -6,27 +6,37 @@ each). The plan itself lives in `docs/ROADMAP.md`; don't duplicate it here.
 
 ## Now
 
-- Updated: 2026-12-26 by Claude (Opus 5.6 lead).
-- Branch: `claude/6.2-python` (tip after this docs commit; pushed). It stacks `claude/3.10-windows` → `claude/5.1-webviews` → 6.2 / 7.1 / 3.6 → 8.x packaging → this round. The main line `claude/great-johnson-yfcc6q` gets it only after the owner's hand checks.
-- Done this round:
-  - Electron is gone: `electron-main` sources, packaging, pipelines, Electron types and headers, 7 native addons, and the test suites that drove Electron or the removed server build. `package.json#nativeBuild` targets plain Node (W16).
-  - Last AI leftovers: `platform/otel`, chat settings, chat/voice signals, TypeScript Copilot fixes. `http.electronFetch` removed (turning it on broke every extension `fetch`).
-  - Release hygiene: no build-machine paths in the bundle (W73), `CONTRIBUTING.md`, `SECURITY.md`.
-  - Security review (0 critical, 0 high in our code; 3 medium and 3 of 4 low fixed): Select Interpreter needs workspace trust; frames may only open our two `vscode-file` pages (W57); CI tools pinned; webview server also holds the IPv6 port; the Keychain key is never overwritten.
-- Gate results, on a clean `pnpm install --frozen-lockfile`: typecheck 0; layers OK; compile OK; test-node 10,279 / 0 (55 fewer than before: tests of removed code); cargo test 117 + 16 / 0; clippy 0 warnings. Release build: .app 702 MB, dmg 336 MB, 0 home paths, 0 broken links; the app starts with pty host, shared process and extension host.
-- Next task (owner): `docs/HAND-CHECKS.md`, parts A and B on this branch, part C on the dmg. A4 matters most: this round tightened which pages frames may open.
-- Next task (agents):
-  1. Check the CI `dmg` job. Its first run failed because a leftover telemetry package downloaded ripgrep from GitHub's API (403); the package is removed.
-  2. After the hand checks pass: merge into the main line, prune merged branches and worktrees.
+- Updated: 2026-12-26 by Claude (Opus 5.6 lead). Stopped mid-item at the owner's request.
+- Where to work: the worktree `.claude/worktrees/final` (branch `claude/9-final`; it has a real `node_modules` and the last build in `target/release/bundle/macos/`). Push it with `git push origin claude/9-final:claude/6.2-python`. The main line `claude/great-johnson-yfcc6q` gets it only after the checks pass and the owner agrees.
+- Active work: nobody. The next agent, Claude or Codex, claims the checks (CODEX-ROADMAP Part C). Codex: start from `docs/BRANCHES.md` "Current base", never on Claude's branch.
+- Current item: the GUI checks in `docs/HAND-CHECKS.md`, run with screen control on the built app. Results are on each line there. No code is left half-done.
+- Skills to load first: `ponytail:ponytail`; `computer-use` (the checks); `superpowers:systematic-debugging` (items 1 and 2); `superpowers:verification-before-completion` before calling anything done. Screen control needs the owner's approval again in a new chat: ask for "Tenacity OSS" and full-screen control.
+- Fixed this round:
+  - The app hung at start after a crash, on macOS's "reopen windows" alert (W74).
+  - The app crashed when opened with a file or folder before setup finished (W75).
+  - The Markdown extension didn't start in the built app: `@vscode/hubrpc` and `zod` were devDependencies.
+  - macOS blocked every webview in the built app, because plain HTTP is refused there (W76).
+- Next task, in this order:
+  1. **Cancel in 3-button dialogs (possible data loss; cause not proven).** Clicking Cancel in "Save / Don't Save / Cancel" saved the file, and Cancel in the signature prompt installed the extension. A temporary trace in `show_message_box` (`src-tauri/src/services/native_host.rs`) showed the dialog plugin itself returning `Custom("Save")`, so the TypeScript side and our index mapping are fine. But one prompt also answered "Save" with no click from the agent, at the same moment as an input event on the Mac, so someone using the keyboard may explain some of it. Repeat it with nobody at the Mac, clicking Cancel by its accessibility element (`app_click` with `element_index`), then with Escape. If it is real, fix it and add a test; Escape should cancel too (it did nothing in the one try).
+  2. **Webviews are still blank** (Markdown preview, probably the extension README too). `index.html` now loads and its service worker registers and activates, but the inner `fake.html` frame is never requested. Suspect: `workerReady` in `src/vs/workbench/contrib/webview/browser/pre/index.html` (about line 277-295) waits for a `controllerchange` event that never arrives or was missed. Not confirmed; check `navigator.serviceWorker.controller` in Safari's Web Inspector on a debug build first.
+  3. **Extension installs fail signature verification**: `@vscode/vsce-sign` isn't installed, so nothing can verify. It fails closed; keep it so until the owner decides (see the open question).
+  4. Run the `NOT RUN` lines in HAND-CHECKS. B1 needs a `main.py` in `~/tc/py`. The scratch folders `~/tc/a`, `~/tc/b` and `~/tc/py` exist.
+  5. Rerun the CI `dmg` workflow by hand. The last run was cancelled because GitHub had no macOS runner free, not by a build error.
+  6. When all checks pass: ask the owner about the merge into the main line, then prune merged branches and worktrees.
+- Small things seen, not looked into: the log line `Unexpected response MIME type. Expected 'application/wasm'` (highlighting works); the Welcome page still shows "Connect to…"; the Extensions view says "Marketplace"; `vscode:disconnect` is logged as an unported channel on reload.
+- Gate results (2026-12-26, with this round's fixes): typecheck 0; layers OK; compile OK; test-node 10,279 / 0; cargo test 118 + 16 / 0. The start, open-event and transport fixes were also checked in the built app.
 - Known and accepted:
   - `pnpm audit`: 2 high in `domutils` (through `node-html-parser`). Not reachable: it passes its own adapter to `css-select`, and the fixed version is an ES-module major.
-  - `capabilities/workbench.json` still grants `core:default`; try dropping it with a hand check of the app.
+  - `capabilities/workbench.json` still grants `core:default`; try dropping it with a check of the app.
   - `pnpm run test-build-scripts`: 3 old failures (two import removed `.github` files, one `/private/var` path mismatch). `treeSitterTokenizationFeature.test.ts` can't run (STRIPPED group 4).
   - Running a release app from a new location refuses the old cached `seti.woff` path once at startup.
 - Unreviewed [codex] commits: none.
-- Open questions (owner): is the public repository intended now? Turn on private vulnerability reporting in the GitHub settings, which `SECURITY.md` relies on.
+- Open questions (owner):
+  - Extension signatures: add real Open VSX signature checking (recommended; a new dependency such as `node-ovsx-sign`, or a small check with `node:crypto`), or turn the check off by default?
+  - Is the public repository intended now? Turn on private vulnerability reporting in the GitHub settings, which `SECURITY.md` relies on.
+  - An Apple Developer ID, for signing and notarization.
 
-Earlier notes (2026-12-16/17, kept for reference; the block above is current):
+Earlier notes (2026-12-16/17, reference only: skip them unless you need the history; the block above is current):
 - Noticed: running from a worktree, `seti.woff` is refused (its path points into the main checkout, outside allowed roots); not a 5.1 issue. `pnpm run test-node -- --grep` does not filter (mocha `--delay`).
 
 - Done and reviewed: 3.10 multiple windows (registry, windows own folders, openWindow, per-window events, quit/close veto across windows); 3.12 storage broadcast between windows; 4.1 Rust MessagePort broker; 4.2a extensionHostStarter channel (not registered yet); 4.3 Node MessagePort shim; 4.4 pty host + localPty bridge; 4.5 file watcher in Rust; the 2026-12-06 review fixes (below).

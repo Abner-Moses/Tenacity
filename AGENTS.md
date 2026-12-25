@@ -11,16 +11,28 @@ Run this protocol to the end. Do not stop to ask whether to proceed.
 1. Read `docs/HANDOFF.md` (where the last agent stopped), then the first unticked item in
    **`docs/CODEX-ROADMAP.md`** (Codex's own task list; never take items from `docs/ROADMAP.md`
    that aren't in it). That item is your task: it names the exact files, the models and the "Done when".
-   **Branches (`docs/BRANCHES.md`, mandatory):** sync `codex/main` with the main line, check the item
+   **Base branch until the main line catches up:** the newest code is on `claude/6.2-python`, not on the
+   main line. Start from it as `docs/BRANCHES.md` "Current base" shows.
+   **Branches (`docs/BRANCHES.md`, mandatory):** check the item
    isn't claimed, claim it as `codex/<item-id>-<slug>`, and work only there. Codex never pushes to `claude/*`.
    Then tag the start: `git tag codex/start/$(date +%Y-%m-%d-%H%M) && git push origin --tags`.
 2. Read `CLAUDE.md` sections "Strip conventions", "How to work here" and "Finishing the strip".
 3. `git status`, `git log --oneline -5`, `git stash list`. If the tree is dirty and HANDOFF doesn't
    explain it, stash it as `wip: unknown` and push it (see Safety rails), then start clean.
+   Status in short: all planned code is written and Electron is out of the tree. What is left are the checks on
+   the running app (`docs/HAND-CHECKS.md`) and the fixes they turn up.
 4. Set up if needed (once per machine):
    `export PATH="/opt/homebrew/opt/node@24/bin:$PATH" ELECTRON_SKIP_BINARY_DOWNLOAD=1 PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD=1`,
    `corepack enable && pnpm install && pnpm run compile`.
-5. Do the task. Then run the gates. Then do the "Before you say done" checklist. Then commit, push,
+5. Work rules that replace Claude's skills (use the skill of the same name if your setup has it):
+   - Every change (`ponytail`): the smallest complete change; delete before you add; one test for new logic.
+   - A bug (`systematic-debugging`): reproduce it, find the cause with evidence, fix the cause once, then
+     repeat the failing step. No guessed fixes.
+   - A check on the running app (`computer-use`): needs screen control. Without it, do the code tasks and
+     leave the check's result line as it is; never write PASS for something you didn't see.
+   - IPC, URL, process or file changes (`security-review`): validate the input and fail closed.
+   - Before "done" (`verification-before-completion`): run the gates and copy the results.
+6. Do the task. Then run the gates. Then do the "Before you say done" checklist. Then commit, push,
    update `docs/HANDOFF.md`, and take the next unticked item. Repeat until the session ends.
 
 ## Model routing and subagents
@@ -118,7 +130,8 @@ Answer each line in HANDOFF.md under the item. "Probably" is not an answer.
 - **Strip means delete.** Never re-create a deleted type, service, constant or file to silence an
   error. No feature flags, no fake stubs. Exceptions are listed in CLAUDE.md "Strip conventions".
 - **Out of scope:** styling, CSS, icons, layout, UI polish, renames, refactors, formatting, new
-  features, dependency upgrades. The work is: delete (strip) and port (Rust channels). Anything else
+  features, dependency upgrades. The work is: delete (strip), port (Rust channels) and fix what a check in
+  `docs/HAND-CHECKS.md` shows broken. Anything else
   noticed goes in HANDOFF.md "Noticed".
 - Never install or download Electron. Never edit `LICENSE.txt` / `ThirdPartyNotices.txt`.
   Never force-push. Never rewrite history. Never `git reset --hard` over uncommitted work.

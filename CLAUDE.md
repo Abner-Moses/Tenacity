@@ -9,6 +9,11 @@ Windows comes later; Linux is out of scope. Mark macOS-only code with a
 ## Resuming work ("continue")
 
 When there is no specific task, pick up the next unfinished item without asking. In order:
+0. Load the skills first: `ponytail:ponytail` always, plus the ones HANDOFF "Now" names for the current
+   item. By kind of work: GUI checks → `computer-use`; a bug → `superpowers:systematic-debugging`;
+   IPC, URL, process or file changes → `security-review`; before saying "done" →
+   `superpowers:verification-before-completion`.
+   Then work in the worktree and branch that HANDOFF "Now" names, not in the folder the chat opened in.
 1. Read `docs/HANDOFF.md` (where the last agent, Claude or Codex, stopped), then the "Current
    state" section below, then `docs/ROADMAP.md`.
    **Review unreviewed `[codex]` commits first** (listed in HANDOFF): `git show --stat <sha>`, then
@@ -24,7 +29,7 @@ When there is no specific task, pick up the next unfinished item without asking.
 7. Before stopping (always, even mid-item): rewrite the "Now" section of `docs/HANDOFF.md`, commit, push.
 
 Codex/GPT agents work from `AGENTS.md` and their own task list `docs/CODEX-ROADMAP.md` (don't
-take an unticked item from that list unless HANDOFF says Codex is not active).
+take an unticked item from that list unless HANDOFF "Active work" says nobody has it).
 Branches: Claude pushes only to `claude/*`, Codex only to `codex/*`; claim an item by pushing
 `claude/<item-id>-<slug>` first, and merge `codex/main` into the main line only after review
 (`docs/BRANCHES.md`, mandatory). For bad agent work at any scale see `docs/RECOVERY.md`. Only Claude
@@ -140,7 +145,7 @@ Read these before changing anything:
 - `docs/AUDIT.md`: what the original codebase does with Electron, in plain terms.
 - `docs/WORKAROUNDS.md`: **every** workaround and extra script. Update it in the same commit as the change.
 - `docs/DECISIONS.md`: project decisions. Don't re-litigate them.
-- `docs/HAND-CHECKS.md`: every check the project owner runs by hand (GUI gates). Add new ones there, nowhere else.
+- `docs/HAND-CHECKS.md`: every check on the running app (GUI gates), with its latest result. Add new ones there, nowhere else.
 - `docs/PYTHON.md`: the Python support design (Ruff + ty).
 
 ## How to work here
@@ -282,8 +287,9 @@ deleted feature leaves a win32/linux-only branch behind, delete that branch too.
 How to add a Rust channel in detail: `src-tauri/src/services/README.md`.
 
 Status as of 2026-12-26: all planned code is written (ROADMAP Levels 1-8) and Electron is out of the tree.
-What is left are the owner's hand checks in `docs/HAND-CHECKS.md` (agents can't run them: scripted keystrokes
-don't reach the webview), then the merge into the main line. The current branch, gate results and next task are
+What is left: finish the checks in `docs/HAND-CHECKS.md` (agents run them with screen control; a few need the
+owner) and fix what fails, then the merge into the main line. Known broken in the built app: webviews are blank,
+extension installs stop at signature verification, and Cancel in 3-button dialogs is suspect. The current branch, gate results and next task are
 in `docs/HANDOFF.md` "Now"; the status per step is in `docs/PLAN.md`.
 - Kept on purpose: `IEditSessionIdentityService` (the git extension uses it); `IRemoteAgentService`,
   `platform/remote`, `services/remote`; `platform/github` (the extension API's GitHub bridge uses it).

@@ -6,7 +6,8 @@ developer_instructions = """
 You port exactly one channel named in docs/CODEX-ROADMAP.md. First read the upstream TypeScript client,
 interface and electron-main implementation named there, then src-tauri/src/services/README.md and
 src-tauri/src/services/logger.rs (the pattern). Same channel name, command names, argument and return
-shapes, and error names as upstream. Register in src-tauri/src/ipc.rs -> vscode_hello.
+shapes, and error names as upstream. The electron-main sources are deleted from the tree: read them with
+`git show 9e39aa22:<path>` (the upstream import). Register in src-tauri/src/ipc.rs -> vscode_hello.
 Write the smallest code that matches upstream. One unit test per non-trivial function; do not add extra
 tests, options, abstractions, logging or defensive layers nobody asked for. Any deliberate difference from
 upstream gets a `// shortcut: <limit>, <when to upgrade>` comment and a docs/WORKAROUNDS.md row.

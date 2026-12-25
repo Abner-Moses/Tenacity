@@ -16,7 +16,7 @@ runs; **delegate** = a subagent from `.codex/agents/`. Split each item over seve
 
 ## Part A: finish the strip (ROADMAP 1.4–1.5)
 
-**Part A is done (by Claude, 2026-12-05).** Part B is done too, so Codex has no open item; new ones come from Claude or the project lead.
+**Part A is done (by Claude, 2026-12-05).** Part B is done too. **Codex's open items are in Part C.**
 
 - [x] (done by Claude, 2026-12-05, 9b1cab4b) **C1 = ROADMAP 1.4a Telemetry and experiments.** Driver: gpt-6.2-sol. Delegate the ~10
   mechanical typecheck fixes to `strip-fixer` (gpt-6.1-terra), one file group per subagent.
@@ -69,6 +69,26 @@ argument and return shapes, error names. One unit test per non-trivial function.
   TISCopyCurrentKeyboardLayoutInputSource when non-US users report wrong shortcuts` + a WORKAROUNDS row.
   Done when: `getKeyboardLayoutData` returns `{ keyboardLayoutInfo, keyboardMapping }` in upstream's
   shape (unit test on the shape); `onDidChangeKeyboardLayout` is a valid event that never fires.
+
+## Part C: the checks on the running app (open since 2026-12-26)
+
+Shared with Claude: whoever continues first claims the whole part (`codex/C10-gui-checks`, or Claude's
+branch in HANDOFF "Now"), and the other agent takes nothing from it. Base branch: `docs/BRANCHES.md`
+"Current base". The evidence so far and the suspected causes are in HANDOFF "Now", "Next task"; read that
+first. Driver: gpt-6.2-sol; `scout` before each fix, `reviewer` after it.
+
+- [ ] **C10 Cancel in 3-button dialogs** (HANDOFF next task 1). Files: `src-tauri/src/services/native_host.rs`
+  (`show_message_box`, `message_buttons`, `answer_index`). Needs screen control to reproduce.
+  Done when: Cancel and Escape in the save prompt leave the file unsaved and the tab open, or the bug is shown
+  not to exist (the steps are written in HANDOFF); gates green.
+- [ ] **C11 Blank webviews** (HANDOFF next task 2). File:
+  `src/vs/workbench/contrib/webview/browser/pre/index.html` (`workerReady`, about line 265-305). Changing its
+  inline script means updating the script hash in that file's CSP, if it has one. Don't widen the CSP or the
+  navigation guard. Done when: HAND-CHECKS A4.1 and A4.2 pass in the built app; gates green.
+- [ ] **C12 The `NOT RUN` and `PARTLY` lines in `docs/HAND-CHECKS.md`.** Needs screen control. Write the result
+  on each line; each FAIL becomes a fix. Done when: only `OWNER` lines are left without a PASS.
+
+Not for Codex or Claude until the owner answers: extension signature checking (HANDOFF "Open questions").
 
 ## Adding items
 

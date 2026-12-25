@@ -4,8 +4,8 @@ Tenacity OSS: the VS Code workbench, stripped to the essentials, on Tauri with a
 process. macOS first. Work in **tracer bullets**: get one thin path working end to end, then widen
 it. Every step ends green (its gate passes) and is committed.
 
-**Overall (2026-12-26): all code is written. Steps marked ◐ wait only for the owner's hand checks
-(`docs/HAND-CHECKS.md`); signing and notarization also need an Apple Developer ID.**
+**Overall (2026-12-26): all code is written. Steps marked ◐ wait for the checks on the running app
+and the fixes they turn up (`docs/HAND-CHECKS.md`, HANDOFF "Now"); signing and notarization also need an Apple Developer ID.**
 
 Status key: ✅ done · ◐ partly done · ☐ not started
 
