@@ -2,6 +2,7 @@
 //! shortcut: macOS only, the event is `RunEvent::Opened`.
 
 use std::path::{Path, PathBuf};
+use std::sync::Mutex;
 
 use tauri::{AppHandle, Manager, Url};
 
@@ -19,6 +20,35 @@ fn classify(path: &Path) -> Kind {
 	if path.is_dir() || path.extension().is_some_and(|e| e == "code-workspace") { Kind::Workspace } else { Kind::File }
 }
 
+/// Open events that arrived before `setup` ran: macOS can deliver them ahead of tao's `Ready`, when neither the
+/// startup window nor the state it needs exists. `None` once `setup` has taken them.
+pub struct Early(Mutex<Option<Vec<Url>>>);
+
+impl Default for Early {
+	fn default() -> Self {
+		Self(Mutex::new(Some(Vec::new())))
+	}
+}
+
+impl Early {
+	/// Keeps the URLs when setup is still to come; `false` means: open them now.
+	fn hold(&self, urls: &[Url]) -> bool {
+		self.0.lock().unwrap().as_mut().map(|held| held.extend_from_slice(urls)).is_some()
+	}
+
+	fn release(&self) -> Vec<Url> {
+		self.0.lock().unwrap().take().unwrap_or_default()
+	}
+}
+
+/// Called at the end of `setup`: opens what arrived before it.
+pub fn setup_done(app: &AppHandle) {
+	let urls = app.state::<Early>().release();
+	if !urls.is_empty() {
+		open_urls(app, &urls);
+	}
+}
+
 /// `file:` URLs only; `tenacity://` goes to `services/url.rs`.
 fn file_paths(urls: &[Url]) -> Vec<PathBuf> {
 	urls.iter().filter(|u| u.scheme() == "file").filter_map(|u| u.to_file_path().ok()).collect()
@@ -26,8 +56,10 @@ fn file_paths(urls: &[Url]) -> Vec<PathBuf> {
 
 /// Like upstream, each folder opens in a new window (or focuses the window that has it open) and files open
 /// in the focused window. On a cold start the first folder goes to the startup window if it is still empty.
-/// shortcut: files dropped on a cold start, before the workbench connected, are lost.
 pub fn open_urls(app: &AppHandle, urls: &[Url]) {
+	if app.state::<Early>().hold(urls) {
+		return;
+	}
 	let product_scheme = app.state::<Main>().product["urlProtocol"].as_str().unwrap_or("tenacity").to_owned();
 	crate::services::url::handle(app, urls.iter().filter(|u| u.scheme() == product_scheme).cloned());
 	let (folders, files): (Vec<_>, Vec<_>) = file_paths(urls).into_iter().partition(|p| classify(p) == Kind::Workspace);
@@ -46,7 +78,7 @@ pub fn open_urls(app: &AppHandle, urls: &[Url]) {
 		}
 	}
 	if !files.is_empty() {
-		windows.send_focused(&crate::services::native_host::open_files_event(&files));
+		windows.open_files(files.iter().map(|p| crate::window_config::path_to_open(p, None)).collect());
 	}
 }
 
@@ -62,6 +94,16 @@ mod tests {
 		assert_eq!(classify(Path::new("/nope/a.code-workspace")), Kind::Workspace);
 		assert_eq!(classify(Path::new("/nope/a.rs")), Kind::File);
 		std::fs::remove_dir_all(dir).unwrap();
+	}
+
+	#[test]
+	fn holds_urls_until_setup() {
+		let early = Early::default();
+		let url = [Url::parse("file:///tmp/a").unwrap()];
+		assert!(early.hold(&url));
+		assert_eq!(early.release(), url);
+		assert!(!early.hold(&url));
+		assert!(early.release().is_empty());
 	}
 
 	#[test]

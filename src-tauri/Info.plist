@@ -13,5 +13,19 @@
 			</array>
 		</dict>
 	</array>
+	<!-- Webviews load from http://<id>.localhost (W14). App Transport Security blocks plain HTTP in a bundled app; this opens it for localhost only. -->
+	<key>NSAppTransportSecurity</key>
+	<dict>
+		<key>NSExceptionDomains</key>
+		<dict>
+			<key>localhost</key>
+			<dict>
+				<key>NSExceptionAllowsInsecureHTTPLoads</key>
+				<true/>
+				<key>NSIncludesSubdomains</key>
+				<true/>
+			</dict>
+		</dict>
+	</dict>
 </dict>
 </plist>

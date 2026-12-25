@@ -151,6 +151,8 @@ pub fn run() {
 		// the Node processes it starts know they run out of sources.
 		unsafe { std::env::set_var("VSCODE_DEV", "1") };
 	}
+	#[cfg(target_os = "macos")]
+	ignore_saved_windows();
 	let root = app_root();
 	let main = window_config::Main::new(root.clone()).expect("user data folder is writable");
 	let launch = window_config::parse_args(std::env::args().skip(1)).expect("current folder is readable");
@@ -189,6 +191,7 @@ pub fn run() {
 		.invoke_handler(tauri::generate_handler![ipc::vscode_hello, ipc::vscode_message, ipc::vscode_invoke, ipc::vscode_send, services::message_port::vscode_port_open, services::message_port::vscode_port_send])
 		.manage(services::lifecycle::Lifecycle::default())
 		.manage(services::url::Urls::default())
+		.manage(services::open_files::Early::default())
 		.on_window_event(|window, event| {
 			match event {
 				tauri::WindowEvent::CloseRequested { api, .. } => services::lifecycle::on_close_requested(window.app_handle(), window.label(), api),
@@ -211,6 +214,7 @@ pub fn run() {
 			app.manage(services::update::Channel::new(app.handle().clone(), &app.state::<window_config::Main>().product));
 			app.on_menu_event(|app, event| app.state::<std::sync::Arc<services::menubar::Menubar>>().on_click(event.id().as_ref()));
 			open_window_with(app.handle(), launch.folder.clone(), launch.ipaths())?;
+			services::open_files::setup_done(app.handle());
 			let handle = app.handle().clone();
 			if let Some(listener) = listener {
 				launch::serve(listener, move |launch| {
@@ -240,6 +244,24 @@ pub fn run() {
 				services::lifecycle::on_exit_requested(app, code, &api);
 			}
 		});
+}
+
+/// The workbench restores its own windows. Without this, the start after a crash or force quit stops at AppKit's
+/// "unexpectedly quit while reopening windows" alert, before `setup` runs and any window exists.
+/// `registerDefaults:` lasts for this run only; a value the user sets themselves still wins.
+// shortcut: macOS only, AppKit window restoration.
+#[cfg(target_os = "macos")]
+fn ignore_saved_windows() {
+	use objc2::runtime::{AnyObject, Bool};
+	use objc2::{class, msg_send};
+	// SAFETY: plain Foundation calls with the documented signatures; the key is a NUL-terminated literal.
+	unsafe {
+		let key: *mut AnyObject = msg_send![class!(NSString), stringWithUTF8String: c"ApplePersistenceIgnoreState".as_ptr()];
+		let yes: *mut AnyObject = msg_send![class!(NSNumber), numberWithBool: Bool::YES];
+		let values: *mut AnyObject = msg_send![class!(NSDictionary), dictionaryWithObject: yes, forKey: key];
+		let defaults: *mut AnyObject = msg_send![class!(NSUserDefaults), standardUserDefaults];
+		let _: () = msg_send![defaults, registerDefaults: values];
+	}
 }
 
 /// Dock Quit, logout, shutdown and AppleScript `quit` go through `-[NSApp terminate:]`. tao's delegate

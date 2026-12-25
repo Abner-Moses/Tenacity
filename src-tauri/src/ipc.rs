@@ -96,6 +96,19 @@ impl Windows {
 		self.0.lock().unwrap().by_label.get_mut(label).map(|w| std::mem::take(&mut w.files)).unwrap_or_default()
 	}
 
+	/// Opens files in the focused window: an event once its workbench listens, else with its startup files.
+	/// shortcut: files that arrive between the window's `vscode:windowConfig` and its `vscode:hello` are lost.
+	pub fn open_files(&self, files: Vec<serde_json::Value>) {
+		if self.connected() {
+			return self.send_focused(&crate::services::native_host::ipaths_event(files));
+		}
+		if let Some(label) = self.focused()
+			&& let Some(w) = self.0.lock().unwrap().by_label.get_mut(&label)
+		{
+			w.files.extend(files);
+		}
+	}
+
 	pub fn set_folder(&self, label: &str, folder: Option<PathBuf>) {
 		if let Some(w) = self.0.lock().unwrap().by_label.get_mut(label) {
 			w.folder = folder;
