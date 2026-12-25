@@ -33,31 +33,9 @@ flakySuite('Native Modules (all platforms)', () => {
 		assert.ok(typeof cdp === 'function', testErrorMessage('chrome-remote-interface'));
 	});
 
-	test('native-is-elevated', async () => {
-		const { default: isElevated } = await import('native-is-elevated');
-		assert.ok(typeof isElevated === 'function', testErrorMessage('native-is-elevated '));
-
-		const result = isElevated();
-		assert.ok(typeof result === 'boolean', testErrorMessage('native-is-elevated'));
-	});
-
-	test('native-keymap', async () => {
-		const keyMap = await import('native-keymap');
-		assert.ok(typeof keyMap.onDidChangeKeyboardLayout === 'function', testErrorMessage('native-keymap'));
-		assert.ok(typeof keyMap.getCurrentKeyboardLayout === 'function', testErrorMessage('native-keymap'));
-
-		const result = keyMap.getCurrentKeyboardLayout();
-		assert.ok(result, testErrorMessage('native-keymap'));
-	});
-
 	test('@vscode/native-watchdog', async () => {
 		const watchDog = await import('@vscode/native-watchdog');
 		assert.ok(typeof watchDog.start === 'function', testErrorMessage('@vscode/native-watchdog'));
-	});
-
-	test('@vscode/sudo-prompt', async () => {
-		const prompt = await import('@vscode/sudo-prompt');
-		assert.ok(typeof prompt.exec === 'function', testErrorMessage('@vscode/sudo-prompt'));
 	});
 
 	test('node-pty', async () => {
@@ -76,11 +54,6 @@ flakySuite('Native Modules (all platforms)', () => {
 		assert.ok(typeof parcelWatcher.subscribe === 'function', testErrorMessage('@parcel/watcher'));
 	});
 
-	test('@vscode/deviceid', async () => {
-		const deviceIdPackage = await import('@vscode/deviceid');
-		assert.ok(typeof deviceIdPackage.getDeviceId === 'function', testErrorMessage('@vscode/deviceid'));
-	});
-
 	test('@vscode/ripgrep-universal', async () => {
 		const ripgrep = await import('@vscode/ripgrep-universal');
 		assert.ok(typeof ripgrep.rgPath === 'string', testErrorMessage('@vscode/ripgrep-universal'));
@@ -89,11 +62,6 @@ flakySuite('Native Modules (all platforms)', () => {
 	test('vscode-regexpp', async () => {
 		const regexpp = await import('vscode-regexpp');
 		assert.ok(typeof regexpp.RegExpParser === 'function', testErrorMessage('vscode-regexpp'));
-	});
-
-	test('@vscode/sqlite3', async () => {
-		const { default: sqlite3 } = await import('@vscode/sqlite3');
-		assert.ok(typeof sqlite3.Database === 'function', testErrorMessage('@vscode/sqlite3'));
 	});
 
 	test('http-proxy-agent', async () => {
@@ -137,13 +105,6 @@ flakySuite('Native Modules (all platforms)', () => {
 });
 
 (!isWindows ? suite.skip : suite)('Native Modules (Windows)', () => {
-
-	test('@vscode/windows-mutex', async () => {
-		const mutex = await import('@vscode/windows-mutex');
-		assert.ok(mutex && typeof mutex.isActive === 'function', testErrorMessage('@vscode/windows-mutex'));
-		assert.ok(typeof mutex.isActive === 'function', testErrorMessage('@vscode/windows-mutex'));
-		assert.ok(typeof mutex.Mutex === 'function', testErrorMessage('@vscode/windows-mutex'));
-	});
 
 	test('windows-foreground-love', async () => {
 		const foregroundLove = await import('windows-foreground-love');

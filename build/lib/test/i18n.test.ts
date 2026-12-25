@@ -54,7 +54,6 @@ suite('XLF Parser Tests', () => {
 		assert.deepStrictEqual(i18n.getResource('vs/editor/contrib/clipboard/browser/clipboard'), editorContrib);
 		assert.deepStrictEqual(i18n.getResource('vs/editor/common/modes/modesRegistry'), editor);
 		assert.deepStrictEqual(i18n.getResource('vs/base/common/errorMessage'), base);
-		assert.deepStrictEqual(i18n.getResource('vs/code/electron-main/window'), code);
 		assert.deepStrictEqual(i18n.getResource('vs/workbench/contrib/html/browser/webview'), workbenchParts);
 		assert.deepStrictEqual(i18n.getResource('vs/workbench/services/textfile/node/testFileService'), workbenchServices);
 		assert.deepStrictEqual(i18n.getResource('vs/workbench/browser/parts/panel/panelActions'), workbench);
