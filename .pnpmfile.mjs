@@ -13,8 +13,8 @@ import { createNativeBuildHooks } from './build/npm/pnpm/nativeBuildEnv.ts';
 const upstream = createNativeBuildHooks(import.meta.dirname, { exportFrozenLockfileOfCi: true });
 
 // Tenacity: native addons run in plain Node (.nvmrc), not Electron (docs/WORKAROUNDS.md W16).
-// shortcut: package.json#nativeBuild stays "electron" because build/lib/electron.ts still reads it;
-// set it to node and drop this override once the Electron build scripts are stripped.
+// shortcut: package.json#nativeBuild stays "electron" (preinstall headers and electron.d.ts types read it);
+// set it to node and drop this override once electron-main and its types are gone.
 export const hooks = {
 	updateConfig: config => {
 		const result = upstream.updateConfig(config);
