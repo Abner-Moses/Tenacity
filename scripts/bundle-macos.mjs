@@ -1,0 +1,39 @@
+// Builds `Tenacity OSS.app` and the .dmg: `cargo tauri build --bundles app`, then copies .build/stage/{app,node,tools}
+// into Contents/Resources with `ditto` (keeps symlinks) and makes the .dmg with hdiutil. Run stage-resources.mjs first.
+// Why not tauri's `bundle.resources` / `--bundles dmg`: the bundler drops every symlink, which breaks pnpm's node_modules.
+// shortcut: macOS only, unsigned (ad-hoc), host arch.
+import { execFile } from 'node:child_process';
+import { existsSync } from 'node:fs';
+import { mkdir, mkdtemp, rm, symlink } from 'node:fs/promises';
+import { dirname, join } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { promisify } from 'node:util';
+
+const run = promisify(execFile);
+const root = join(dirname(fileURLToPath(import.meta.url)), '..');
+const stage = join(root, '.build/stage');
+if (!existsSync(join(stage, 'app'))) {
+	console.error('missing .build/stage: run scripts/stage-resources.mjs first');
+	process.exit(1);
+}
+await run('cargo', ['tauri', 'build', '--bundles', 'app'], { cwd: root, maxBuffer: 1 << 26 });
+const out = join(root, 'target/release/bundle');
+const appDir = join(out, 'macos/Tenacity OSS.app');
+// shortcut: Tauri's bundler drops symlinks, so resources are copied after the build; signing must run after this copy (codesign the whole .app last) once signing is added (8.3).
+for (const d of ['app', 'node', 'tools']) {
+	await rm(join(appDir, 'Contents/Resources', d), { recursive: true, force: true });
+	await run('ditto', [join(stage, d), join(appDir, 'Contents/Resources', d)]);
+}
+// The dmg holds the app and an /Applications link to drag it onto.
+const tmp = await mkdtemp(join(root, '.build/.tmp-dmg-'));
+try {
+	await run('ditto', [appDir, join(tmp, 'Tenacity OSS.app')]);
+	await symlink('/Applications', join(tmp, 'Applications'));
+	await mkdir(join(out, 'dmg'), { recursive: true });
+	const dmg = join(out, 'dmg/Tenacity OSS.dmg');
+	await rm(dmg, { force: true });
+	await run('hdiutil', ['create', '-volname', 'Tenacity OSS', '-srcfolder', tmp, '-format', 'UDZO', '-ov', dmg]);
+	console.log(`built ${appDir}\nbuilt ${dmg}`);
+} finally {
+	await rm(tmp, { recursive: true, force: true });
+}
