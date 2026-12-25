@@ -9,7 +9,6 @@ import * as os from 'os';
 import * as child_process from 'child_process';
 import { separateRoots, distroRoots } from './dirs.ts';
 import { ensureElectronTypes } from './electronTypes.ts';
-import { finishCloudSandbox } from './cloudSandbox.ts';
 import { getNativeBuildEnv, nativeBuildKeys } from './pnpm/nativeBuildEnv.ts';
 import { getPinnedPnpmVersion, getPnpmCommand } from '../lib/pnpm.ts';
 
@@ -242,8 +241,6 @@ async function main() {
 	await runWithConcurrency(parallelTasks, concurrency);
 
 	child_process.execSync('git config pull.rebase merges');
-
-	finishCloudSandbox();
 }
 
 main().catch(err => {
