@@ -20,7 +20,7 @@ const need = p => {
 		process.exit(1);
 	}
 };
-['out/main.js', '.build/node/bin/node', '.build/tools/ruff', '.build/tools/ty'].forEach(need);
+['out/bootstrap-fork.js', '.build/node/bin/node', '.build/tools/ruff', '.build/tools/ty'].forEach(need);
 
 await rm(stage, { recursive: true, force: true });
 await mkdir(app, { recursive: true });
@@ -101,7 +101,7 @@ for (const dir of pkgs) {
 	}
 }
 
-// Not needed at runtime: build-machine paths (pnpm store dir), other platforms' binaries, test fixtures, upstream's Electron entry points.
+// Not needed at runtime: build-machine paths (pnpm store dir), other platforms' binaries, test fixtures, upstream's Electron entry points (stale copies in out/ included).
 const prune = ['node_modules/.modules.yaml', 'node_modules/.pnpm/lock.yaml', 'extensions/node_modules/.pnpm/lock.yaml', 'out/main.js', 'out/mainImpl.js'];
 for (const p of prune) await rm(join(app, p), { force: true });
 for (const d of await readdir(join(app, 'extensions'))) await rm(join(app, 'extensions', d, 'test-workspace'), { recursive: true, force: true });
