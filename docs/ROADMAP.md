@@ -234,14 +234,14 @@ terminal opens the folder. Tick each line there when it passes.
 
 ## Level 8: Packaging (PLAN step 11)
 
-- [ ] 8.1 Write `scripts/stage-resources.mjs` (S3 in `docs/WORKAROUNDS.md`). Stage `out/`, built-in extensions, production `node_modules`,
-  Progress 2026-12-17: written and senior-reviewed; review fixes done on `claude/8.2-bundle`; merges with 8.2.
+- [x] 8.1 (done 2026-12-26, senior-reviewed) Write `scripts/stage-resources.mjs` (S3 in `docs/WORKAROUNDS.md`). Stage `out/`, built-in extensions, production `node_modules`,
   Node 24 and the Ruff/ty binaries.
-- [ ] 8.2 Run `cargo tauri build`. Done when: `Tenacity OSS.app` and a `.dmg` are produced.
+- [x] 8.2 (done 2026-12-26, senior-reviewed: `node scripts/bundle-macos.mjs`, W70-W72; .app 785 MB, dmg 369 MB, release app runs its bundled Node) Run `cargo tauri build`. Done when: `Tenacity OSS.app` and a `.dmg` are produced.
   Then run the 3.8 and 3.9 manual checks on the built .app (`open "tenacity://..."`, drop a file on the Dock icon).
-  Progress 2026-12-17: tauri-cli installed; `cargo tauri build` not run to completion yet (HANDOFF "Next task" 2).
+  The 3.8/3.9 checks are `docs/HAND-CHECKS.md` C.
 - [ ] 8.3 Gate: CI produces a `.dmg` that launches on a clean Mac and passes the Level 3 checklist. Code signing Steps: `docs/HAND-CHECKS.md` C.
   and notarization wait for an Apple Developer ID.
+  Progress 2026-12-26: CI `dmg` job written (`.github/workflows/macos.yml`, runs on workflow_dispatch and `v*` tags only); never run on GitHub yet.
 
 ## Level 9: Branding leftovers (PLAN step 4)
 

@@ -284,7 +284,7 @@ deleted feature leaves a win32/linux-only branch behind, delete that branch too.
 **The prioritized work list is `docs/ROADMAP.md`. Do its lowest unfinished level first.**
 How to add a Rust channel in detail: `src-tauri/src/services/README.md`.
 
-Status as of 2026-12-17 (details per step in `docs/PLAN.md`):
+Status as of 2026-12-26 (details per step in `docs/PLAN.md`):
 - **Done:** steps 1, 2 and 5 (gate 2.9); **step 3 (strip)** and **step 4 (branding)**; all of ROADMAP Level 1;
   step 5.1 (`vscode:windowConfig`, `vscode:fetchShellEnv`); step 5.2 (`logger`, `storage`, `localFilesystem`);
   ROADMAP 2.1-2.7 (2026-12-05): tracer on the stripped workbench, `nativeHost` startup methods
@@ -298,6 +298,7 @@ Status as of 2026-12-17 (details per step in `docs/PLAN.md`):
 - **Level 4 progress (2026-12-16):** all code done and senior-reviewed: 4.1-4.5 (MessagePort broker W50/W63, extension host, shared process W64, pty host W48, file watcher), `externalTerminal`/`extensionhostdebugservice` (W65), CLI file args (W66), and 4.7 language extensions (Python: Ruff + ty from `scripts/fetch-python-tools.mjs`; Rust: rust-analyzer; C/C++: clangd; servers only in trusted workspaces). **Next: the 4.6 hand checks by the project owner**, then Level 5 (webviews: spike done, design in docs/HANDOFF.md). Gates on `05b7ce8e`: typecheck 0, layers OK, compile OK, test-node 10,334 / 0 failing, cargo test 101+16, build and clippy 0 warnings, pnpm audit 0 high (1 moderate, dev-only glob), cargo audit 0 vulnerabilities.
 - **Level 5 progress (2026-12-17):** 5.1 webviews code done and senior-reviewed on `claude/5.1-webviews` (loopback server W14, no-op `webview` channel W67). Next: the 5.2 hand check by the project owner (markdown preview, extension details, release notes).
 - **Levels 5-8 progress (2026-12-17):** 5.1 webviews (W14, W67), 6.2 Python (run file, debugpy, pytest), 7.1/7.2 updater (W68) and 3.6 Keychain (W69) are code-done, senior-reviewed and merged on `claude/6.2-python`, which stacks on `claude/5.1-webviews` and `claude/3.10-windows`. 8.1 staging + review fixes are on `claude/8.2-bundle`; `cargo tauri build` (8.2) and the CI dmg job (8.3) are next. Gates on `claude/6.2-python`: typecheck 0, layers OK, compile OK, test-node 10,334 / 0, cargo test 131 / 0, build and clippy 0 warnings, python extension tests 13/13. Every owner check is in `docs/HAND-CHECKS.md`.
+- **Level 8 progress (2026-12-26):** 8.1/8.2 done on `claude/6.2-python`: `node scripts/bundle-macos.mjs` builds `Tenacity OSS.app` + dmg (W70-W72); 8.3 CI `dmg` job written, not run on GitHub yet; signing waits for a Developer ID.
 - **Review 2026-12-06:** a full Opus review found 73 issues (4 high). All fixes are done, senior-reviewed and merged into `claude/3.10-windows` (2026-12-15), and 3.12 is done with them. A second round (2026-12-15) fixed the known errors, including the 14 old "Extension Gallery Service" failures, and stripped the layout chat part and GitHub connectors. Gates on the merged tree: typecheck 0, layers OK, compile OK, test-node 10,334 passing / **0 failing**, cargo test 86 + 16, build 0 warnings. New error candidates: docs/HANDOFF.md "Now".
 - **Dead-code cleanup done (2026-12-05):** Settings Sync leftovers, 13 built-in extensions,
   Markdown rich-link cards + `linkPresentation` API, policy plumbing + `PolicyConfiguration`, Copilot mission
@@ -357,7 +358,7 @@ Read the log:
   port it if the workbench needs it.
 - To see the window, Safari → Develop → (this Mac) → Tenacity opens the Web Inspector.
 
-**Next up:** see `docs/HANDOFF.md` "Now": the app check on `claude/6.2-python`, then 8.2/8.3 packaging; the owner runs `docs/HAND-CHECKS.md`. The channels now in Rust are the ones registered in
+**Next up:** see `docs/HANDOFF.md` "Now": run the CI `dmg` job once (8.3); the owner runs `docs/HAND-CHECKS.md`. The channels now in Rust are the ones registered in
 `src-tauri/src/ipc.rs` -> `vscode_hello`. Add a missing method when the tracer names it.
 
 ### How a Rust channel is added (pattern to copy)
