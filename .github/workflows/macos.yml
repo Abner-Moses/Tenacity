@@ -3,6 +3,9 @@ name: macOS
 # Private repo: macOS minutes bill at 10x, so only run when the native side changes.
 on:
   push:
+    # Defining tags makes branches opt-in too, so list them. Path filters don't apply to tag pushes.
+    branches: ["**"]
+    tags: ["v*"]
     paths:
       - "src-tauri/**"
       - "crates/**"
@@ -18,6 +21,7 @@ concurrency:
 
 jobs:
   rust:
+    if: github.ref_type != 'tag' # a tag push only builds the dmg
     runs-on: macos-latest
     timeout-minutes: 30
     steps:
@@ -29,3 +33,31 @@ jobs:
         run: cargo test --workspace --locked
       - name: Build app binary
         run: cargo build -p tenacity --locked
+
+  dmg:
+    if: github.event_name == 'workflow_dispatch' || github.ref_type == 'tag'
+    runs-on: macos-latest
+    timeout-minutes: 60
+    env:
+      ELECTRON_SKIP_BINARY_DOWNLOAD: "1"
+      PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD: "1"
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+      - run: corepack enable
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm run compile
+      - run: node scripts/fetch-node.mjs
+      - run: node scripts/fetch-python-tools.mjs
+      - run: node scripts/stage-resources.mjs
+      - uses: Swatinem/rust-cache@v2
+      - run: cargo install tauri-cli --version "^2" --locked
+      # Unsigned: signing and notarization come later (ROADMAP 8.3).
+      - run: cargo tauri build --bundles app,dmg
+      - uses: actions/upload-artifact@v4
+        with:
+          name: tenacity-dmg
+          path: target/release/bundle/dmg/*.dmg
+          if-no-files-found: error
