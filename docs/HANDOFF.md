@@ -16,15 +16,16 @@ each). The plan itself lives in `docs/ROADMAP.md`; don't duplicate it here.
   - The app crashed when opened with a file or folder before setup finished (W75).
   - The Markdown extension didn't start in the built app: `@vscode/hubrpc` and `zod` were devDependencies.
   - macOS blocked every webview in the built app, because plain HTTP is refused there (W76).
+  - Extensions can be installed again: the app checks Open VSX's own signature (W77).
 - Next task, in this order:
   1. **Cancel in 3-button dialogs (possible data loss; cause not proven).** Clicking Cancel in "Save / Don't Save / Cancel" saved the file, and Cancel in the signature prompt installed the extension. A temporary trace in `show_message_box` (`src-tauri/src/services/native_host.rs`) showed the dialog plugin itself returning `Custom("Save")`, so the TypeScript side and our index mapping are fine. But one prompt also answered "Save" with no click from the agent, at the same moment as an input event on the Mac, so someone using the keyboard may explain some of it. Repeat it with nobody at the Mac, clicking Cancel by its accessibility element (`app_click` with `element_index`), then with Escape. If it is real, fix it and add a test; Escape should cancel too (it did nothing in the one try).
   2. **Webviews are still blank** (Markdown preview, probably the extension README too). `index.html` now loads and its service worker registers and activates, but the inner `fake.html` frame is never requested. Suspect: `workerReady` in `src/vs/workbench/contrib/webview/browser/pre/index.html` (about line 277-295) waits for a `controllerchange` event that never arrives or was missed. Not confirmed; check `navigator.serviceWorker.controller` in Safari's Web Inspector on a debug build first.
-  3. **Extension installs fail signature verification**: `@vscode/vsce-sign` isn't installed, so nothing can verify. It fails closed; keep it so until the owner decides (see the open question).
+  3. **Install an extension from the Extensions view** (HAND-CHECKS A3.3). Signature checking is in (W77) and a real install passes through the same installer code from the command line; only the click in the view is unchecked.
   4. Run the `NOT RUN` lines in HAND-CHECKS. B1 needs a `main.py` in `~/tc/py`. The scratch folders `~/tc/a`, `~/tc/b` and `~/tc/py` exist.
   5. Rerun the CI `dmg` workflow by hand. The last run was cancelled because GitHub had no macOS runner free, not by a build error.
   6. When all checks pass: ask the owner about the merge into the main line, then prune merged branches and worktrees.
-- Small things seen, not looked into: the log line `Unexpected response MIME type. Expected 'application/wasm'` (highlighting works); the Welcome page still shows "Connect to…"; the Extensions view says "Marketplace"; `vscode:disconnect` is logged as an unported channel on reload.
-- Gate results (2026-12-26, with this round's fixes): typecheck 0; layers OK; compile OK; test-node 10,279 / 0; cargo test 118 + 16 / 0. The start, open-event and transport fixes were also checked in the built app.
+- Small things seen, not looked into: `out/cli.js` can't find `cliProcessMain.js` in the unbundled app (`src/vs/code/node/cli.ts` line 122-131 picks the bundled path unless `VSCODE_DEV` is set), so CLI commands such as `--install-extension` fail there; the log line `Unexpected response MIME type. Expected 'application/wasm'` (highlighting works); the Welcome page still shows "Connect to…"; the Extensions view says "Marketplace"; `vscode:disconnect` is logged as an unported channel on reload.
+- Gate results (2026-12-26, with this round's fixes): typecheck 0; layers OK; compile OK; test-node 10,280 / 0; cargo test 118 + 16 / 0. The start, open-event and transport fixes were also checked in the built app.
 - Known and accepted:
   - `pnpm audit`: 2 high in `domutils` (through `node-html-parser`). Not reachable: it passes its own adapter to `css-select`, and the fixed version is an ES-module major.
   - `capabilities/workbench.json` still grants `core:default`; try dropping it with a check of the app.
@@ -32,7 +33,6 @@ each). The plan itself lives in `docs/ROADMAP.md`; don't duplicate it here.
   - Running a release app from a new location refuses the old cached `seti.woff` path once at startup.
 - Unreviewed [codex] commits: none.
 - Open questions (owner):
-  - Extension signatures: add real Open VSX signature checking (recommended; a new dependency such as `node-ovsx-sign`, or a small check with `node:crypto`), or turn the check off by default?
   - Is the public repository intended now? Turn on private vulnerability reporting in the GitHub settings, which `SECURITY.md` relies on.
   - An Apple Developer ID, for signing and notarization.
 

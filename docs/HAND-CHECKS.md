@@ -57,7 +57,7 @@ Scratch folders: `mkdir -p ~/tc/a ~/tc/b && printf 'one\ntwo\nthree\n' > ~/tc/a/
 ### A3. Extensions and tools (ROADMAP 4.6)
 1. `cd ~/tc/a && git init`. Remove the folder from Workspaces: Manage Workspace Trust, then `T ~/tc/a`: the trust prompt appears. After Trust: the Source Control view shows git, and in a `.ts` file hover and Go to Definition work (TypeScript). **PARTLY: trust prompt, git changes and Go to Definition work; hover not checked**
 2. Ctrl+` runs a shell and typing echoes. **PASS**
-3. Extensions view: search Open VSX (e.g. "prettier") and install one: it installs and shows as enabled. **FAIL: every install stops at "verify the extension signature" (HANDOFF "Now", item 3)**
+3. Extensions view: search Open VSX (e.g. "prettier") and install one: it installs and shows as enabled. **NOT RUN since the fix (W77): the installer code passes with a real extension and refuses a wrong key; click Install in the view once**
 4. `T -g ~/tc/a/x.txt:2`: the cursor lands on line 2. **NOT RUN**
 5. A `.py` file containing `x: int = "s"`: ty's type error shows in the editor and in Problems. **PASS**
 6. Right-click a folder in the Explorer > Open in External Terminal: Terminal.app opens there. **NOT RUN**

@@ -3,12 +3,13 @@
  *  Licensed under the MIT License. See License.txt in the project root for license information.
  *--------------------------------------------------------------------------------------------*/
 
+import { createPublicKey, verify } from 'crypto';
+import { promises } from 'fs';
 import { getErrorMessage } from '../../../base/common/errors.js';
-import { isDefined } from '../../../base/common/types.js';
+import { buffer } from '../../../base/node/zip.js';
 import { TargetPlatform } from '../../extensions/common/extensions.js';
 import { createDecorator } from '../../instantiation/common/instantiation.js';
-import { ILogService, LogLevel } from '../../log/common/log.js';
-import { ITelemetryService } from '../../telemetry/common/telemetry.js';
+import { ILogService } from '../../log/common/log.js';
 import { ExtensionSignatureVerificationCode } from '../common/extensionManagement.js';
 
 export const IExtensionSignatureVerificationService = createDecorator<IExtensionSignatureVerificationService>('IExtensionSignatureVerificationService');
@@ -34,103 +35,46 @@ export interface IExtensionSignatureVerificationService {
 	verify(extensionId: string, version: string, vsixFilePath: string, signatureArchiveFilePath: string, clientTargetPlatform?: TargetPlatform): Promise<IExtensionSignatureVerificationResult | undefined>;
 }
 
-declare namespace vsceSign {
-	export function verify(vsixFilePath: string, signatureArchiveFilePath: string, verbose: boolean): Promise<ExtensionSignatureVerificationResult>;
-}
-
 /**
- * Extension signature verification result
+ * Open VSX signs the whole .vsix with this Ed25519 key (https://open-vsx.org/api/-/public-key/14ccb407-4e79-41ed-be5a-6d608325c45a).
+ * It is built in, not downloaded: a key served next to the package would prove nothing about the server.
  */
-export interface ExtensionSignatureVerificationResult {
-	readonly code: ExtensionSignatureVerificationCode;
-	readonly didExecute: boolean;
-	readonly internalCode?: number;
-	readonly output?: string;
-}
+// shortcut: one fixed key, add the new one when Open VSX rotates it (installs then fail with SignatureIsInvalid)
+const OPEN_VSX_PUBLIC_KEY = `-----BEGIN PUBLIC KEY-----
+MCowBQYDK2VwAyEAje+vAaSS1zHV5WHCJSa5UXvxRo6+yerEU3IEmtuEuF4=
+-----END PUBLIC KEY-----`;
 
 export class ExtensionSignatureVerificationService implements IExtensionSignatureVerificationService {
 	declare readonly _serviceBrand: undefined;
 
-	private moduleLoadingPromise: Promise<typeof vsceSign> | undefined;
-
 	constructor(
 		@ILogService private readonly logService: ILogService,
-		@ITelemetryService private readonly telemetryService: ITelemetryService,
 	) { }
 
-	private vsceSign(): Promise<typeof vsceSign> {
-		if (!this.moduleLoadingPromise) {
-			this.moduleLoadingPromise = this.resolveVsceSign();
-		}
-
-		return this.moduleLoadingPromise;
+	public async verify(extensionId: string, version: string, vsixFilePath: string, signatureArchiveFilePath: string): Promise<IExtensionSignatureVerificationResult> {
+		const code = await this.doVerify(vsixFilePath, signatureArchiveFilePath);
+		this.logService.info(`Extension signature verification result for ${extensionId}@${version}: ${code}`);
+		return { code };
 	}
 
-	private async resolveVsceSign(): Promise<typeof vsceSign> {
-		const mod = '@vscode/vsce-sign';
-		return import(mod);
-	}
-
-	public async verify(extensionId: string, version: string, vsixFilePath: string, signatureArchiveFilePath: string, clientTargetPlatform?: TargetPlatform): Promise<IExtensionSignatureVerificationResult | undefined> {
-		let module: typeof vsceSign;
-
+	private async doVerify(vsixFilePath: string, signatureArchiveFilePath: string): Promise<ExtensionSignatureVerificationCode> {
+		let signature: Buffer;
 		try {
-			module = await this.vsceSign();
+			signature = await buffer(signatureArchiveFilePath, '.signature.sig');
 		} catch (error) {
-			this.logService.error('Could not load vsce-sign module', getErrorMessage(error));
-			this.logService.info(`Extension signature verification is not done: ${extensionId}`);
-			return undefined;
+			this.logService.error('Could not read the extension signature', getErrorMessage(error));
+			return ExtensionSignatureVerificationCode.SignatureIsMissing;
 		}
-
-		const startTime = new Date().getTime();
-		let result: ExtensionSignatureVerificationResult;
 
 		try {
-			this.logService.trace(`Verifying extension signature for ${extensionId}...`);
-			result = await module.verify(vsixFilePath, signatureArchiveFilePath, this.logService.getLevel() === LogLevel.Trace);
-		} catch (e) {
-			result = {
-				code: ExtensionSignatureVerificationCode.UnknownError,
-				didExecute: false,
-				output: getErrorMessage(e)
-			};
+			const vsix = await promises.readFile(vsixFilePath);
+			const valid = await new Promise<boolean>((c, e) => verify(null, vsix, createPublicKey(this.publicKey), signature, (error, result) => error ? e(error) : c(result)));
+			return valid ? ExtensionSignatureVerificationCode.Success : ExtensionSignatureVerificationCode.SignatureIsInvalid;
+		} catch (error) {
+			this.logService.error('Could not verify the extension signature', getErrorMessage(error));
+			return ExtensionSignatureVerificationCode.UnknownError;
 		}
-
-		const duration = new Date().getTime() - startTime;
-
-		this.logService.info(`Extension signature verification result for ${extensionId}: ${result.code}. ${isDefined(result.internalCode) ? `Internal Code: ${result.internalCode}. ` : ''}Executed: ${result.didExecute}. Duration: ${duration}ms.`);
-		this.logService.trace(`Extension signature verification output for ${extensionId}:\n${result.output}`);
-
-		type ExtensionSignatureVerificationClassification = {
-			owner: 'sandy081';
-			comment: 'Extension signature verification event';
-			extensionId: { classification: 'SystemMetaData'; purpose: 'FeatureInsight'; comment: 'extension identifier' };
-			extensionVersion: { classification: 'SystemMetaData'; purpose: 'FeatureInsight'; comment: 'extension version' };
-			code: { classification: 'SystemMetaData'; purpose: 'FeatureInsight'; comment: 'result code of the verification' };
-			internalCode?: { classification: 'SystemMetaData'; purpose: 'PerformanceAndHealth'; 'isMeasurement': true; comment: 'internal code of the verification' };
-			duration: { classification: 'SystemMetaData'; purpose: 'PerformanceAndHealth'; 'isMeasurement': true; comment: 'amount of time taken to verify the signature' };
-			didExecute: { classification: 'SystemMetaData'; purpose: 'FeatureInsight'; comment: 'whether the verification was executed' };
-			clientTargetPlatform?: { classification: 'SystemMetaData'; purpose: 'FeatureInsight'; comment: 'target platform of the client' };
-		};
-		type ExtensionSignatureVerificationEvent = {
-			extensionId: string;
-			extensionVersion: string;
-			code: string;
-			internalCode?: number;
-			duration: number;
-			didExecute: boolean;
-			clientTargetPlatform?: string;
-		};
-		this.telemetryService.publicLog2<ExtensionSignatureVerificationEvent, ExtensionSignatureVerificationClassification>('extensionsignature:verification', {
-			extensionId,
-			extensionVersion: version,
-			code: result.code,
-			internalCode: result.internalCode,
-			duration,
-			didExecute: result.didExecute,
-			clientTargetPlatform,
-		});
-
-		return { code: result.code };
 	}
+
+	protected get publicKey(): string { return OPEN_VSX_PUBLIC_KEY; }
 }

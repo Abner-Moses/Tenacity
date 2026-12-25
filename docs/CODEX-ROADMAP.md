@@ -88,8 +88,6 @@ first. Driver: gpt-6.2-sol; `scout` before each fix, `reviewer` after it.
 - [ ] **C12 The `NOT RUN` and `PARTLY` lines in `docs/HAND-CHECKS.md`.** Needs screen control. Write the result
   on each line; each FAIL becomes a fix. Done when: only `OWNER` lines are left without a PASS.
 
-Not for Codex or Claude until the owner answers: extension signature checking (HANDOFF "Open questions").
-
 ## Adding items
 
 Only Claude (Opus) or the project lead adds items here, after the matching ROADMAP item has exact files and a
