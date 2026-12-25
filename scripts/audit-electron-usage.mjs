@@ -95,9 +95,9 @@ for (const f of files) {
 
 // ---- 5. Native addons ------------------------------------------------------------------------
 const pkg = JSON.parse(readFileSync(join(root, 'package.json'), 'utf8'));
-const nativeCandidates = ['@parcel/watcher', '@vscode/deviceid', '@vscode/fs-copyfile', '@vscode/native-watchdog', '@vscode/policy-watcher',
-	'@vscode/ripgrep-universal', '@vscode/spdlog', '@vscode/sqlite3', '@vscode/sudo-prompt', '@vscode/windows-mutex', '@vscode/windows-process-tree',
-	'@vscode/windows-registry', 'kerberos', 'native-is-elevated', 'native-keymap', 'node-pty'];
+const nativeCandidates = ['@parcel/watcher', '@vscode/fs-copyfile', '@vscode/native-watchdog', '@vscode/policy-watcher',
+	'@vscode/ripgrep-universal', '@vscode/spdlog', '@vscode/windows-process-tree',
+	'@vscode/windows-registry', 'kerberos', 'node-pty'];
 const natives = nativeCandidates.filter(n => pkg.dependencies?.[n] || pkg.optionalDependencies?.[n]).map(n => ({
 	name: n,
 	version: pkg.dependencies?.[n] ?? pkg.optionalDependencies?.[n],

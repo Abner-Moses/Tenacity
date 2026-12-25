@@ -388,7 +388,7 @@ function fullPlan(reason: string, changedPaths: readonly string[], clientOnly: b
 
 async function getOutputStatus(repoRoot: string): Promise<OutputStatus> {
 	const [client, extensions, copilot] = await Promise.all([
-		pathExists(path.join(repoRoot, 'out', 'main.js')),
+		pathExists(path.join(repoRoot, 'out', 'bootstrap-fork.js')),
 		pathExists(path.join(repoRoot, 'extensions', 'configuration-editing', 'out', 'configurationEditingMain.js')),
 		pathExists(path.join(repoRoot, 'extensions', 'copilot', 'dist', 'extension.js')),
 	]);
@@ -397,7 +397,7 @@ async function getOutputStatus(repoRoot: string): Promise<OutputStatus> {
 
 function validateSelectedOutputs(plan: BuildFastPlan, outputs: OutputStatus): void {
 	if (plan.client !== 'skip' && !outputs.client) {
-		throw new Error('Client build completed without producing out/main.js.');
+		throw new Error('Client build completed without producing out/bootstrap-fork.js.');
 	}
 	if (plan.extensions !== 'skip' && !outputs.extensions) {
 		throw new Error('Extension build completed without producing the expected configuration-editing output.');

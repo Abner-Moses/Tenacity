@@ -20,14 +20,6 @@ fsevents/test/**
 @vscode/spdlog/*.yml
 !@vscode/spdlog/build/Release/*.node
 
-@vscode/deviceid/binding.gyp
-@vscode/deviceid/build/**
-@vscode/deviceid/deps/**
-@vscode/deviceid/src/**
-@vscode/deviceid/test/**
-@vscode/deviceid/*.yml
-!@vscode/deviceid/build/Release/*.node
-
 @vscode/fs-copyfile/binding.gyp
 @vscode/fs-copyfile/build/**
 @vscode/fs-copyfile/src/**
@@ -41,11 +33,6 @@ fsevents/test/**
 @vscode/sqlite3/build/**
 @vscode/sqlite3/src/**
 !@vscode/sqlite3/build/Release/*.node
-
-@vscode/windows-mutex/binding.gyp
-@vscode/windows-mutex/build/**
-@vscode/windows-mutex/src/**
-!@vscode/windows-mutex/**/*.node
 
 @vscode/windows-process-tree/binding.gyp
 @vscode/windows-process-tree/build/**
@@ -66,18 +53,6 @@ fsevents/test/**
 !@vscode/tree-sitter-wasm/wasm/tree-sitter-css.wasm
 !@vscode/tree-sitter-wasm/wasm/tree-sitter-powershell.wasm
 !@vscode/tree-sitter-wasm/wasm/tree-sitter-bash.wasm
-
-native-keymap/binding.gyp
-native-keymap/build/**
-native-keymap/src/**
-native-keymap/deps/**
-!native-keymap/build/Release/*.node
-
-native-is-elevated/binding.gyp
-native-is-elevated/build/**
-native-is-elevated/src/**
-native-is-elevated/deps/**
-!native-is-elevated/build/Release/*.node
 
 @vscode/native-watchdog/binding.gyp
 @vscode/native-watchdog/build/**
@@ -212,17 +187,6 @@ zone.js/dist/**
 @xterm/xterm-addon-*/fixtures/**
 @xterm/xterm-addon-*/out/**
 @xterm/xterm-addon-*/out-test/**
-
-# @vscode/os-proxy-resolver platform binaries - selected target is re-added during packaging
-@vscode/os-proxy-resolver-darwin-arm64/**
-@vscode/os-proxy-resolver-darwin-x64/**
-@vscode/os-proxy-resolver-linux-arm-gnueabihf/**
-@vscode/os-proxy-resolver-linux-arm64-gnu/**
-@vscode/os-proxy-resolver-linux-arm64-musl/**
-@vscode/os-proxy-resolver-linux-x64-gnu/**
-@vscode/os-proxy-resolver-linux-x64-musl/**
-@vscode/os-proxy-resolver-win32-arm64-msvc/**
-@vscode/os-proxy-resolver-win32-x64-msvc/**
 
 koffi/**
 @koromix/koffi-*/**

@@ -264,7 +264,7 @@ suite('build-fast orchestration', () => {
 					appendFileSync(new URL('.build/tasks', root), 'client\\n');
 					if (existsSync(new URL('.build/fail', root))) { throw new Error('fixture failure'); }
 					mkdirSync(new URL('out', root), { recursive: true });
-					writeFileSync(new URL('out/main.js', root), readFileSync(new URL('src/main.ts', root)));
+					writeFileSync(new URL('out/bootstrap-fork.js', root), readFileSync(new URL('src/main.ts', root)));
 					if (existsSync(new URL('src/data.json', root))) {
 						writeFileSync(new URL('out/data.json', root), readFileSync(new URL('src/data.json', root)));
 					}
@@ -294,7 +294,7 @@ suite('build-fast orchestration', () => {
 			await fs.promises.rm(path.join(repoRoot, 'src/data.json'));
 			await runBuildFast(repoRoot, false, true);
 			assert.deepStrictEqual({
-				updated: (await fs.promises.readFile(path.join(repoRoot, 'out/main.js'), 'utf8')).includes('const value = 2'),
+				updated: (await fs.promises.readFile(path.join(repoRoot, 'out/bootstrap-fork.js'), 'utf8')).includes('const value = 2'),
 				deleted: fs.existsSync(path.join(repoRoot, 'out/data.json')),
 			}, { updated: true, deleted: false });
 			await capture();
@@ -330,7 +330,7 @@ suite('build-fast orchestration', () => {
 			await fs.promises.rm(path.join(repoRoot, '.build/late'));
 			await runBuildFast(repoRoot, false, true);
 			await capture();
-			assert.strictEqual((await fs.promises.readFile(path.join(repoRoot, 'out/main.js'), 'utf8')).includes('const value = 3'), true);
+			assert.strictEqual((await fs.promises.readFile(path.join(repoRoot, 'out/bootstrap-fork.js'), 'utf8')).includes('const value = 3'), true);
 
 			await write(repoRoot, '.build/prerequisite-late', '');
 			await write(repoRoot, 'src/vscode-dts/vscode.proposed.example.d.ts', 'export {};');

@@ -13,16 +13,6 @@
 			"problemMatcher": []
 		},
 		{
-			"label": "Run VS Code",
-			"detail": "Run VS Code with a user data directory inside the worktree.",
-			"type": "shell",
-			"command": "./scripts/code.sh",
-			"windows": {
-				"command": ".\\scripts\\code.bat"
-			},
-			"problemMatcher": []
-		},
-		{
 			"label": "Install & Watch (All)",
 			"detail": "Install dependencies and watch all of VS Code (core and extensions).",
 			"dependsOn": [
@@ -321,19 +311,6 @@
 			"problemMatcher": "$tsc"
 		},
 		{
-			"label": "Run tests",
-			"type": "shell",
-			"command": "./scripts/test.sh",
-			"windows": {
-				"command": ".\\scripts\\test.bat"
-			},
-			"group": "test",
-			"presentation": {
-				"echo": true,
-				"reveal": "always"
-			}
-		},
-		{
 			"label": "Transpile Client",
 			"type": "shell",
 			"command": "pnpm run transpile-client",
@@ -489,51 +466,6 @@
 					"endsPattern": "(Local|Network):.*"
 				}
 			}
-		},
-		{
-			"label": "Run Code",
-			"type": "shell",
-			"command": "./scripts/code.sh",
-			"windows": {
-				"command": ".\\scripts\\code.bat"
-			},
-			"inAgents": true,
-			"problemMatcher": []
-		},
-		{
-			"label": "Run Agents",
-			"type": "shell",
-			"command": "./scripts/code.sh",
-			"windows": {
-				"command": ".\\scripts\\code.bat"
-			},
-			"args": [
-				"--agents",
-				"--user-data-dir=${userHome}/.vscode-oss-dev",
-				"--extensions-dir=${userHome}/.vscode-oss-dev/extensions"
-			],
-			"inAgents": true,
-			"problemMatcher": []
-		},
-		{
-			"label": "Build Fast & Run Code",
-			"dependsOn": [
-				"Build Fast",
-				"Run Code"
-			],
-			"dependsOrder": "sequence",
-			"problemMatcher": [],
-			"inAgents": true
-		},
-		{
-			"label": "Build Fast & Run Agents",
-			"dependsOn": [
-				"Build Fast",
-				"Run Agents"
-			],
-			"dependsOrder": "sequence",
-			"problemMatcher": [],
-			"inAgents": true
 		},
 		{
 			"label": "Install Dependencies & Build Fast",

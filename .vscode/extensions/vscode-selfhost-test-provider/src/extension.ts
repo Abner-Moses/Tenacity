@@ -7,7 +7,6 @@ import { randomBytes } from 'crypto';
 import { tmpdir } from 'os';
 import * as path from 'path';
 import * as vscode from 'vscode';
-import { V8CoverageFile } from './coverageProvider';
 import { FailingDeepStrictEqualAssertFixer } from './failingDeepStrictEqualAssertFixer';
 import { FailureTracker } from './failureTracker';
 import { registerSnapshotUpdate } from './snapshot';
@@ -19,7 +18,7 @@ import {
 	guessWorkspaceFolder,
 	itemData,
 } from './testTree';
-import { BrowserTestRunner, PlatformTestRunner, VSCodeTestRunner } from './vscodeTestRunner';
+import { BrowserTestRunner, VSCodeTestRunner } from './vscodeTestRunner';
 import { ImportGraph } from './importGraph';
 
 const TEST_FILE_PATTERN = 'src/vs/**/*.{test,integrationTest}.ts';
@@ -189,36 +188,6 @@ export async function activate(context: vscode.ExtensionContext) {
 			});
 		};
 	};
-
-	ctrl.createRunProfile(
-		'Run in Electron',
-		vscode.TestRunProfileKind.Run,
-		createRunHandler(PlatformTestRunner, vscode.TestRunProfileKind.Run),
-		true,
-		undefined,
-		true
-	);
-
-	ctrl.createRunProfile(
-		'Debug in Electron',
-		vscode.TestRunProfileKind.Debug,
-		createRunHandler(PlatformTestRunner, vscode.TestRunProfileKind.Debug),
-		true,
-		undefined,
-		true
-	);
-
-	const coverage = ctrl.createRunProfile(
-		'Coverage in Electron',
-		vscode.TestRunProfileKind.Coverage,
-		createRunHandler(PlatformTestRunner, vscode.TestRunProfileKind.Coverage),
-		true,
-		undefined,
-		true
-	);
-
-	coverage.loadDetailedCoverage = async (_run, coverage) => coverage instanceof V8CoverageFile ? coverage.details : [];
-	coverage.loadDetailedCoverageForTest = async (_run, coverage, test) => coverage instanceof V8CoverageFile ? coverage.testDetails(test) : [];
 
 	for (const [name, arg] of browserArgs) {
 		const cfg = ctrl.createRunProfile(

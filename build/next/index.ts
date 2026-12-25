@@ -24,7 +24,6 @@ import { copyFile, mapWithConcurrency, MAX_CONCURRENT_FILE_OPERATIONS, transpile
 import { copyResources } from './resources.ts';
 import { optimizeSvgFiles } from './svg.ts';
 import { assertOneByteStartupBundle, bundleAssetLoaders, desktopWorkbenchEntryPoint, getBundleOptions } from './bundle.ts';
-import { compileStandaloneFiles } from './standalone.ts';
 
 const globAsync = promisify(glob);
 
@@ -101,7 +100,6 @@ const desktopWorkerEntryPoints = [
 // Desktop workbench and code entry points
 const desktopEntryPoints = [
 	desktopWorkbenchEntryPoint,
-	'vs/workbench/contrib/debug/node/telemetryApp',
 	'vs/platform/files/node/watcher/watcherMain',
 	'vs/platform/terminal/node/ptyHostMain',
 	'vs/workbench/api/node/extensionHostProcess',
@@ -329,18 +327,6 @@ function cssExternalPlugin(): esbuild.Plugin {
 	};
 }
 
-function mainImplExternalPlugin(): esbuild.Plugin {
-	return {
-		name: 'main-impl-external',
-		setup(build) {
-			build.onResolve({ filter: /^\.\/mainImpl\.js$/ }, args => ({
-				path: args.path,
-				external: true,
-			}));
-		},
-	};
-}
-
 /**
  * esbuild plugin that transforms source files to inject build-time configuration.
  * This runs during onLoad so the transformation happens before esbuild processes the content,
@@ -521,9 +507,6 @@ async function bundle(outDir: string, doMinify: boolean, doNls: boolean, doMangl
 		const outPath = path.join(REPO_ROOT, outDir, `${entry}.js`);
 
 		const bootstrapPlugins: esbuild.Plugin[] = [inlineMinimistPlugin(), contentMapperPlugin];
-		if (entry === 'main') {
-			bootstrapPlugins.push(mainImplExternalPlugin());
-		}
 		if (doNls) {
 			bootstrapPlugins.unshift(nlsPlugin({
 				baseDir: path.join(REPO_ROOT, SRC_DIR),
@@ -680,9 +663,6 @@ async function bundle(outDir: string, doMinify: boolean, doNls: boolean, doMangl
 
 	// Copy resources (curated per-target patterns for production)
 	await copyResources(path.join(REPO_ROOT, SRC_DIR), outDirPath, target, doMinify, sourceMapBaseUrl);
-
-	// Compile standalone TypeScript files (like Electron preload scripts) that cannot be bundled
-	await compileStandaloneFiles(path.join(REPO_ROOT, SRC_DIR), outDirPath, target, doMinify, sourceMapBaseUrl);
 
 	// Finish emitted assets and copied resources before packaging computes integrity data.
 	await optimizeSvgFiles(outDirPath, doMinify);
