@@ -31,3 +31,4 @@
 | 2026-12-16 | All UI icons are orange, except semantic ones: error red, warning yellow, test pass and fail. Color keeps its meaning where it carries information. |
 | 2026-12-16 | No "built with" credit line in the UI. Credits live in the README and the license files. |
 | 2026-12-17 | Keychain (ROADMAP 3.6): the Rust `encryption` channel uses the `security-framework` crate (macOS Keychain) plus `aes-gcm`, not `keyring`. Claude takes 3.6 because Codex has been inactive since 2026-12-02. |
+| 2026-12-26 | Claude agents run on the newest model of each tier: Opus 5.6 (lead and senior reviews), Sonnet 5.6 (developers, testers), Haiku 5.5 (juniors, writers; there is no Haiku 5.6). Replaces the 2026-12-05 Opus 5.5 row. Briefs use the aliases `opus`, `sonnet`, `haiku`, so a new model needs no brief changes. |

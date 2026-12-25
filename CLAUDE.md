@@ -39,20 +39,20 @@ A lead session plans and reviews; developer agents implement one item each in th
 Steps 5 and 7 of the plan carry the most risk.
 
 **Model mix by task kind**
-- **Haiku:** mechanical work with an exact list: unused imports/variables, ticking docs, renames,
+- **Haiku 5.5** (`model: "haiku"`): mechanical work with an exact list: unused imports/variables, ticking docs, renames,
   grep-and-report. Give it the exact files and errors.
-- **Sonnet:** most real work: deleting a strip item and its fallout, porting one Rust channel,
+- **Sonnet 5.6** (`model: "sonnet"`): most real work: deleting a strip item and its fallout, porting one Rust channel,
   writing tests. One item per agent.
-- **Opus (the lead session):** plans, splits work, reviews agent diffs (agents delete real
+- **Opus 5.6 (the lead session):** plans, splits work, reviews agent diffs (agents delete real
   behaviour by mistake: check every deletion that isn't plainly AI/cloud), runs the final gates,
   commits. The lead does no bulk edits.
-- **Opus 5.5 (senior engineer subagents, `model: "opus"`):** review every developer/junior branch
+- **Opus 5.6 (senior engineer subagents, `model: "opus"`):** review every developer/junior branch
   before the merge and take cross-file work.
 
 **Roles** (one task per agent)
 - **Lead** (Opus main session): splits the work into small tasks, assigns one agent per task,
   reviews, merges and commits.
-- **Senior engineer** (Opus 5.5): reviews every finished developer/junior branch against its ROADMAP
+- **Senior engineer** (Opus 5.6): reviews every finished developer/junior branch against its ROADMAP
   text and the strip conventions, reads every risky deletion, reports findings to the lead before
   the merge; also takes cross-file work.
 - **Developer / engineer** (Sonnet): implements one item: a strip item, a Rust channel port, tests.
@@ -273,8 +273,8 @@ node scripts/audit-electron-usage.mjs > docs/electron-api-inventory.md
 
 - Node **24.22.3** (`.nvmrc`; any 24.x at or above it works, e.g. `brew install node@24`, keg-only), pnpm via corepack (`corepack enable`), Rust stable (≥ 1.89, edition 2024; `File::lock` in launch.rs).
 - macOS: Xcode command-line tools. Nothing else is needed for Tauri.
-- CI: `.github/workflows/macos.yml` (cargo test + build on macos-latest). The repo is private,
-  so macOS minutes bill at 10×. Keep the workflow lean and path-filtered.
+- CI: `.github/workflows/macos.yml` (cargo test + build on macos-latest). The repo is public,
+  so standard runners are free. Keep the workflow lean and path-filtered.
 
 ## Current state and how to continue (read this first)
 

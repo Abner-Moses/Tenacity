@@ -1,6 +1,6 @@
 name: macOS
 
-# Private repo: macOS minutes bill at 10x, so only run when the native side changes.
+# Only run when the native side changes.
 on:
   push:
     # Defining tags makes branches opt-in too, so list them. Path filters don't apply to tag pushes.
