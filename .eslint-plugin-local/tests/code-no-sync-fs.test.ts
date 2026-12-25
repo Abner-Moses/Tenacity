@@ -106,8 +106,8 @@ suite('code-no-sync-fs production configuration', () => {
 	});
 
 	test('allows bootstrap entry points and the AMD loader without exempting nested production files', async () => {
-		const files = ['src/bootstrap-esm.ts', 'src/bootstrap-node.ts', 'src/mainImpl.ts', 'src/server-main.ts', 'src/future-bootstrap.ts', 'src/vs/amdX.ts', 'src/vs/code/electron-main/main.ts', 'src/vs/platform/agentHost/node/example.ts'];
-		assert.deepStrictEqual(await severities(files), [undefined, undefined, undefined, undefined, undefined, undefined, undefined, ['error']]);
+		const files = ['src/bootstrap-esm.ts', 'src/bootstrap-node.ts', 'src/server-main.ts', 'src/future-bootstrap.ts', 'src/vs/amdX.ts', 'src/vs/platform/agentHost/node/example.ts'];
+		assert.deepStrictEqual(await severities(files), [undefined, undefined, undefined, undefined, undefined, ['error']]);
 	});
 
 	test('allows designated core startup/shutdown files without exempting their directories or helper callers', async () => {

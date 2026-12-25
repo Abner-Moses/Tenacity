@@ -9,12 +9,20 @@ use std::path::{Component, Path, PathBuf};
 use percent_encoding::percent_decode_str;
 use tauri::http::{Request, Response, StatusCode, header};
 
+/// The one host of the scheme (`VSCODE_AUTHORITY` in `network.ts`).
+const HOST: &str = "vscode-app";
+
 /// Maps the request path to a file on disk, or `None` when it is outside every root.
 /// Paths are normalized lexically (`..` resolved), like upstream's `normalize()`.
 pub fn resolve(url_path: &str, roots: &[PathBuf]) -> Option<PathBuf> {
 	let decoded = percent_decode_str(url_path).decode_utf8().ok()?;
 	let path = normalize(Path::new(decoded.as_ref()));
 	roots.iter().any(|root| path.starts_with(root)).then_some(path)
+}
+
+/// Whether a frame may navigate to `vscode-file://<host><url_path>`: only to exactly one of `pages`.
+pub fn allowed_page(host: Option<&str>, url_path: &str, pages: &[PathBuf]) -> bool {
+	host == Some(HOST) && resolve(url_path, pages).is_some_and(|p| pages.contains(&p))
 }
 
 /// Resolves `.` and `..` lexically and drops a trailing slash, like node's `path.normalize`.
@@ -43,7 +51,7 @@ pub fn handle(request: Request<Vec<u8>>, roots: &[PathBuf]) -> Response<Cow<'sta
 			.body(Cow::Owned(body))
 			.unwrap()
 	};
-	let Some(path) = resolve(request.uri().path(), roots) else {
+	let Some(path) = resolve(request.uri().path(), roots).filter(|_| request.uri().host() == Some(HOST)) else {
 		eprintln!("vscode-file: refused {}", request.uri());
 		return reply(StatusCode::FORBIDDEN, "text/plain", Vec::new());
 	};
@@ -86,5 +94,14 @@ mod tests {
 		assert_eq!(resolve("/app/%2e%2e/etc/passwd", &roots), None);
 		assert_eq!(resolve("/application/x.js", &roots), None, "prefix of a root name is not the root");
 		assert_eq!(resolve("/etc/passwd", &roots), None);
+	}
+
+	#[test]
+	fn frames_only_navigate_to_our_pages() {
+		let pages = [PathBuf::from("/My App/out/workbench.html")];
+		assert!(allowed_page(Some("vscode-app"), "/My%20App/out/workbench.html", &pages));
+		assert!(!allowed_page(Some("vscode-app"), "/My%20App/out/other.html", &pages));
+		assert!(!allowed_page(Some("vscode-app"), "/My%20App/out/workbench.html/x.html", &pages));
+		assert!(!allowed_page(Some("evil"), "/My%20App/out/workbench.html", &pages));
 	}
 }

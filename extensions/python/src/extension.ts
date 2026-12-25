@@ -82,6 +82,11 @@ async function startAll(context: vscode.ExtensionContext): Promise<void> {
 }
 
 async function selectInterpreter(context: vscode.ExtensionContext): Promise<void> {
+	// `uv python find` executes the interpreters it finds, so a repo's own `.venv` must not run before trust.
+	if (!vscode.workspace.isTrusted) {
+		vscode.window.showWarningMessage('Python: Select Interpreter is disabled in a restricted workspace.');
+		return;
+	}
 	const found = await discoverInterpreters(vscode.workspace.workspaceFolders?.[0]?.uri.fsPath);
 	const picked = await vscode.window.showQuickPick(found.map(i => ({ label: i.label, description: i.path })), { placeHolder: 'Select a Python interpreter' });
 	if (picked?.description) {

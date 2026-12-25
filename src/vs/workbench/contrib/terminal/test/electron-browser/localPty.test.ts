@@ -9,11 +9,9 @@ import { Emitter, Event } from '../../../../../base/common/event.js';
 import { DisposableStore, toDisposable } from '../../../../../base/common/lifecycle.js';
 import { ProxyChannel } from '../../../../../base/parts/ipc/common/ipc.js';
 import { Client as MessagePortClient } from '../../../../../base/parts/ipc/common/ipc.mp.js';
-import { upcastPartial } from '../../../../../base/test/common/mock.js';
 import { ensureNoDisposablesAreLeakedInTestSuite } from '../../../../../base/test/common/utils.js';
 import { IPtyHostProcessReplayEvent } from '../../../../../platform/terminal/common/capabilities/capabilities.js';
-import { createLocalPtyChannel } from '../../../../../platform/terminal/common/localPtyChannel.js';
-import { ILocalPtyService, IPtyService, TerminalIpcChannels } from '../../../../../platform/terminal/common/terminal.js';
+import { IPtyService, TerminalIpcChannels } from '../../../../../platform/terminal/common/terminal.js';
 import { LocalPty } from '../../electron-browser/localPty.js';
 
 suite('LocalPty replay', () => {
@@ -22,9 +20,6 @@ suite('LocalPty replay', () => {
 	test('reattachment replays once over the direct channel and completes after the renderer write', async () => {
 		const output = store.add(new Emitter<{ id: number; event: string }>());
 		const replay = store.add(new Emitter<{ id: number; event: IPtyHostProcessReplayEvent }>());
-		const mainReplay = store.add(new Emitter<{ id: number; event: IPtyHostProcessReplayEvent }>());
-		store.add(replay.event(e => mainReplay.fire(e)));
-		createLocalPtyChannel(upcastPartial<ILocalPtyService>({ onProcessReplay: mainReplay.event }), store.add(new DisposableStore()));
 
 		const recorded: string[] = [];
 		const calls: string[] = [];
@@ -112,12 +107,11 @@ suite('LocalPty replay', () => {
 		const afterOutput = Event.toPromise(second.pty.onProcessData);
 		emit('after\r\n');
 		await afterOutput;
-		deepStrictEqual({ calls, replayEvents, completions, received, mainReplayBuffered: mainReplay.hasListeners() }, {
+		deepStrictEqual({ calls, replayEvents, completions, received }, {
 			calls: ['start', 'detach', 'attach', 'start'],
 			replayEvents: 1,
 			completions: 1,
-			received: ['before\r\nduring\r\n', 'after\r\n'],
-			mainReplayBuffered: false
+			received: ['before\r\nduring\r\n', 'after\r\n']
 		});
 	});
 });

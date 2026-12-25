@@ -6,7 +6,7 @@ In that same commit, tick the checkbox here and update `docs/PLAN.md`. Run each 
 and read its output before you tick a box.
 
 **How the work is staffed:** see CLAUDE.md "Team model": the lead splits the work into small tasks
-(developers, juniors, writers, testers, senior reviewers on Opus 5.5), each run in its own git
+(developers, juniors, writers, testers, senior reviewers on Opus 5.6), each run in its own git
 worktree, and merges each branch after a senior review.
 
 **Each item is a brief.** An agent reads only its item text and the files the item names. When you

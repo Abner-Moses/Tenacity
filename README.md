@@ -26,6 +26,9 @@ Requirements: macOS, Node 24 (see `.nvmrc`), pnpm via corepack, Rust stable (1.8
 Details: [`CLAUDE.md`](CLAUDE.md), [`docs/`](docs/) and the design notes in
 [`docs/BRANDING.md`](docs/BRANDING.md).
 
+To contribute, read [`CONTRIBUTING.md`](CONTRIBUTING.md). Report security problems as described in
+[`SECURITY.md`](SECURITY.md).
+
 ## Credits and license
 
 Tenacity OSS is based on Code - OSS by Microsoft, licensed under the MIT License

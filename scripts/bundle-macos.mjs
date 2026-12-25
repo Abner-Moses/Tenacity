@@ -5,6 +5,7 @@
 import { spawnSync } from 'node:child_process';
 import { existsSync } from 'node:fs';
 import { mkdir, mkdtemp, rm, symlink } from 'node:fs/promises';
+import { homedir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -21,7 +22,12 @@ if (!existsSync(join(stage, 'app'))) {
 	console.error('missing .build/stage: run scripts/stage-resources.mjs first');
 	process.exit(1);
 }
-run('cargo', ['tauri', 'build', '--bundles', 'app', '--', '--locked'], { cwd: root });
+// Keeps the builder's home and checkout paths out of the binary's panic messages (cargo's `trim-paths` is still unstable).
+// The encoded form (0x1f-separated) allows spaces in paths; cargo reads it instead of RUSTFLAGS, so carry existing flags over.
+const rustflags = process.env.CARGO_ENCODED_RUSTFLAGS?.split('\x1f') ?? process.env.RUSTFLAGS?.split(' ') ?? [];
+rustflags.push(`--remap-path-prefix=${process.env.CARGO_HOME ?? join(homedir(), '.cargo')}=/cargo`, `--remap-path-prefix=${root}=/tenacity`);
+const env = { ...process.env, CARGO_ENCODED_RUSTFLAGS: rustflags.filter(Boolean).join('\x1f') };
+run('cargo', ['tauri', 'build', '--bundles', 'app', '--', '--locked'], { cwd: root, env });
 const out = join(root, 'target/release/bundle');
 const appDir = join(out, 'macos/Tenacity OSS.app');
 // shortcut: Tauri's bundler drops symlinks, so resources are copied after the build; signing must run after this copy (codesign the whole .app last) once signing is added (8.3).

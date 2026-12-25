@@ -3,7 +3,7 @@
  *  Licensed under the MIT License. See License.txt in the project root for license information.
  *--------------------------------------------------------------------------------------------*/
 
-import { MessagePortMain, MessageEvent } from '../../../base/parts/sandbox/node/electronTypes.js';
+import { MessagePortMain, MessageEvent, UtilityNodeJSProcess } from '../../../base/parts/sandbox/node/electronTypes.js';
 import { toErrorMessage } from '../../../base/common/errorMessage.js';
 import { onUnexpectedError, setUnexpectedErrorHandler } from '../../../base/common/errors.js';
 import { combinedDisposable, Disposable, toDisposable } from '../../../base/common/lifecycle.js';
@@ -106,6 +106,8 @@ import { ILocalGitService } from '../../../platform/git/common/localGitService.j
 import { LocalGitService } from '../../../platform/git/node/localGitService.js';
 import { registerGitHubChannel } from '../../../platform/github/common/remote/ipcServer.js';
 
+const parentPort = (process as UtilityNodeJSProcess).parentPort;
+
 class SharedProcessMain extends Disposable implements IClientConnectionFilter {
 
 	private readonly server = this._register(new UtilityProcessMessagePortServer(this));
@@ -133,7 +135,7 @@ class SharedProcessMain extends Disposable implements IClientConnectionFilter {
 			}
 		};
 		process.once('exit', onExit);
-		once(process.parentPort, SharedProcessLifecycle.exit, onExit);
+		once(parentPort, SharedProcessLifecycle.exit, onExit);
 	}
 
 	async init(): Promise<void> {
@@ -448,23 +450,23 @@ export async function main(configuration: ISharedProcessConfiguration): Promise<
 
 	try {
 		const sharedProcess = new SharedProcessMain(configuration);
-		process.parentPort.postMessage(SharedProcessLifecycle.ipcReady);
+		parentPort.postMessage(SharedProcessLifecycle.ipcReady);
 
 		// await initialization and signal this back to electron-main
 		await sharedProcess.init();
 
-		process.parentPort.postMessage(SharedProcessLifecycle.initDone);
+		parentPort.postMessage(SharedProcessLifecycle.initDone);
 		markNodeCompileCacheReady();
 	} catch (error) {
-		process.parentPort.postMessage({ error: error.toString() });
+		parentPort.postMessage({ error: error.toString() });
 	}
 }
 
 const handle = setTimeout(() => {
-	process.parentPort.postMessage({ warning: '[SharedProcess] did not receive configuration within 30s...' });
+	parentPort.postMessage({ warning: '[SharedProcess] did not receive configuration within 30s...' });
 }, 30000);
 
-process.parentPort.once('message', (e: Electron.MessageEvent) => {
+parentPort.once('message', (e: MessageEvent) => {
 	clearTimeout(handle);
 	main(e.data as ISharedProcessConfiguration);
 });

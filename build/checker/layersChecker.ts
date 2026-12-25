@@ -53,18 +53,6 @@ export const RULES: IRule[] = [
 		disallowedTypes: [/* Ignore native types that are defined from here */],
 	},
 
-	// Common: vs/base/parts/sandbox/electron-browser/preload{,-aux}.ts
-	{
-		target: '**/vs/base/parts/sandbox/electron-browser/preload{,-aux}.ts',
-		disallowedTypes: NATIVE_TYPES,
-	},
-
-	// Validated IPC wrapper
-	{
-		target: '**/vs/base/parts/ipc/electron-main/ipcMain.ts',
-		disallowedTypes: [],
-	},
-
 	// Common
 	{
 		target: '**/vs/**/common/**',
@@ -83,9 +71,9 @@ export const RULES: IRule[] = [
 		disallowedTypes: NATIVE_TYPES,
 	},
 
-	// Electron (main, utility)
+	// Electron (utility)
 	{
-		target: '**/vs/**/{electron-main,electron-utility}/**',
+		target: '**/vs/**/electron-utility/**',
 		disallowedTypes: [
 			'ipcMain' // not allowed, use validatedIpcMain instead
 		]
