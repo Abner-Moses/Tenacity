@@ -125,7 +125,7 @@ async function installHeaders() {
 	}
 
 	// Overlay the custom headers in build/npm/headers on top of
-	// the downloaded Electron headers. This is used to work around upstream issues:
+	// the downloaded Node.js headers. This is used to work around upstream issues:
 	//   - v8-source-location.h: remove dependency on std::source_location (GCC 11+ requirement)
 	//     Refs https://chromium-review.googlesource.com/c/v8/v8/+/6879784
 	//   - v8config.h: use compatible deprecation attribute syntax with GCC < 13

@@ -12,10 +12,9 @@ import path from 'path';
  *
  * ```json
  * "nativeBuild": {
- *   "runtime": "electron",
- *   "target": "43.8.3",
- *   "disturl": "https://electronjs.org/headers",
- *   "msBuildId": "15784459",
+ *   "runtime": "node",
+ *   "target": "24.22.3",
+ *   "disturl": "https://nodejs.org/dist",
  *   "buildFromSource": true
  * }
  * ```
@@ -25,8 +24,7 @@ import path from 'path';
  * variables, and fails on unknown settings in `pnpm-workspace.yaml`, so the `.pnpmfile.mjs` of
  * the root passes them to every install script instead (see {@link createNativeBuildHooks}).
  *
- * The root `package.json` has the Electron version (read with `getElectronVersion()` of
- * `build/lib/electronVersion.ts`), `remote/package.json` the Node.js version of the server (read
+ * The root `package.json` has the version of the bundled Node.js (same as `.nvmrc`), `remote/package.json` the Node.js version of the server (read
  * with `getServerNodeVersion()` of `build/lib/node.ts`), and `build/package.json` has no `target`:
  * its native modules are built for the Node.js that runs the install. An Electron or Node.js
  * update changes `target`, `msBuildId` and the checksums in `build/checksums/`.

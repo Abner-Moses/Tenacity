@@ -52,13 +52,9 @@ export const workspaceMembers = [
 	'extensions/vscode-colorize-perf-tests',
 	'extensions/vscode-colorize-tests',
 	'scripts',
-	'test/automation',
 	'test/componentFixtures/playwright',
 	'test/integration/browser',
 	'test/monaco',
-	'test/sanity',
-	'test/scenario',
-	'test/smoke',
 	'test/unit',
 ];
 

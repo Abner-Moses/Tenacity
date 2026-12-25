@@ -366,7 +366,6 @@ export default [
 			'src/vs/workbench/services/search/common/textSearchManager.ts',
 			'src/vs/workbench/test/browser/workbenchTestServices.ts',
 			'src/vs/platform/agentHost/common/state/protocol/**',
-			'test/automation/src/playwrightDriver.ts',
 			'.eslint-plugin-local/**/*',
 		],
 		rules: {
@@ -2336,35 +2335,6 @@ export default [
 			'local/code-import-patterns': [
 				'warn',
 				{
-					'target': 'test/smoke/**',
-					'restrictions': [
-						'test/automation',
-						'test/smoke/**',
-						'@vscode/*',
-						'@parcel/*',
-						'@playwright/*',
-						'*' // node modules
-					]
-				},
-				{
-					'target': 'test/sanity/**',
-					'restrictions': [
-						'test/sanity/**',
-						'*' // node modules
-					]
-				},
-				{
-					'target': 'test/automation/**',
-					'restrictions': [
-						'test/automation/**',
-						'@vscode/*',
-						'@parcel/*',
-						'playwright-core/**',
-						'@playwright/*',
-						'*' // node modules
-					]
-				},
-				{
 					'target': 'test/integration/**',
 					'restrictions': [
 						'test/integration/**',
@@ -2385,17 +2355,6 @@ export default [
 					'target': 'test/monaco/**',
 					'restrictions': [
 						'test/monaco/**',
-						'@vscode/*',
-						'@parcel/*',
-						'@playwright/*',
-						'*' // node modules
-					]
-				},
-				{
-					'target': 'test/scenario/**',
-					'restrictions': [
-						'test/automation',
-						'test/scenario/**',
 						'@vscode/*',
 						'@parcel/*',
 						'@playwright/*',

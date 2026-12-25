@@ -8,7 +8,6 @@ import path from 'path';
 import * as os from 'os';
 import * as child_process from 'child_process';
 import { separateRoots, distroRoots } from './dirs.ts';
-import { ensureElectronTypes } from './electronTypes.ts';
 import { getNativeBuildEnv, nativeBuildKeys } from './pnpm/nativeBuildEnv.ts';
 import { getPinnedPnpmVersion, getPnpmCommand } from '../lib/pnpm.ts';
 
@@ -179,7 +178,6 @@ async function runWithConcurrency(tasks: (() => Promise<void>)[], concurrency: n
 }
 
 async function main() {
-	await ensureElectronTypes();
 
 	// Older branches, such as release branches, skip their install scripts when
 	// node_modules/.postinstall-state matches their inputs. Remove it on every install here, so

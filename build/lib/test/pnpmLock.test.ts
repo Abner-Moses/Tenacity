@@ -138,6 +138,6 @@ suite('pnpmLock', () => {
 	});
 
 	test('lockfile folders of projects', () => {
-		assert.deepStrictEqual(['', '.', 'extensions/git', './extensions/git/', 'extensions', '.vscode/extensions/vscode-pr-pinger', './.vscode/extensions/vscode-pr-pinger', 'build', 'build/rspack', 'build/vite/', 'test/sanity', 'src', '.vscode'].map(getLockfileFolder), ['', '', '', '', '', '', '', 'build', 'build', 'build', '', undefined, undefined]);
+		assert.deepStrictEqual(['', '.', 'extensions/git', './extensions/git/', 'extensions', '.vscode/extensions/vscode-pr-pinger', './.vscode/extensions/vscode-pr-pinger', 'build', 'build/rspack', 'build/vite/', 'test/unit', 'src', '.vscode'].map(getLockfileFolder), ['', '', '', '', '', '', '', 'build', 'build', 'build', '', undefined, undefined]);
 	});
 });

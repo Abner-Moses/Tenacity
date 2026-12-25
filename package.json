@@ -4,11 +4,11 @@
   "packageManager": "pnpm@12.16.0",
   "distro": "52c27c4af51e081d72945115482acfd7a60a88bc",
   "nativeBuild": {
-    "runtime": "electron",
-    "target": "43.8.13",
-    "disturl": "https://electronjs.org/headers",
-    "msBuildId": "16141353",
-    "buildFromSource": true
+    "runtime": "node",
+    "target": "24.22.3",
+    "disturl": "https://nodejs.org/dist",
+    "buildFromSource": true,
+    "forceProcessConfig": true
   },
   "author": {
     "name": "Microsoft Corporation"

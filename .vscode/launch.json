@@ -394,26 +394,6 @@
 			}
 		},
 		{
-			"type": "node",
-			"request": "launch",
-			"name": "Launch Smoke Test",
-			"program": "${workspaceFolder}/test/smoke/test/index.js",
-			"cwd": "${workspaceFolder}/test/smoke",
-			"timeout": 240000,
-			"args": [
-				"-l",
-				"${workspaceFolder}/.build/electron/Code - OSS.app/Contents/MacOS/Code - OSS"
-			],
-			"outFiles": [
-				"${cwd}/out/**/*.js"
-			],
-			"env": {
-				"NODE_ENV": "development",
-				"VSCODE_DEV": "1",
-				"VSCODE_CLI": "1"
-			}
-		},
-		{
 			"name": "Launch Built-in Extension",
 			"type": "extensionHost",
 			"request": "launch",
