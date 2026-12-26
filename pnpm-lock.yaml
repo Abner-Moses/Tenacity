@@ -293,9 +293,6 @@ importers:
       jschardet:
         specifier: 3.1.4
         version: 3.1.4
-      katex:
-        specifier: ^0.18.2
-        version: 0.18.10
       kerberos:
         specifier: 2.1.1
         version: 2.1.1
