@@ -12,9 +12,8 @@
 //! shortcut: no `exit` lifecycle message at quit (the shared process exits when its parent socket
 //! closes, so its `onWillShutdown` listeners do not run).
 
-use std::io::{BufRead, BufReader, Read};
 use std::path::{Path, PathBuf};
-use std::process::{Child, Command, Stdio};
+use std::process::{Child, Command};
 use std::sync::mpsc::{self, Receiver};
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
@@ -24,7 +23,7 @@ use tauri::{AppHandle, Manager};
 use tokio::sync::watch;
 
 use super::message_port::{self, Ports, valid_nonce, Port};
-use super::node::{DANGEROUS_ENV, node_path};
+use super::node::{node_path, spawn_host};
 use crate::window_config::Main;
 
 const IPC_READY: &str = "vscode:shared-process->electron-main=ipc-ready";
@@ -198,14 +197,6 @@ pub fn request(app: &AppHandle, label: &str, channel: &str, args: &[Value]) {
 	});
 }
 
-fn forward(name: &'static str, pipe: impl Read + Send + 'static) {
-	std::thread::spawn(move || {
-		for line in BufReader::new(pipe).lines().map_while(Result::ok) {
-			eprintln!("[sharedProcess] {name}: {line}");
-		}
-	});
-}
-
 fn start(app: &AppHandle) -> std::io::Result<Arc<Running>> {
 	let main = app.state::<Main>();
 	let (to_main, from_child) = mpsc::channel::<Vec<u8>>();
@@ -214,21 +205,8 @@ fn start(app: &AppHandle) -> std::io::Result<Arc<Running>> {
 	cmd.arg(main.app_root.join("out/bootstrap-fork.js"))
 		.arg("--type=shared-process")
 		.env("VSCODE_ESM_ENTRYPOINT", "vs/code/electron-utility/sharedProcess/sharedProcessMain")
-		.env("VSCODE_PARENT_PID", std::process::id().to_string())
-		.env(PARENT_PORT_ENV, parent.path())
-		.stdin(Stdio::null())
-		.stdout(Stdio::piped())
-		.stderr(Stdio::piped());
-	for k in DANGEROUS_ENV {
-		cmd.env_remove(k);
-	}
-	let mut child = cmd.spawn()?;
-	if let Some(p) = child.stdout.take() {
-		forward("stdout", p);
-	}
-	if let Some(p) = child.stderr.take() {
-		forward("stderr", p);
-	}
+		.env(PARENT_PORT_ENV, parent.path());
+	let child = spawn_host(&mut cmd, "sharedProcess")?;
 	// The first message must be the configuration (sharedProcessMain waits for it).
 	parent.send(json!({ "data": configuration(&main) }).to_string().into_bytes())?;
 

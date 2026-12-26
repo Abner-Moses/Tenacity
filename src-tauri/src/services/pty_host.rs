@@ -8,12 +8,12 @@
 //! `ChannelServer`/`ChannelClient` frame (crates/vscode-ipc), base64-encoded as a JSON string,
 //! exactly what `ipc.cp.ts` `Server` sends with `process.send`.
 
-use std::io::{BufRead, BufReader, Read, Write};
+use std::io::{BufRead, BufReader, Write};
 use std::os::fd::AsRawFd;
 use std::os::unix::net::UnixStream;
 use std::os::unix::process::CommandExt;
 use std::path::Path;
-use std::process::{Child, Command, Stdio};
+use std::process::{Child, Command};
 use std::collections::HashMap;
 use std::path::PathBuf;
 use std::pin::Pin;
@@ -30,7 +30,7 @@ use futures::stream::{Stream, StreamExt};
 use serde_json::Value;
 use vscode_ipc::{CallError, EventStream, Request, Response, ServerChannel, Value as Ipc};
 
-use super::node::{DANGEROUS_ENV, node_path};
+use super::node::{node_path, spawn_host};
 
 pub struct PtyHost {
 	child: Child,
@@ -79,29 +79,14 @@ pub fn spawn(app_root: &Path) -> std::io::Result<PtyHost> {
 	spawn_node(&args, &env)
 }
 
-fn forward(name: &'static str, pipe: impl Read + Send + 'static) {
-	std::thread::spawn(move || {
-		for line in BufReader::new(pipe).lines().map_while(Result::ok) {
-			eprintln!("[ptyHost] {name}: {line}");
-		}
-	});
-}
-
 fn spawn_node(args: &[String], env: &[(&str, &str)]) -> std::io::Result<PtyHost> {
 	let (parent, child_end) = UnixStream::pair()?;
 	let child_fd = child_end.as_raw_fd();
 	let mut cmd = Command::new(node_path());
 	cmd.args(args)
 		.envs(env.iter().copied())
-		.env("VSCODE_PARENT_PID", std::process::id().to_string())
 		.env("NODE_CHANNEL_FD", "3")
-		.env("NODE_CHANNEL_SERIALIZATION_MODE", "json")
-		.stdin(Stdio::null())
-		.stdout(Stdio::piped())
-		.stderr(Stdio::piped());
-	for k in DANGEROUS_ENV {
-		cmd.env_remove(k);
-	}
+		.env("NODE_CHANNEL_SERIALIZATION_MODE", "json");
 	// SAFETY: only async-signal-safe calls (dup2, fcntl) between fork and exec.
 	unsafe {
 		cmd.pre_exec(move || {
@@ -114,15 +99,8 @@ fn spawn_node(args: &[String], env: &[(&str, &str)]) -> std::io::Result<PtyHost>
 			if rc < 0 { Err(std::io::Error::last_os_error()) } else { Ok(()) }
 		});
 	}
-	let mut child = cmd.spawn()?;
+	let child = spawn_host(&mut cmd, "ptyHost")?;
 	drop(child_end);
-
-	if let Some(p) = child.stdout.take() {
-		forward("stdout", p);
-	}
-	if let Some(p) = child.stderr.take() {
-		forward("stderr", p);
-	}
 
 	let (to_host, outgoing) = mpsc::channel::<Vec<u8>>();
 	let mut writer = parent.try_clone()?;
