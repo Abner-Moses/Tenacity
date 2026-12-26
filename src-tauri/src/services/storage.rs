@@ -198,8 +198,8 @@ fn open_database(path: &Path, workspace: &Json) -> rusqlite::Result<Connection> 
 	if !folder.exists() {
 		let _ = std::fs::create_dir_all(folder);
 		let meta = match (&workspace["uri"], &workspace["configPath"]) {
-			(uri, _) if uri.is_object() => Some(json!({ "folder": uri_string(uri) })),
-			(_, config) if config.is_object() => Some(json!({ "workspace": uri_string(config) })),
+			(uri, _) if uri.is_object() => Some(json!({ "folder": super::uri_to_string(uri) })),
+			(_, config) if config.is_object() => Some(json!({ "workspace": super::uri_to_string(config) })),
 			_ => None,
 		};
 		if let Some(meta) = meta {
@@ -209,15 +209,6 @@ fn open_database(path: &Path, workspace: &Json) -> rusqlite::Result<Connection> 
 	let db = Connection::open(path)?;
 	db.execute_batch("PRAGMA user_version = 1; CREATE TABLE IF NOT EXISTS ItemTable (key TEXT UNIQUE ON CONFLICT REPLACE, value BLOB);")?;
 	Ok(db)
-}
-
-/// `URI#toString()` for a `file:` URI: `encodeURIComponentFast` keeps unreserved chars and `/`.
-/// shortcut: `file:` with an empty authority only (what local windows send); others need the full
-/// `_asFormatted` port.
-fn uri_string(uri: &Json) -> String {
-	const PATH: &percent_encoding::AsciiSet = &percent_encoding::NON_ALPHANUMERIC.remove(b'-').remove(b'.').remove(b'_').remove(b'~').remove(b'/');
-	let path = uri["path"].as_str().unwrap_or_default();
-	format!("{}://{}", uri["scheme"].as_str().unwrap_or("file"), percent_encoding::utf8_percent_encode(path, PATH))
 }
 
 impl ServerChannel for Channel {

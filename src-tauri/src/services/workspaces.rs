@@ -20,11 +20,11 @@ use std::sync::{Arc, Mutex};
 use futures::channel::mpsc::{UnboundedSender, unbounded};
 use futures::future::{BoxFuture, FutureExt};
 use futures::stream::StreamExt;
-use percent_encoding::{AsciiSet, NON_ALPHANUMERIC, percent_decode_str, utf8_percent_encode};
+use percent_encoding::percent_decode_str;
 use serde_json::{Value as Json, json};
 use vscode_ipc::{CallError, EventStream, ServerChannel, Value};
 
-use super::storage;
+use super::{storage, uri_to_string};
 
 const KEY: &str = "history.recentlyOpenedPathsList";
 const MAX_TOTAL_RECENT_ENTRIES: usize = 500;
@@ -232,30 +232,8 @@ fn to_wire(entries: &[Json]) -> Json {
 	json!({ "workspaces": workspaces, "files": files })
 }
 
-// shortcut: minimal `URI#toString` / `URI.parse` (no Windows drive letters, no `%` edge cases beyond
-// percent-coding); upgrade with Windows or remote support.
-const COMPONENT: &AsciiSet = &NON_ALPHANUMERIC.remove(b'-').remove(b'.').remove(b'_').remove(b'~');
-const PATH: &AsciiSet = &COMPONENT.remove(b'/');
-const AUTHORITY: &AsciiSet = &COMPONENT.remove(b'@').remove(b':');
-
-fn uri_to_string(u: &Json) -> String {
-	let scheme = u["scheme"].as_str().unwrap_or("file");
-	let authority = u["authority"].as_str().unwrap_or_default();
-	let enc = |s: &str, set: &'static AsciiSet| utf8_percent_encode(s, set).to_string();
-	let mut s = format!("{scheme}:");
-	if !authority.is_empty() || scheme == "file" {
-		s += &format!("//{}", enc(authority, AUTHORITY));
-	}
-	s += &enc(u["path"].as_str().unwrap_or_default(), PATH);
-	if let Some(q) = u["query"].as_str().filter(|q| !q.is_empty()) {
-		s += &format!("?{}", enc(q, COMPONENT));
-	}
-	if let Some(f) = u["fragment"].as_str().filter(|f| !f.is_empty()) {
-		s += &format!("#{}", enc(f, COMPONENT));
-	}
-	s
-}
-
+// shortcut: minimal `URI.parse` (no Windows drive letters, no `%` edge cases beyond percent-coding);
+// upgrade with Windows or remote support.
 fn parse_uri(s: &str) -> Json {
 	let dec = |s: &str| percent_decode_str(s).decode_utf8_lossy().into_owned();
 	let (rest, fragment) = s.split_once('#').unwrap_or((s, ""));

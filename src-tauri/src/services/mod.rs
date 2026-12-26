@@ -26,6 +26,7 @@ pub mod workspaces;
 
 use std::path::PathBuf;
 
+use percent_encoding::{AsciiSet, NON_ALPHANUMERIC, utf8_percent_encode};
 use vscode_ipc::CallError;
 
 /// Any error as a plain `Error` for the workbench.
@@ -46,6 +47,29 @@ pub fn file_path(uri: &serde_json::Value) -> Result<PathBuf, CallError> {
 		(Some("file"), Some(path)) => Ok(PathBuf::from(path)),
 		_ => Err(CallError::message(format!("Expected a file URI, got {uri}"))),
 	}
+}
+
+/// `URI#toString()` of a `UriComponents`.
+// shortcut: no Windows drive letters; upgrade with Windows support.
+fn uri_to_string(u: &serde_json::Value) -> String {
+	const COMPONENT: &AsciiSet = &NON_ALPHANUMERIC.remove(b'-').remove(b'.').remove(b'_').remove(b'~');
+	const PATH: &AsciiSet = &COMPONENT.remove(b'/');
+	const AUTHORITY: &AsciiSet = &COMPONENT.remove(b'@').remove(b':');
+	let scheme = u["scheme"].as_str().unwrap_or("file");
+	let authority = u["authority"].as_str().unwrap_or_default();
+	let enc = |s: &str, set: &'static AsciiSet| utf8_percent_encode(s, set).to_string();
+	let mut s = format!("{scheme}:");
+	if !authority.is_empty() || scheme == "file" {
+		s += &format!("//{}", enc(authority, AUTHORITY));
+	}
+	s += &enc(u["path"].as_str().unwrap_or_default(), PATH);
+	if let Some(q) = u["query"].as_str().filter(|q| !q.is_empty()) {
+		s += &format!("?{}", enc(q, COMPONENT));
+	}
+	if let Some(f) = u["fragment"].as_str().filter(|f| !f.is_empty()) {
+		s += &format!("#{}", enc(f, COMPONENT));
+	}
+	s
 }
 
 /// Upstream's macOS `mnemonicMenuLabel` and `mnemonicButtonLabel`: drops `&&` and `(&&X)`.
