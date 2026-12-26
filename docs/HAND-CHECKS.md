@@ -18,6 +18,15 @@ Screen control, learned 2026-12-26:
 
 Round of 2026-12-26 (built app): complete. Only the `OWNER` lines are left (Escape in A1.4, B2.2, C4).
 
+Second round of 2026-12-26 (built app after the simplify round), only the lines the changes could reach: **PASS**
+A1.1, A1.5, A1.6, A2.1, A2.12, A3.1 (trust and git), A3.2 (200,000 lines, history back after a restart), A3.4, A3.5, A4.1,
+text search, gallery search, quit with a terminal or a question open, launch without a flash. It found two older bugs, both
+fixed: the built app had no syntax highlighting, and saved tabs did not come back. **NOT RUN** in this round: installing an
+extension, debugging, the Testing view, save dialogs, Dock drops, the installed `tenacity` shell command.
+
+To keep a check away from your own data, start the binary with a scratch `HOME` and `VSCODE_APPDATA`: recent and trusted
+folders live in `~/.tenacity-shared`, outside the profile.
+
 ## Setup (once per round)
 
 ```bash
@@ -70,6 +79,10 @@ Scratch folders: `mkdir -p ~/tc/a ~/tc/b && printf 'one\ntwo\nthree\n' > ~/tc/a/
 1. Open a `.md` file, Cmd+Shift+V: the Markdown preview renders (headings, a code block, an image). **PASS (opened with the toolbar button; W78)**
 2. Extensions view: click an installed extension: its details page renders the README. **PASS (installed and not installed)**
 3. Command Palette > "Show Release Notes": the page renders, or shows a clear "not available" message (no blank editor). **PASS: the command does not exist, so there is no blank editor**
+
+### A5. Editor basics
+1. In the built app, open a `.js` file: keywords, strings and comments have different colours. **PASS (failed first: all text was one colour; fixed 2026-12-26)**
+2. Open two files, quit, start again: both tabs come back. The same after Developer: Reload Window, and the terminal keeps its shell. **PASS (failed first: only unsaved files came back; fixed 2026-12-26)**
 
 ## Part B: Python, updates and keychain
 

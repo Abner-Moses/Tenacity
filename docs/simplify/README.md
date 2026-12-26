@@ -79,6 +79,12 @@ transport ([BOUND-1](boundaries.md), -80), the URL queue ([MAIN-1](main-process.
 Order of work: BOUND-1 before IPC-2 and NODE-4, because all three edit `pty_host.rs`. NODE-2 (the command line program)
 waits for an owner decision.
 
+## Done so far
+
+First round, merged 2026-12-26 (about 85,000 lines fewer): rows 1, 4, 5 and 7 of the table, most of row 3, BOUND-1,
+BOUND-3, BOUND-4 and MAIN-1, the private marketplace and the browser-only extension services. The findings keep their old
+line numbers. Still open from the table: 2, 6, 8, 9, 10. `git log --grep=simplify` lists every change.
+
 ## Recursion
 
 Recursion was checked wherever code was read. Two places are simpler as a loop:

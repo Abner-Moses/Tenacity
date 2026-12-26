@@ -6,26 +6,22 @@ each). The plan itself lives in `docs/ROADMAP.md`; don't duplicate it here.
 
 ## Now
 
-- Updated: 2026-12-26 (evening) by Claude (Opus 5.6 lead).
-- Where to work: a new branch from the main line, `claude/great-johnson-yfcc6q`, which has everything (merged 2026-12-26). The finished worktrees and branches were removed.
-- Active work: nobody, and no open item for an agent. Codex: merge the main line into `codex/main` first (`docs/BRANCHES.md` "Keeping Codex current"); it is far behind.
-- Current item: none. The GUI checks in `docs/HAND-CHECKS.md` are done; only the `OWNER` lines are left. No code is left half-done.
-- Skills to load first: `ponytail:ponytail`; `computer-use` (the checks); `superpowers:systematic-debugging` for anything that fails; `superpowers:verification-before-completion` before calling anything done. Screen control needs the owner's approval in a new chat: ask for "Tenacity" (`com.continuum.tenacity`), the renamed app.
+- Updated: 2026-12-26 (night) by Claude (Opus 5.6 lead).
+- Where to work: a new branch from the main line, `claude/great-johnson-yfcc6q`, which has everything.
+- Active work: nobody. Codex: merge the main line into `codex/main` first (`docs/BRANCHES.md` "Keeping Codex current"); it is far behind.
+- Current item: none. No code is left half-done.
+- Skills to load first: `ponytail:ponytail`; `computer-use` (the checks); `superpowers:systematic-debugging` for anything that fails; `superpowers:verification-before-completion` before calling anything done. Screen control needs the owner's approval in a new chat: ask for "Tenacity" (`com.continuum.tenacity`).
 - Done this round:
-  - The launch no longer flashes white or blue (W81): checked frame by frame in a debug build, first and second launch.
-  - `bootstrapESM.test.ts` deleted: Electron only, and its `asar` import stopped the whole unit suite on a clean install.
-  - Webviews render: Markdown preview and extension README checked in a copy of the built app (W78). To debug a webview, copy the .app to a scratch folder, remove the CSP line from its `pre/index.html`, and `fetch` log lines to a small server on `http://log.localhost:<port>`.
-  - Cancel in 3-button dialogs: not reproduced. Two Cancel clicks kept the edit and left the file alone; Don't Save discarded the edit. No code changed.
-  - Product renamed from Tenacity OSS to Tenacity, internal names included (DECISIONS 2026-12-26). Old data folders are left in place and unused.
-  - Bugs the checks found, all fixed and seen working: debugging never started (a telemetry service registered only in the web build); the Testing view never listed a test (NUL in the test ids); Select Interpreter offered only `.venv` and `venv`; the app forgot its windows on quit (W51: now `<userData>/windows.json`, written on focus changes, window close and quit); the `tenacity://` warning was a detached system dialog; a missing debugpy blocked later debug starts.
-  - Found with full-screen control, fixed and seen working: the title bar could not move or zoom the window (W80); WebKit's "Reload" menu covered ours (W79); a folder opened by macOS (Finder, Dock, `open`) kept a trailing slash and so missed its unsaved edits, tabs and trust; File > New Window did nothing with no window open.
-  - The `tenacity` shell command could not be installed from the built app: its script was not staged. Fixed; the script was tested through a link in a scratch folder, not through the Command Palette (that writes to `/usr/local/bin`).
-  - Docs rewritten for readers: `docs/README.md` (index), `USING`, `DEVELOPING`, `ARCHITECTURE`, `PLAN`. The setup, tracer, channel and gotcha sections of CLAUDE.md moved there.
+  - Audit of the whole program (`docs/simplify/`), then its first round: about 85,000 lines fewer, the Rust main process split by feature, no Electron archive code left.
+  - `docs/FEATURES.md`: every feature folder, what it needs, what needs it, how to remove it.
+  - Fixed, all older than this round: no syntax highlighting in the built app (its engines were looked up in `node_modules.asar.unpacked`; the cause of the `application/wasm` log line); saved tabs did not come back (every window got an empty `filesToOpenOrCreate`); files opened while a window loads were lost; dead "Connect to…" link on the Welcome page.
 - Next task, in this order:
-  1. Owner: the `OWNER` lines in HAND-CHECKS, and turn on private vulnerability reporting (repository Settings > Security): `SECURITY.md` sends people there and it is off.
-  2. The release list in `docs/PLAN.md` "Before a release".
-- Small things seen, not looked into: `out/cli.js` can't find `cliProcessMain.js` in the unbundled app (`src/vs/code/node/cli.ts` line 122-131 picks the bundled path unless `VSCODE_DEV` is set), so CLI commands such as `--install-extension` fail there; the log line `Unexpected response MIME type. Expected 'application/wasm'` (highlighting works); the Welcome page still shows "Connect to…"; the Extensions view says "Marketplace"; `vscode:disconnect` is logged as an unported channel on reload.
-- Gate results (2026-12-26, all fixes in): typecheck 0; layers OK; compile OK; test-node 10,288 / 0 (run with `--workers 4`, which takes seconds); Python extension tests 13 / 0; cargo test 122 + 16 / 0; clippy 0 warnings; the .app and .dmg build. CI on `c824fe50`: the `rust` and `dmg` jobs pass (run 51947170763).
+  1. The open rows of `docs/simplify/README.md`: 6 (usage reporting in built-in extensions), 9 (diagnostics service), 2 (OAuth client), 8 (Monaco as a product), 10 (GPU renderer). One branch each.
+  2. Small bugs from the audit: settings link in `extensionsActions.ts` (stray `}`), `return` for `continue` in `jsonValidationExtensionPoint.ts`, unescaped name in `notebookInlineVariables.ts`, git's calls to missing `_chat.*` / `_aiEdits.*` commands.
+  3. The `NOT RUN` checks in HAND-CHECKS "Second round".
+  4. Owner: the `OWNER` lines in HAND-CHECKS, private vulnerability reporting (repository Settings > Security; `SECURITY.md` sends people there), then the release list in `docs/PLAN.md` "Before a release".
+- Small things seen, not looked into: `out/cli.js` can't find `cliProcessMain.js` in the unbundled app, so CLI commands such as `--install-extension` fail; the Extensions view says "Marketplace"; `vscode:disconnect` is logged as an unported channel on reload; the hygiene check fails (1,369 lines, mostly fonts read as text and headers on our own files); 12 browser tests fail in Chrome, as they did before this round (no gate runs them).
+- Gate results (2026-12-26, all fixes in): typecheck 0; layers OK; compile OK; test-node 9,876 / 0 (fewer than before: tests of removed code went with it); build tests 834 / 0; cargo test 117 + 20 / 0; clippy 0 warnings; the .app and .dmg build. A clean install from the new lockfile was not tried.
 - Known and accepted:
   - `pnpm audit`: 2 high in `domutils` (through `node-html-parser`). Not reachable: it passes its own adapter to `css-select`, and the fixed version is an ES-module major.
   - `capabilities/workbench.json` still grants `core:default`; try dropping it with a check of the app.
@@ -33,6 +29,7 @@ each). The plan itself lives in `docs/ROADMAP.md`; don't duplicate it here.
   - Running a release app from a new location refuses the old cached `seti.woff` path once at startup.
 - Unreviewed [codex] commits: none.
 - Open questions (owner):
+  - Delete the unfinished command line (about 1,900 lines), the component explorer (11,400) and the GitHub client (20,900 plus tests; only the "Performance Issue" search uses it)? Recommended: yes to all.
   - `LICENSE.txt` line 3 still says "Continuum (Tenacity OSS)"; agents may not edit that file.
   - Is the name Tenacity free to use? An audio editor may already have it (not checked).
   - Is the public repository intended now? Turn on private vulnerability reporting in the GitHub settings, which `SECURITY.md` relies on.
@@ -67,6 +64,7 @@ Older notes are in git: `git show 17830e93:docs/HANDOFF.md`.
 
 One line per round, newest first.
 
+- 2026-12-26, Claude: whole-program audit and first simplify round, three older bugs fixed, feature map written.
 - 2026-12-26, Claude: Electron removed, product renamed, all checks on the running app done, docs rewritten.
 - 2026-12-17, Claude: updater, keychain, Python support, webviews.
 - 2026-12-16, Claude: extension host, shared process, language extensions, new colours and fonts.
