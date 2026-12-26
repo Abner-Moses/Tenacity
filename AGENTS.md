@@ -1,6 +1,6 @@
-# AGENTS.md: Tenacity OSS (for Codex / GPT agents)
+# AGENTS.md: Tenacity (for Codex / GPT agents)
 
-Tenacity OSS = the VS Code workbench (Code-OSS 1.150.0, MIT) with non-essential features deleted,
+Tenacity = the VS Code workbench (Code-OSS 1.150.0, MIT) with non-essential features deleted,
 running on Tauri 2 with a Rust main process instead of Electron. macOS only for now.
 `CLAUDE.md` holds the full project rules; this file is the operating contract for Codex. Both
 agents share the same plan (`docs/ROADMAP.md`) and the same checkpoint file (`docs/HANDOFF.md`).

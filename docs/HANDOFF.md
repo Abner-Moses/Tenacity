@@ -10,7 +10,7 @@ each). The plan itself lives in `docs/ROADMAP.md`; don't duplicate it here.
 - Where to work: the worktree `.claude/worktrees/final` (branch `claude/9-final`; it has a real `node_modules` and the last build in `target/release/bundle/macos/`). Push it with `git push origin claude/9-final:claude/6.2-python`. The main line `claude/great-johnson-yfcc6q` gets it only after the checks pass and the owner agrees.
 - Active work: nobody. The next agent, Claude or Codex, claims the checks (CODEX-ROADMAP Part C). Codex: start from `docs/BRANCHES.md` "Current base", never on Claude's branch.
 - Current item: the GUI checks in `docs/HAND-CHECKS.md`, run with screen control on the built app. Results are on each line there. No code is left half-done.
-- Skills to load first: `ponytail:ponytail`; `computer-use` (the checks); `superpowers:systematic-debugging` (items 1 and 2); `superpowers:verification-before-completion` before calling anything done. Screen control needs the owner's approval again in a new chat: ask for "Tenacity OSS" and full-screen control.
+- Skills to load first: `ponytail:ponytail`; `computer-use` (the checks); `superpowers:systematic-debugging` (items 1 and 2); `superpowers:verification-before-completion` before calling anything done. Screen control needs the owner's approval again in a new chat: ask for "Tenacity" and full-screen control.
 - Fixed this round:
   - The app hung at start after a crash, on macOS's "reopen windows" alert (W74).
   - The app crashed when opened with a file or folder before setup finished (W75).

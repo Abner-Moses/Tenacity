@@ -1,5 +1,5 @@
 /*---------------------------------------------------------------------------------------------
- *  Tenacity OSS: the workbench's `window.vscode`, on Tauri instead of Electron.
+ *  Tenacity: the workbench's `window.vscode`, on Tauri instead of Electron.
  *
  *  Same API as upstream src/vs/base/parts/sandbox/electron-browser/preload.ts (the contract is
  *  src/vs/base/parts/sandbox/electron-browser/globals.ts). Injected by src-tauri/src/lib.rs as

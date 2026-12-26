@@ -1,6 +1,6 @@
 [package]
 name = "tenacity"
-description = "Tenacity OSS: the main process (replaces VS Code's Electron main process)"
+description = "Tenacity: the main process (replaces VS Code's Electron main process)"
 version.workspace = true
 edition.workspace = true
 license.workspace = true

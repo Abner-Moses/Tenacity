@@ -16,8 +16,8 @@ use security_framework::random::SecRandom;
 use vscode_ipc::{CallError, EventStream, ServerChannel, Value};
 
 // Dev and release builds use separate items, like their separate user data folders.
-const SERVICE: &str = if cfg!(debug_assertions) { "Tenacity OSS Dev Safe Storage" } else { "Tenacity OSS Safe Storage" };
-const ACCOUNT: &str = "Tenacity OSS";
+const SERVICE: &str = if cfg!(debug_assertions) { "Tenacity Dev Safe Storage" } else { "Tenacity Safe Storage" };
+const ACCOUNT: &str = "Tenacity";
 const PREFIX: &str = "v1:";
 const NONCE_LEN: usize = 12;
 const KEY_LEN: usize = 32;

@@ -1,8 +1,8 @@
-# Contributing to Tenacity OSS
+# Contributing to Tenacity
 
 ## What we accept
 
-Tenacity OSS is a small IDE, and the work is to **strip, port and test**: remove what isn't essential
+Tenacity is a small IDE, and the work is to **strip, port and test**: remove what isn't essential
 from the Code - OSS workbench, move the main process to Rust, and cover it with tests.
 
 - macOS only for now. Windows comes later; Linux is out of scope.

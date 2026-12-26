@@ -1,4 +1,4 @@
-// Builds `Tenacity OSS.app` and the .dmg: `cargo tauri build --bundles app`, then copies .build/stage/{app,node,tools}
+// Builds `Tenacity.app` and the .dmg: `cargo tauri build --bundles app`, then copies .build/stage/{app,node,tools}
 // into Contents/Resources with `ditto` (keeps symlinks) and makes the .dmg with hdiutil. Run stage-resources.mjs first.
 // Why not tauri's `bundle.resources` / `--bundles dmg`: the bundler drops every symlink, which breaks pnpm's node_modules.
 // shortcut: macOS only, unsigned (ad-hoc), host arch.
@@ -29,7 +29,7 @@ rustflags.push(`--remap-path-prefix=${process.env.CARGO_HOME ?? join(homedir(), 
 const env = { ...process.env, CARGO_ENCODED_RUSTFLAGS: rustflags.filter(Boolean).join('\x1f') };
 run('cargo', ['tauri', 'build', '--bundles', 'app', '--', '--locked'], { cwd: root, env });
 const out = join(root, 'target/release/bundle');
-const appDir = join(out, 'macos/Tenacity OSS.app');
+const appDir = join(out, 'macos/Tenacity.app');
 // shortcut: Tauri's bundler drops symlinks, so resources are copied after the build; signing must run after this copy (codesign the whole .app last) once signing is added (8.3).
 for (const d of ['app', 'node', 'tools']) {
 	await rm(join(appDir, 'Contents/Resources', d), { recursive: true, force: true });
@@ -38,11 +38,11 @@ for (const d of ['app', 'node', 'tools']) {
 // The dmg holds the app and an /Applications link to drag it onto.
 const tmp = await mkdtemp(join(root, '.build/.tmp-dmg-'));
 try {
-	run('ditto', [appDir, join(tmp, 'Tenacity OSS.app')]);
+	run('ditto', [appDir, join(tmp, 'Tenacity.app')]);
 	await symlink('/Applications', join(tmp, 'Applications'));
 	await mkdir(join(out, 'dmg'), { recursive: true });
-	const dmg = join(out, 'dmg/Tenacity OSS.dmg');
-	run('hdiutil', ['create', '-volname', 'Tenacity OSS', '-srcfolder', tmp, '-format', 'UDZO', '-ov', dmg]);
+	const dmg = join(out, 'dmg/Tenacity.dmg');
+	run('hdiutil', ['create', '-volname', 'Tenacity', '-srcfolder', tmp, '-format', 'UDZO', '-ov', dmg]);
 	console.log(`built ${appDir}\nbuilt ${dmg}`);
 } finally {
 	await rm(tmp, { recursive: true, force: true });

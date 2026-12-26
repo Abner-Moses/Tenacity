@@ -8,10 +8,10 @@ A failing line becomes a fix task.
 Screen control, learned 2026-12-26:
 - Test the built app (part C bundle): some failures exist only there (missing packages, App Transport Security).
 - Background typing (`app_type`) drops characters in the editor: type with the full-screen tools. The app menu
-  works in the background; use Tenacity OSS > Quit instead of Cmd+Q.
+  works in the background; use Tenacity > Quit instead of Cmd+Q.
 - Nobody may touch the Mac during a dialog check: a stray Return answers the dialog with its default button.
 - Rebuild the bundle: `node scripts/stage-resources.mjs && node scripts/bundle-macos.mjs`. Start it with its log:
-  `open -a "<repo>/target/release/bundle/macos/Tenacity OSS.app" --stderr <log> <folder>`.
+  `open -a "<repo>/target/release/bundle/macos/Tenacity.app" --stderr <log> <folder>`.
 
 Round of 2026-12-26 (built app): stopped early at the owner's request; every `NOT RUN` line is still to do.
 
@@ -82,7 +82,7 @@ Setup: `cd ~/tc && uv init py && cd py && uv add pytest debugpy`. Add `test_x.py
 
 ### B2. Updates and keychain (ROADMAP 7.1, 3.6)
 1. Command Palette > "Check for Updates…" is absent or reports updates as disabled; no error dialog (no update URL is configured yet). **NOT RUN**
-2. Sign in to something that stores a secret (e.g. an Open VSX extension that uses GitHub sign-in), quit, start again: you're still signed in. macOS asks for Keychain access to "Tenacity OSS Dev Safe Storage" (dev build) once after every rebuild, because each build has a new ad-hoc signature: Always Allow. The built app uses "Tenacity OSS Safe Storage". **OWNER: needs a real sign-in and the Keychain prompt**
+2. Sign in to something that stores a secret (e.g. an Open VSX extension that uses GitHub sign-in), quit, start again: you're still signed in. macOS asks for Keychain access to "Tenacity Dev Safe Storage" (dev build) once after every rebuild, because each build has a new ad-hoc signature: Always Allow. The built app uses "Tenacity Safe Storage". **OWNER: needs a real sign-in and the Keychain prompt**
 
 ## Part C: the built app (ROADMAP 8.2/8.3, 3.8, 3.9)
 Use the `.dmg` HANDOFF names. Drag the app to /Applications. It isn't signed yet: if macOS blocks it, open it once, then System Settings > Privacy & Security > Open Anyway.

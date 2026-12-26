@@ -89,6 +89,6 @@ Rust in `src-tauri` (port of `lifecycleMainService.ts`, `windowsMainService.ts`,
 
 | what | path | upstream equivalent |
 |---|---|---|
-| app root (`out/`, `extensions/`) | dev: repo checkout (`TENACITY_APP_ROOT` overrides); bundled: `Tenacity OSS.app/Contents/Resources/app` | `appRoot` |
-| user data | `~/Library/Application Support/Tenacity OSS`; debug builds: `tenacity-oss-dev` | `~/Library/Application Support/Code - OSS` |
-| extensions | `~/.tenacity-oss/extensions` (from `product.json#dataFolderName`) | `~/.vscode-oss/extensions` |
+| app root (`out/`, `extensions/`) | dev: repo checkout (`TENACITY_APP_ROOT` overrides); bundled: `Tenacity.app/Contents/Resources/app` | `appRoot` |
+| user data | `~/Library/Application Support/Tenacity`; debug builds: `tenacity-dev` | `~/Library/Application Support/Code - OSS` |
+| extensions | `~/.tenacity/extensions` (from `product.json#dataFolderName`) | `~/.vscode-oss/extensions` |

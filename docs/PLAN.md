@@ -1,6 +1,6 @@
 # Plan
 
-Tenacity OSS: the VS Code workbench, stripped to the essentials, on Tauri with a Rust main
+Tenacity: the VS Code workbench, stripped to the essentials, on Tauri with a Rust main
 process. macOS first. Work in **tracer bullets**: get one thin path working end to end, then widen
 it. Every step ends green (its gate passes) and is committed.
 
@@ -13,7 +13,7 @@ Status key: ✅ done · ◐ partly done · ☐ not started
 
 ## ✅ Step 1: Repo and foundations
 - One clean initial commit, laid out as our own project. Microsoft's repo tooling is removed.
-- `product.json` rebranded (Tenacity OSS / Continuum / `tenacity://` / Open VSX).
+- `product.json` rebranded (Tenacity / Continuum / `tenacity://` / Open VSX).
 - Rust workspace: `crates/vscode-ipc` (protocol, tested) and `src-tauri` (window, `vscode-file://`,
   IPC bridge).
 - `preload/preload.js`: `window.vscode` on Tauri.
@@ -129,7 +129,7 @@ product.json `updateUrl` + `updatePublicKey` (empty = disabled; Rust can't read 
 **Gate:** a test against a local manifest with a signed dummy build.
 
 ## ◐ Step 11: Packaging
-`cargo tauri build` → `Tenacity OSS.app` + `.dmg`. Stage `out/`, built-in extensions, production
+`cargo tauri build` → `Tenacity.app` + `.dmg`. Stage `out/`, built-in extensions, production
 `node_modules`, a Node 24 binary and the Ruff/ty binaries as Tauri `resources`
 (write `scripts/stage-resources.mjs` at this point, not before). Code signing and notarization
 come when an Apple Developer ID is available.

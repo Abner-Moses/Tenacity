@@ -1,6 +1,6 @@
-# CLAUDE.md: Tenacity OSS
+# CLAUDE.md: Tenacity
 
-**Tenacity OSS** (by Continuum) is a barebones, essential IDE. It is the VS Code workbench
+**Tenacity** (by Continuum) is a barebones, essential IDE. It is the VS Code workbench
 (from Code-OSS, MIT) with everything non-essential stripped out, running on **Tauri 2** instead
 of Electron, with a **Rust main process**. Target: **macOS only for now** (decision 2026-12-01).
 Windows comes later; Linux is out of scope. Mark macOS-only code with a
@@ -167,7 +167,7 @@ Read these before changing anything:
    on capability checks.
 6. **Never install or download Electron.** Use `ELECTRON_SKIP_BINARY_DOWNLOAD=1`. Native Node
    addons are built for plain Node, not the Electron ABI.
-7. **Branding is Tenacity OSS / Continuum** everywhere user-visible. Keep Microsoft's MIT notice
+7. **Branding is Tenacity / Continuum** everywhere user-visible. Keep Microsoft's MIT notice
    in `LICENSE.txt` and `ThirdPartyNotices.txt` (the license requires it).
 8. **Commits:** small, imperative and scoped (`strip: remove chat contrib`,
    `main: port storage channel`, `python: add ty language server`). Each commit leaves the
@@ -378,7 +378,7 @@ Read the log:
   (W20, W21). Expect more Chromium-only APIs: gate them on a capability check (rule 5).
 - Debug builds run the workbench "out of sources" (W22): `workbench-dev.html`, `VSCODE_DEV=1`,
   and CSS loaded through an import map built from `cssModules`. If CSS is missing, check that.
-- In dev, user data lives in `~/Library/Application Support/tenacity-oss-dev` (was upstream's fixed dev
+- In dev, user data lives in `~/Library/Application Support/tenacity-dev` (was upstream's fixed dev
   name, `userDataPath.ts`; Rust copies it in `window_config.rs`). Delete that folder for a clean
   start. TS and Rust must keep the same name (renamed from `code-oss-dev`).
 - A Tauri command that is a plain `fn` runs on the main thread. Make it `async fn` if it can block

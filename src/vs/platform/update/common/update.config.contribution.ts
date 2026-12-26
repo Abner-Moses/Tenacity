@@ -68,7 +68,7 @@ configurationRegistry.registerConfiguration({
 			default: true,
 			scope: ConfigurationScope.APPLICATION,
 			title: localize('enableWindowsBackgroundUpdatesTitle', "Enable Background Updates"),
-			description: localize('enableWindowsBackgroundUpdates', "Enable to download and install new Tenacity OSS versions in the background."),
+			description: localize('enableWindowsBackgroundUpdates', "Enable to download and install new Tenacity versions in the background."),
 			included: isWindows && !isWeb
 		},
 		'update.enableEarlyStaging': {
@@ -129,7 +129,7 @@ configurationRegistry.registerConfiguration({
 			default: true,
 			experiment: { mode: 'auto' },
 			scope: ConfigurationScope.APPLICATION,
-			description: localize('showOutdatedBuildReminder', "Show a reminder to update once this version of Tenacity OSS is two months old. The reminder is shown at most once a month."),
+			description: localize('showOutdatedBuildReminder', "Show a reminder to update once this version of Tenacity is two months old. The reminder is shown at most once a month."),
 			included: !isWeb
 		},
 		'update.titleBar': {

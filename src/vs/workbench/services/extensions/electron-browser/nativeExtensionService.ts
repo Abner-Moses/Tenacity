@@ -167,7 +167,7 @@ export class NativeExtensionService extends AbstractExtensionService implements 
 					nls.localize('extensionService.versionMismatchCrash', "Extension host cannot start: version mismatch."),
 					[{
 						telemetryId: NotificationActionTelemetryId.Relaunch,
-						label: nls.localize('relaunch', "Relaunch Tenacity OSS"),
+						label: nls.localize('relaunch', "Relaunch Tenacity"),
 						run: () => {
 							this._instantiationService.invokeFunction((accessor) => {
 								const hostService = accessor.get(IHostService);

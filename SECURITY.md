@@ -8,7 +8,7 @@ to reproduce and the impact.
 
 ## Supported versions
 
-Tenacity OSS is at an early stage. Only the latest version is supported.
+Tenacity is at an early stage. Only the latest version is supported.
 
 ## In scope
 
