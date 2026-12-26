@@ -273,7 +273,7 @@ How to add a Rust channel in detail: `src-tauri/src/services/README.md`.
 
 Status as of 2026-12-26: all planned code is written (ROADMAP Levels 1-8) and Electron is out of the tree.
 The checks in `docs/HAND-CHECKS.md` are done except its `OWNER` lines. What is left: those, and signing. Everything is merged
-into the main line, including the first simplify round (`docs/simplify/README.md` "Done so far"). What each
+into the main line, including the first simplify round (`docs/simplify/README.md` "Done so far"). The second round waits on `claude/10-integration` for its on-screen checks. What each
 feature depends on: `docs/FEATURES.md`. The current branch, gate results and next task are
 in `docs/HANDOFF.md` "Now"; the status per step is in `docs/PLAN.md`.
 - Kept on purpose: `IEditSessionIdentityService` (the git extension uses it); `IRemoteAgentService`,

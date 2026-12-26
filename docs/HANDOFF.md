@@ -6,22 +6,19 @@ each). The plan itself lives in `docs/ROADMAP.md`; don't duplicate it here.
 
 ## Now
 
-- Updated: 2026-12-26 (night) by Claude (Opus 5.6 lead).
-- Where to work: a new branch from the main line, `claude/great-johnson-yfcc6q`, which has everything.
+- Updated: 2026-12-27 by Claude (Opus 5.6 lead).
+- Where to work: `claude/10-integration`. It holds ROADMAP 10.2-10.7, reviewed, all gates green, **not merged into the main line yet**.
 - Active work: nobody. Codex: merge the main line into `codex/main` first (`docs/BRANCHES.md` "Keeping Codex current"); it is far behind.
-- Current item: none. No code is left half-done.
+- Current item: 10.9, the on-screen checks. No code is left half-done.
 - Skills to load first: `ponytail:ponytail`; `computer-use` (the checks); `superpowers:systematic-debugging` for anything that fails; `superpowers:verification-before-completion` before calling anything done. Screen control needs the owner's approval in a new chat: ask for "Tenacity" (`com.continuum.tenacity`).
-- Done this round:
-  - Audit of the whole program (`docs/simplify/`), then its first round: about 85,000 lines fewer, the Rust main process split by feature, no Electron archive code left.
-  - `docs/FEATURES.md`: every feature folder, what it needs, what needs it, how to remove it.
-  - Fixed, all older than this round: no syntax highlighting in the built app (its engines were looked up in `node_modules.asar.unpacked`; the cause of the `application/wasm` log line); saved tabs did not come back (every window got an empty `filesToOpenOrCreate`); files opened while a window loads were lost; dead "Connect to…" link on the Welcome page.
+- Done this round (about 35,000 lines fewer): Microsoft's usage reporting and experiment client out of six built-in extensions; git's calls to missing chat commands; the diagnostics service reduced to one method; the unused OAuth client; Monaco as a product; the editor renderer that needs a private package; the small bugs of the audit; a dead "Manage Trusted MCP Servers" menu entry.
 - Next task, in this order:
-  1. ROADMAP Level 10, the open rows of `docs/simplify/README.md`: 6 (usage reporting in built-in extensions), 9 (diagnostics service), 2 (OAuth client), 8 (Monaco as a product), 10 (GPU renderer). One branch each.
-  2. Small bugs from the audit: settings link in `extensionsActions.ts` (stray `}`), `return` for `continue` in `jsonValidationExtensionPoint.ts`, unescaped name in `notebookInlineVariables.ts`, git's calls to missing `_chat.*` / `_aiEdits.*` commands.
+  1. HAND-CHECKS "Third round" 1-6 on the built app (rebuild it: compile, stage, bundle). The last request for screen control got no answer: the owner was away.
+  2. If they pass: merge `claude/10-integration` into the main line, push, then remove the merged `claude/10.*` branches.
   3. The `NOT RUN` checks in HAND-CHECKS "Second round".
   4. Owner: the `OWNER` lines in HAND-CHECKS, private vulnerability reporting (repository Settings > Security; `SECURITY.md` sends people there), then the release list in `docs/PLAN.md` "Before a release".
-- Small things seen, not looked into: `out/cli.js` can't find `cliProcessMain.js` in the unbundled app, so CLI commands such as `--install-extension` fail; the Extensions view says "Marketplace"; `vscode:disconnect` is logged as an unported channel on reload; the hygiene check fails (1,369 lines, mostly fonts read as text and headers on our own files); 12 browser tests fail in Chrome, as they did before this round (no gate runs them).
-- Gate results (2026-12-26, all fixes in): typecheck 0; layers OK; compile OK; test-node 9,876 / 0 (fewer than before: tests of removed code went with it); build tests 834 / 0; cargo test 117 + 20 / 0; clippy 0 warnings; the .app and .dmg build. A fresh clone installs with `--frozen-lockfile` and compiles. CI on `f76fe1f0`: `rust` passes; `dmg` was not run (it starts only by hand or on a tag).
+- Small things seen, not looked into: `out/cli.js` can't find `cliProcessMain.js` in the unbundled app, so CLI commands such as `--install-extension` fail; the Extensions view says "Marketplace"; `vscode:disconnect` is logged as an unported channel on reload; the hygiene check fails (1,369 lines, mostly fonts read as text and headers on our own files); some browser tests fail in Chrome (settings editor, tabs, account menu, startup page, and others; the same ones before and after this round; no gate runs them).
+- Gate results (2026-12-26, `claude/10-integration`): typecheck 0; layers OK; compile OK; test-node 9,784 / 0 (fewer than before: tests of removed code went with it); build tests 834 / 0; the .app and .dmg build. Browser tests in Chrome: no failure that the old tree doesn't have. Rust is unchanged, so `cargo test` and clippy were not run again.
 - Known and accepted:
   - `pnpm audit`: 2 high in `domutils` (through `node-html-parser`). Not reachable: it passes its own adapter to `css-select`, and the fixed version is an ES-module major.
   - `capabilities/workbench.json` still grants `core:default`; try dropping it with a check of the app.
@@ -29,6 +26,7 @@ each). The plan itself lives in `docs/ROADMAP.md`; don't duplicate it here.
   - Running a release app from a new location refuses the old cached `seti.woff` path once at startup.
 - Unreviewed [codex] commits: none.
 - Open questions (owner):
+  - Delete the second experimental renderer too (`editor.experimentalGpuAcceleration: on`, about 5,200 lines, off by default)? Recommended: yes, unless someone will test it in WebKit.
   - Delete the unfinished command line (about 1,900 lines), the component explorer (11,400) and the GitHub client (20,900 plus tests; only the "Performance Issue" search uses it)? Recommended: yes to all.
   - `LICENSE.txt` line 3 still says "Continuum (Tenacity OSS)"; agents may not edit that file.
   - Is the name Tenacity free to use? An audio editor may already have it (not checked).
@@ -64,6 +62,7 @@ Older notes are in git: `git show 17830e93:docs/HANDOFF.md`.
 
 One line per round, newest first.
 
+- 2026-12-27, Claude: second simplify round (ROADMAP 10.2-10.7) on `claude/10-integration`, waiting for the on-screen checks.
 - 2026-12-26, Claude: whole-program audit and first simplify round, three older bugs fixed, feature map written.
 - 2026-12-26, Claude: Electron removed, product renamed, all checks on the running app done, docs rewritten.
 - 2026-12-17, Claude: updater, keychain, Python support, webviews.

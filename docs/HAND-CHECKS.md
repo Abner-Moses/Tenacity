@@ -24,6 +24,16 @@ text search, gallery search, quit with a terminal or a question open, launch wit
 fixed: the built app had no syntax highlighting, and saved tabs did not come back. **NOT RUN** in this round: installing an
 extension, debugging, the Testing view, save dialogs, Dock drops, the installed `tenacity` shell command.
 
+Third round (built app after ROADMAP 10.2-10.7). From its logs, 2026-12-26: the git, merge conflict, Markdown, TypeScript, HTML
+and JSON extensions start without errors and their language servers run: **PASS**. On screen, all **NOT RUN**:
+1. Edit, scroll and select in a long file; the minimap, overview ruler, line numbers and bracket guides look right.
+2. A diff shows its changes; links in a comment open; word suggestions appear (the editor worker).
+3. TypeScript: errors show; "Extract to function" opens the rename box; Organize Imports works.
+4. Git: stage, commit, discard. Merge conflict: "Accept Current Change".
+5. Markdown preview opens. Code pasted into an untitled file gets its language detected.
+6. Type in the command palette: matching letters are highlighted. A peek view (Go to References) has its own background.
+7. A marketplace extension with its own account can sign in, and its account menu works (needs an account: OWNER).
+
 To keep a check away from your own data, start the binary with a scratch `HOME` and `VSCODE_APPDATA`: recent and trusted
 folders live in `~/.tenacity-shared`, outside the profile.
 
