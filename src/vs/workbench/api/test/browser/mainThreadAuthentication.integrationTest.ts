@@ -4,7 +4,6 @@
  *--------------------------------------------------------------------------------------------*/
 
 import assert from 'assert';
-import { URI } from '../../../../base/common/uri.js';
 import { IDialogService } from '../../../../platform/dialogs/common/dialogs.js';
 import { TestDialogService } from '../../../../platform/dialogs/test/common/testDialogService.js';
 import { TestInstantiationService } from '../../../../platform/instantiation/test/common/instantiationServiceMock.js';
@@ -36,8 +35,6 @@ import { IOpenerService } from '../../../../platform/opener/common/opener.js';
 import { IUserActivityService, UserActivityService } from '../../../services/userActivity/common/userActivityService.js';
 import { ISecretStorageService } from '../../../../platform/secrets/common/secrets.js';
 import { TestSecretStorageService } from '../../../../platform/secrets/test/common/testSecretStorageService.js';
-import { IDynamicAuthenticationProviderStorageService } from '../../../services/authentication/common/dynamicAuthenticationProviderStorage.js';
-import { DynamicAuthenticationProviderStorageService } from '../../../services/authentication/browser/dynamicAuthenticationProviderStorageService.js';
 import { ensureNoDisposablesAreLeakedInTestSuite } from '../../../../base/test/common/utils.js';
 import { ServiceCollection } from '../../../../platform/instantiation/common/serviceCollection.js';
 import { SyncDescriptor } from '../../../../platform/instantiation/common/descriptors.js';
@@ -65,7 +62,6 @@ suite('MainThreadAuthentication', () => {
 		services.set(IDialogService, new SyncDescriptor(TestDialogService, [{ confirmed: true }]));
 		services.set(IStorageService, new SyncDescriptor(TestStorageService));
 		services.set(ISecretStorageService, new SyncDescriptor(TestSecretStorageService));
-		services.set(IDynamicAuthenticationProviderStorageService, new SyncDescriptor(DynamicAuthenticationProviderStorageService));
 		services.set(IQuickInputService, new SyncDescriptor(TestQuickInputService));
 		services.set(IExtensionService, new SyncDescriptor(TestExtensionService));
 		services.set(IActivityService, new SyncDescriptor(TestActivityService));
@@ -106,36 +102,6 @@ suite('MainThreadAuthentication', () => {
 		assert.ok(true, 'Registration and unregistration completed successfully');
 	});
 
-	test('uses an explicit dynamic provider ID for registration and persisted tokens', async () => {
-		const authorizationServer = URI.parse('https://auth.example.com');
-		const resource = { resource: 'https://resource.example.com/mcp' };
-		const providerId = 'https://auth.example.com/ https://resource.example.com/mcp client:configured-client';
-		const tokens = [{ access_token: 'stored-token', token_type: 'Bearer', created_at: 0 }];
-		const registrations: Parameters<ExtHostAuthenticationShape['$registerDynamicAuthProvider']>[] = [];
-		rpcProtocol.set(ExtHostContext.ExtHostAuthentication, upcastPartial<ExtHostAuthenticationShape>({
-			$registerDynamicAuthProvider: async (...args) => {
-				registrations.push(args);
-				const id = args[6] ?? 'unexpected-legacy-id';
-				await mainThreadAuthentication.$registerAuthenticationProvider({ id, label: 'Test', supportsMultipleAccounts: false });
-				return id;
-			},
-			$onDidChangeDynamicAuthProviderTokens: async () => { },
-		}));
-		const storage = instantiationService.get(IDynamicAuthenticationProviderStorageService);
-		await storage.storeClientRegistration(providerId, authorizationServer.toString(true), 'configured-client', 'configured-secret');
-		await storage.setSessionsForDynamicAuthProvider(providerId, 'configured-client', tokens);
-		const metadata = { issuer: authorizationServer.toString(true), response_types_supported: ['code'] };
-
-		const provider = await instantiationService.get(IAuthenticationService).createDynamicAuthenticationProvider(authorizationServer, metadata, resource, undefined, undefined, providerId);
-		await mainThreadAuthentication.$unregisterAuthenticationProvider(providerId);
-		await rpcProtocol.sync();
-
-		assert.deepStrictEqual({ providerId: provider?.id, registrations }, {
-			providerId,
-			registrations: [[authorizationServer.toJSON(), metadata, resource, 'configured-client', 'configured-secret', tokens, providerId]],
-		});
-	});
-
 	test('event suppression during explicit unregistration', async () => {
 		let unregisterEventFired = false;
 		let eventProviderId: string | undefined;
@@ -152,8 +118,6 @@ suite('MainThreadAuthentication', () => {
 			$createSession: () => Promise.resolve({} as any),
 			$removeSession: () => Promise.resolve(),
 			$onDidChangeAuthenticationSessions: () => Promise.resolve(),
-			$registerDynamicAuthProvider: () => Promise.resolve('test'),
-			$onDidChangeDynamicAuthProviderTokens: () => Promise.resolve(),
 			$getSessionsFromChallenges: () => Promise.resolve([]),
 			// eslint-disable-next-line local/code-no-any-casts
 			$createSessionFromChallenges: () => Promise.resolve({} as any),

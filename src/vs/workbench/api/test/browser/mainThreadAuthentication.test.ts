@@ -10,7 +10,6 @@ import { Emitter, Event } from '../../../../base/common/event.js';
 import { upcastPartial } from '../../../../base/test/common/mock.js';
 import { AuthenticationAccessService } from '../../../services/authentication/browser/authenticationAccessService.js';
 import { AuthenticationService } from '../../../services/authentication/browser/authenticationService.js';
-import { IDynamicAuthenticationProviderStorageService } from '../../../services/authentication/common/dynamicAuthenticationProviderStorage.js';
 import { IExtHostContext } from '../../../services/extensions/common/extHostCustomers.js';
 import { RPCProtocol } from '../../../services/extensions/common/rpcProtocol.js';
 import { ExtensionHostKind } from '../../../services/extensions/common/extensionHostKind.js';
@@ -60,7 +59,7 @@ suite('MainThreadAuthentication', () => {
 
 	suite('provider lifecycle', () => {
 		const authorizationServer = URI.parse('https://auth.example.com');
-		const resourceServer = URI.parse('https://mcp.example.com');
+		const resourceServer = URI.parse('https://api.example.com');
 		let authenticationService: AuthenticationService;
 
 		setup(() => {
@@ -71,7 +70,6 @@ suite('MainThreadAuthentication', () => {
 
 		function createHost(sessionId: string, rpc?: RPCProtocol) {
 			const unregistered: string[] = [];
-			let clientRegistrationWrites = 0;
 			let stopped = false;
 			const proxy = upcastPartial<Proxied<ExtHostAuthenticationShape>>({
 				$onDidChangeAuthenticationSessions: async () => { },
@@ -85,48 +83,40 @@ suite('MainThreadAuthentication', () => {
 				getProxy: rpc ? identifier => rpc.getProxy(identifier) : <T>() => proxy as unknown as Proxied<T>,
 				extensionHostKind: ExtensionHostKind.LocalProcess
 			});
-			const dynamicStorage = upcastPartial<IDynamicAuthenticationProviderStorageService>({
-				onDidChangeTokens: Event.None,
-				storeClientRegistration: async () => { clientRegistrationWrites++; }
-			});
 			const mainThread = disposables.add(new MainThreadAuthentication(
-				context, TestProductService, authenticationService,
+				context, authenticationService,
 				upcastPartial<IAuthenticationExtensionsService>({ onDidChangeAccountPreference: Event.None }),
-				undefined!, undefined!, undefined!, undefined!, undefined!,
-				upcastPartial<ITelemetryService>({ publicLog2: () => { } }), undefined!, new NullLogService(), undefined!,
-				dynamicStorage, undefined!, undefined!
+				undefined!, undefined!, undefined!, undefined!,
+				upcastPartial<ITelemetryService>({ publicLog2: () => { } }), undefined!, new NullLogService()
 			));
 			return {
 				mainThread, unregistered,
-				get clientRegistrationWrites() { return clientRegistrationWrites; },
 				stop: () => { stopped = true; mainThread.dispose(); }
 			};
 		}
 
-		function registerDynamicProvider(host: { mainThread: Pick<MainThreadAuthenticationShape, '$registerDynamicAuthenticationProvider'> }) {
-			return host.mainThread.$registerDynamicAuthenticationProvider({
-				id: 'dynamic-provider', label: 'dynamic-provider', supportsMultipleAccounts: true, clientId: 'test-client',
-				authorizationServer: authorizationServer.toJSON(), resourceServer: resourceServer.toJSON()
+		function registerProvider(host: { mainThread: Pick<MainThreadAuthenticationShape, '$registerAuthenticationProvider'> }) {
+			return host.mainThread.$registerAuthenticationProvider({
+				id: 'test-provider', label: 'test-provider', supportsMultipleAccounts: true,
+				supportedAuthorizationServers: [authorizationServer.toJSON()], resourceServer: resourceServer.toJSON()
 			});
 		}
 
-		test('removes host-owned dynamic providers without changing persisted registration', async () => {
+		test('removes host-owned providers when the host stops', async () => {
 			const host = createHost('first-host');
-			await registerDynamicProvider(host);
-			assert.strictEqual(await authenticationService.getOrActivateProviderIdForServer(authorizationServer, resourceServer), 'dynamic-provider');
+			await registerProvider(host);
+			assert.strictEqual(await authenticationService.getOrActivateProviderIdForServer(authorizationServer, resourceServer), 'test-provider');
 			host.stop();
-			assert.strictEqual(authenticationService.isAuthenticationProviderRegistered('dynamic-provider'), false);
+			assert.strictEqual(authenticationService.isAuthenticationProviderRegistered('test-provider'), false);
 			assert.strictEqual(await authenticationService.getOrActivateProviderIdForServer(authorizationServer, resourceServer), undefined);
-			assert.strictEqual(host.clientRegistrationWrites, 1);
 			assert.deepStrictEqual(host.unregistered, []);
 		});
 
 		test('does not echo explicit provider unregistration to its owning host', async () => {
 			const host = createHost('first-host');
-			await registerDynamicProvider(host);
-			await host.mainThread.$unregisterAuthenticationProvider('dynamic-provider');
-			assert.strictEqual(authenticationService.isAuthenticationProviderRegistered('dynamic-provider'), false);
-			assert.strictEqual(host.clientRegistrationWrites, 1);
+			await registerProvider(host);
+			await host.mainThread.$unregisterAuthenticationProvider('test-provider');
+			assert.strictEqual(authenticationService.isAuthenticationProviderRegistered('test-provider'), false);
 			assert.deepStrictEqual(host.unregistered, []);
 			host.stop();
 			assert.deepStrictEqual(host.unregistered, []);
@@ -134,29 +124,29 @@ suite('MainThreadAuthentication', () => {
 
 		test('releases a registration when the provider is unregistered externally', async () => {
 			const firstHost = createHost('first-host');
-			await registerDynamicProvider(firstHost);
-			authenticationService.unregisterAuthenticationProvider('dynamic-provider');
-			assert.deepStrictEqual(firstHost.unregistered, ['dynamic-provider']);
+			await registerProvider(firstHost);
+			authenticationService.unregisterAuthenticationProvider('test-provider');
+			assert.deepStrictEqual(firstHost.unregistered, ['test-provider']);
 
 			const secondHost = createHost('second-host');
-			await registerDynamicProvider(secondHost);
+			await registerProvider(secondHost);
 			firstHost.stop();
-			assert.deepStrictEqual(firstHost.unregistered, ['dynamic-provider']);
+			assert.deepStrictEqual(firstHost.unregistered, ['test-provider']);
 			assert.deepStrictEqual(secondHost.unregistered, []);
-			const sessions = await authenticationService.getSessions('dynamic-provider');
+			const sessions = await authenticationService.getSessions('test-provider');
 			assert.strictEqual(sessions[0].id, 'second-host');
 		});
 
 		test('notifies other hosts when the owning host stops', async () => {
 			const firstHost = createHost('first-host');
 			const secondHost = createHost('second-host');
-			await registerDynamicProvider(firstHost);
+			await registerProvider(firstHost);
 			firstHost.stop();
 			assert.deepStrictEqual(firstHost.unregistered, []);
-			assert.deepStrictEqual(secondHost.unregistered, ['dynamic-provider']);
+			assert.deepStrictEqual(secondHost.unregistered, ['test-provider']);
 		});
 
-		test('rediscovers dynamic providers after RPC and customer disposal', async () => {
+		test('rediscovers providers after RPC and customer disposal', async () => {
 			function createRpcHost(sessionId: string) {
 				const mainMessages = disposables.add(new Emitter<VSBuffer>());
 				const extHostMessages = disposables.add(new Emitter<VSBuffer>());
@@ -185,9 +175,9 @@ suite('MainThreadAuthentication', () => {
 			}
 
 			const first = createRpcHost('first-host');
-			await registerDynamicProvider(first);
-			const oldProvider = authenticationService.getProvider('dynamic-provider');
-			assert.strictEqual((await authenticationService.getSessions('dynamic-provider'))[0].id, 'first-host');
+			await registerProvider(first);
+			const oldProvider = authenticationService.getProvider('test-provider');
+			assert.strictEqual((await authenticationService.getSessions('test-provider'))[0].id, 'first-host');
 
 			first.stop();
 			// This is RPCProtocol's real cancellation, not a stopped-host test stub.
@@ -195,8 +185,8 @@ suite('MainThreadAuthentication', () => {
 			assert.strictEqual(await authenticationService.getOrActivateProviderIdForServer(authorizationServer, resourceServer), undefined);
 
 			const second = createRpcHost('second-host');
-			await registerDynamicProvider(second);
-			assert.strictEqual((await authenticationService.getSessions('dynamic-provider'))[0].id, 'second-host');
+			await registerProvider(second);
+			assert.strictEqual((await authenticationService.getSessions('test-provider'))[0].id, 'second-host');
 			second.stop();
 		});
 	});
