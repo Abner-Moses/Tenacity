@@ -261,8 +261,6 @@ export interface IProductConfiguration {
 
 	readonly appCenter?: IAppCenterConfiguration;
 
-	readonly portable?: string;
-
 	readonly extensionKind?: { readonly [extensionId: string]: ('ui' | 'workspace' | 'web')[] };
 	readonly extensionPointExtensionKind?: { readonly [extensionPointId: string]: ('ui' | 'workspace' | 'web')[] };
 	readonly extensionSyncedKeys?: { readonly [extensionId: string]: string[] };

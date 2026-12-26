@@ -21,8 +21,6 @@ component:
     - "IIconLabelCreationOptions.supportHighlights"
     - "IconLabel.setLabel"
     - "IIconLabelValueOptions.matches"
-  fixtures:
-    - "baseUI/HighlightedLabels"
 ---
 
 # HighlightedLabel / IconLabel

@@ -156,3 +156,7 @@ then fix `pnpm run typecheck-client` errors by deleting the dependent code.
 - 2026-12-26, second simplify round (ROADMAP 10.2-10.7): usage reporting and the experiment client in the built-in
   extensions, git's AI co-author setting, the OAuth client, Monaco as a product, the `editorView` renderer with its three
   settings, and all of the diagnostics service but one method.
+- 2026-12-27, third simplify round (ROADMAP 10.8): the Node command line program (`--install-extension` from a shell has no
+  implementation now), the component explorer and its fixtures, `platform/github` with the private module
+  `@vscode/internal-github` ("Performance Issue" opens a new report without searching for an existing one), and the
+  `editor.experimentalGpuAcceleration` renderer.

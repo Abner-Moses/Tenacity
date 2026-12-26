@@ -8,7 +8,7 @@ nearly untouched: 32 changed files since the import.
 merges for free. So only three kinds of finding are worth it here: whole features that cannot run, code for other systems,
 and one function that is far too tangled. Unloaded files: [unreachable-files.md](unreachable-files.md).
 
-### EDIT-1: Two experimental graphics-card renderers, one of which cannot start
+### EDIT-1: Two experimental graphics-card renderers, one of which cannot start (both deleted)
 
 `src/vs/editor/browser/viewParts/editorViewGpu/editorViewGpu.ts:464`, `src/vs/editor/browser/gpu/viewGpuContext.ts`,
 `src/vs/editor/browser/view.ts:266-316`, `src/vs/editor/common/config/editorOptions.ts:1448` · inherited · about -10,000 lines, 1,900 test lines more · risk: medium

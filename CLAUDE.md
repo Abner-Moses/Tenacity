@@ -277,7 +277,7 @@ into the main line, including the first simplify round (`docs/simplify/README.md
 feature depends on: `docs/FEATURES.md`. The current branch, gate results and next task are
 in `docs/HANDOFF.md` "Now"; the status per step is in `docs/PLAN.md`.
 - Kept on purpose: `IEditSessionIdentityService` (the git extension uses it); `IRemoteAgentService`,
-  `platform/remote`, `services/remote`; `platform/github` (the extension API's GitHub bridge uses it).
+  `platform/remote`, `services/remote`.
 - Branding left on purpose: theme IDs, extension-author schema text, the `Code - OSS Dev` fallback in
   `product.ts`, comments, license files.
   Docs links to code.visualstudio.com keep the name "VS Code".

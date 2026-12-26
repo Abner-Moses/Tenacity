@@ -86,7 +86,10 @@ BOUND-3, BOUND-4 and MAIN-1, the private marketplace and the browser-only extens
 line numbers. `git log --grep=simplify` lists every change.
 
 Second round, 2026-12-26 (about 35,000 lines fewer): rows 2, 6, 8, 9 and the private-package half of row 10, and all the bugs
-below. The table is done, except the second renderer of EDIT-1 (`editor.experimentalGpuAcceleration: on`), an owner decision.
+below. The table is done.
+
+Third round, 2026-12-27 (about 65,000 lines fewer, half of them tests), approved by the owner: the command line program (NODE-2),
+the component explorer (BUILD-8), the GitHub client and the second renderer of EDIT-1.
 
 ## Recursion
 
@@ -105,11 +108,9 @@ These are recorded decisions, not mistakes. The numbers are here so the owner ca
 | Decision | Cost | Details |
 |---|---|---|
 | The app ships unbundled source files (W71) | about 3,500 files at start and in the download; an unused bundler is in the tree | [BUILD-5](build-and-tests.md) |
-| `platform/github` is kept for the extension API | about 40,000 lines with tests; no extension here uses it | [platform-services](platform-services.md) |
 | Proposed chat types stay as inert shapes | about 5,000 lines | [extension-api](extension-api.md) |
 | Calls to the null telemetry service stay | 221 lines with calls in 122 files, plus 570 lines of event descriptions | search `publicLog2` |
 | The rounded layout stays as a setting (W61) | 5,600 lines | [workbench-features](workbench-features.md) |
-| The command line program is still in the tree | 1,600 lines | [NODE-2](node-processes.md) |
 
 ## Bugs found on the way
 

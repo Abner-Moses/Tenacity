@@ -1,6 +1,3 @@
-packages:
-  - rspack
-  - vite
 pnpmfile: .pnpmfile.mjs
 nodeLinker: isolated
 strictPeerDependencies: false

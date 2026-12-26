@@ -62,7 +62,7 @@ suite('ViewLine', () => {
 					lineHeight
 				}, [], viewModel);
 
-				const viewLine = new ViewLine(undefined, new ViewLineOptions(configuration, ColorScheme.LIGHT));
+				const viewLine = new ViewLine(new ViewLineOptions(configuration, ColorScheme.LIGHT));
 				const sb = new StringBuilder(1000);
 				viewLine.renderLine(1, 0, lineHeight, viewportData, sb);
 				container.innerHTML = sb.build();

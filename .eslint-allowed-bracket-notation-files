@@ -24,18 +24,13 @@ build/lib/fetch.ts
 build/lib/getVersion.ts
 build/npm/postinstall.ts
 build/npm/preinstall.ts
-build/rspack/rspack.serve-out.config.mts
 
 # Application bootstrap, server, and environment (41 files)
-src/bootstrap-cli.ts
 src/bootstrap-esm.ts
 src/bootstrap-fork.ts
 src/bootstrap-meta.ts
 src/bootstrap-node.ts
-src/cli.ts
 src/vs/code/electron-browser/workbench/workbench.ts
-src/vs/code/node/cli.ts
-src/vs/code/node/cliProcessMain.ts
 src/vs/platform/diagnostics/node/diagnosticsService.ts
 src/vs/platform/dialogs/electron-browser/dialog.ts
 src/vs/platform/environment/common/environmentService.ts
@@ -54,11 +49,9 @@ src/vs/base/common/observableInternal/index.ts
 src/vs/base/common/platform.ts
 src/vs/base/common/process.ts
 src/vs/base/common/strings.ts
-src/vs/base/node/nls.ts
 src/vs/base/node/powershell.ts
 src/vs/base/node/processes.ts
 src/vs/base/node/shell.ts
-src/vs/base/node/terminalEncoding.ts
 src/vs/base/parts/ipc/node/ipc.net.ts
 src/vs/base/parts/ipc/test/node/testApp.ts
 src/vs/base/test/browser/markdownRenderer.test.ts
@@ -149,7 +142,6 @@ src/vs/workbench/contrib/performance/browser/performance.contribution.ts
 src/vs/workbench/contrib/performance/test/browser/perfviewEditor.test.ts
 
 # Remote, tunnels, networking, and authentication (11 files)
-src/vs/platform/github/common/githubTransport.ts
 src/vs/platform/request/node/requestService.ts
 
 # Git extension (6 files)

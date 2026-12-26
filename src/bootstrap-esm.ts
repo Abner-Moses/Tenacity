@@ -3,6 +3,9 @@
  *  Licensed under the MIT License. See License.txt in the project root for license information.
  *--------------------------------------------------------------------------------------------*/
 
+// Node types must load before typings/base-common.d.ts, so that its setTimeout declarations win.
+/// <reference types="node" />
+
 import * as fs from 'node:fs';
 import { product, pkg } from './bootstrap-meta.js';
 import './bootstrap-node.js';

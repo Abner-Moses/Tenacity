@@ -13,8 +13,6 @@ component:
     - "IActionBarOptions.ariaLabel"
     - "IActionBarOptions.focusOnlyEnabledItems"
     - "ActionBar.push"
-  fixtures:
-    - "baseUI/ActionBar"
 ---
 
 # ActionBar

@@ -172,7 +172,7 @@ Delete the web targets in `build/next/index.ts` first (BUILD-5): it names four o
 
 ## 4. Command line program (11 files, 1,629 lines)
 
-Waits for the owner: NODE-2 in `node-processes.md`.
+Deleted 2026-12-27: NODE-2 in `node-processes.md`.
 
 - `src/`: bootstrap-cli.ts (15), cli.ts (27)
 - `src/vs/base/node/`: nls.ts (230), terminalEncoding.ts (102)

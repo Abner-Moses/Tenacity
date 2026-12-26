@@ -9,8 +9,6 @@ component:
     - "ButtonBar.addButtonWithDescription"
     - "ButtonBar.buttons"
     - "ButtonBar.clear"
-  fixtures:
-    - "baseUI/ButtonBar"
 ---
 
 # ButtonBar

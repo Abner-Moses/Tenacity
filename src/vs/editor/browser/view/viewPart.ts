@@ -41,8 +41,7 @@ export const enum PartFingerprint {
 	ScrollableElement,
 	TextArea,
 	ViewLines,
-	Minimap,
-	ViewLinesGpu
+	Minimap
 }
 
 export class PartFingerprints {

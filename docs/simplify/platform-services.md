@@ -63,7 +63,7 @@ repeated here.
 - **`setActions` in `actions/browser/toolbar.ts:136`** is long, but each step handles a real case.
 - **`removeDuplicateRequests` in `files/node/watcher/parcel/parcelWatcher.ts:663`** is two clear passes.
 
-## Decision to revisit, with its cost: the GitHub client
+## The GitHub client (deleted 2026-12-27)
 
 `src/vs/platform/github` is 18,000 lines plus 18,000 lines of tests, the largest folder in `platform`. It is kept for the
 extension API. But that API is the private module `@vscode/internal-github`

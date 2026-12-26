@@ -36,7 +36,7 @@ stranger's process after a pid is reused. Keep them.
 - **Check:** `pnpm run test-node`, then `ELECTRON_RUN_AS_NODE=1` in front of the app's start command: the Extensions
   view and a terminal must work.
 
-### NODE-2: The VS Code command line program, which we don't ship (owner decision)
+### NODE-2: The VS Code command line program, which we don't ship (deleted 2026-12-27)
 
 `src/cli.ts`, `src/bootstrap-cli.ts`, `src/vs/code/node/cli.ts` (585 lines), `src/vs/code/node/cliArgs.ts`,
 `src/vs/code/node/cliProcessMain.ts` (290), `src/vs/platform/environment/node/stdin.ts`, `wait.ts`,

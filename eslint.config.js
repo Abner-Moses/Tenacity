@@ -125,7 +125,6 @@ export default [
 			'src/vs/amdX.ts',
 			// Core synchronous helpers and startup/shutdown infrastructure.
 			'src/vs/base/node/pfs.ts',
-			'src/vs/platform/environment/node/wait.ts',
 			'src/vs/workbench/api/node/extHostCLIServer.ts',
 			'src/vs/workbench/api/node/extHostExtensionService.ts',
 			'src/vs/workbench/api/node/extHostStoragePaths.ts',
@@ -137,8 +136,7 @@ export default [
 			'**/script/**',
 			'**/build/**',
 			'extensions/vscode-api-tests/**',
-			// These isolated CLI/askpass processes do not share the application's event loop.
-			'src/vs/code/node/cli.ts',
+			// The isolated askpass process does not share the application's event loop.
 			'extensions/git/src/askpass-main.ts',
 		],
 		rules: {
@@ -237,8 +235,6 @@ export default [
 			'src/vs/base/common/observableInternal/logging/debugger/devToolsLogger.ts',
 			'src/vs/base/test/common/snapshot.ts',
 			'src/vs/base/test/common/timeTravelScheduler.ts',
-			'src/vs/editor/browser/gpu/gpuUtils.ts',
-			'src/vs/editor/browser/gpu/taskQueue.ts',
 			'src/vs/editor/browser/view.ts',
 			'src/vs/editor/browser/widget/diffEditor/diffEditorWidget.ts',
 			'src/vs/editor/browser/widget/diffEditor/utils.ts',
@@ -941,7 +937,6 @@ export default [
 	// that would be synchronously loaded on startup
 	{
 		files: [
-			'src/vs/code/node/**/*.ts',
 			'src/vs/platform/*/node/**/*.ts',
 		],
 		rules: {
@@ -1354,7 +1349,6 @@ export default [
 					// - electron-main
 					'when': 'hasNode',
 					'allow': [
-						'zod',
 						'@microsoft/dev-tunnels-contracts',
 						'@microsoft/dev-tunnels-management',
 						'@parcel/watcher',
@@ -1519,24 +1513,6 @@ export default [
 					]
 				},
 				{
-					// Component fixtures are test-only. Must precede
-					// 'src/vs/workbench/~', which also matches them; the first matching target wins.
-					'target': 'src/vs/workbench/test/browser/componentFixtures/**',
-					'layer': 'browser',
-					'test': true,
-					'restrictions': [
-						'vs/base/~',
-						'vs/base/parts/*/~',
-						'vs/platform/*/~',
-						'vs/editor/~',
-						'vs/editor/contrib/*/~',
-						'vs/workbench/~',
-						'vs/workbench/services/*/~',
-						'vs/workbench/contrib/*/~',
-						'assert',
-					]
-				},
-				{
 					'target': 'src/vs/workbench/~',
 					'restrictions': [
 						'vs/base/~',
@@ -1557,7 +1533,6 @@ export default [
 					'target': 'src/vs/workbench/api/~',
 					'restrictions': [
 						'vscode',
-						'@vscode/internal-github',
 						'vs/base/~',
 						'vs/base/parts/*/~',
 						'vs/platform/*/~',
@@ -1742,7 +1717,7 @@ export default [
 					]
 				},
 				{
-					'target': 'src/{bootstrap-cli.ts,bootstrap-esm.ts,bootstrap-fork.ts,bootstrap-import.ts,bootstrap-meta.ts,bootstrap-node.ts,bootstrap-server.ts,cli.ts,server-cli.ts,server-main.ts}',
+					'target': 'src/{bootstrap-esm.ts,bootstrap-fork.ts,bootstrap-import.ts,bootstrap-meta.ts,bootstrap-node.ts,bootstrap-server.ts,server-cli.ts,server-main.ts}',
 					'restrictions': [
 						'vs/**/common/*',
 						'vs/**/node/*',
@@ -1775,14 +1750,6 @@ export default [
 					'target': 'test/unit/**',
 					'restrictions': [
 						'test/unit/**',
-						'*' // node modules
-					]
-				},
-				{
-					'target': 'test/componentFixtures/playwright/**',
-					'restrictions': [
-						'test/componentFixtures/playwright/**',
-						'@playwright/*',
 						'*' // node modules
 					]
 				}
