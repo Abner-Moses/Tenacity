@@ -29,7 +29,7 @@ each). The plan itself lives in `docs/ROADMAP.md`; don't duplicate it here.
 - Known and accepted:
   - `pnpm audit`: 2 high in `domutils` (through `node-html-parser`). Not reachable: it passes its own adapter to `css-select`, and the fixed version is an ES-module major.
   - `capabilities/workbench.json` still grants `core:default`; try dropping it with a check of the app.
-  - `pnpm run test-build-scripts`: 3 old failures (two import removed `.github` files, one `/private/var` path mismatch). `treeSitterTokenizationFeature.test.ts` can't run (STRIPPED group 4).
+  - `treeSitterTokenizationFeature.test.ts` can't run (STRIPPED group 4).
   - Running a release app from a new location refuses the old cached `seti.woff` path once at startup.
 - Unreviewed [codex] commits: none.
 - Open questions (owner):
@@ -43,7 +43,7 @@ Still open from earlier rounds:
 - The unit tests can't run in WebKit: the bundled Playwright WebKit is the wrong version. In Chrome they do:
   `node test/unit/browser/index.js --runList <files> --browser chromium-chrome`.
 - Some dependency overrides in `pnpm-workspace.yaml` cross a major version (glob 14, diff 8, katex 0.18, minimatch 11). The
-  tools the gates don't run (component explorer, `vscode-pr-pinger`) were not checked with them.
+  component explorer, which the gates don't run, was not checked with them.
 - Unit tests and reviews missed two language-client bugs that only the real servers showed: include a check in the running
   app with every language change.
 

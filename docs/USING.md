@@ -79,7 +79,7 @@ The full list, with reasons, is in [`WORKAROUNDS.md`](WORKAROUNDS.md).
 |---|---|
 | no terminal, debugging or errors in a folder | the folder is in Restricted Mode: **Workspaces: Manage Workspace Trust** |
 | Python imports marked as missing | choose the right environment with **Python: Select Interpreter** |
-| Rust or C++ has only colours | install `rust-analyzer` (`rustup component add rust-analyzer`) or `clangd`, then reload the window |
+| Rust or C++ has only colours | install `rust-analyzer` (`rustup component add rust-analyzer`) or `clangd`, then run "Restart Server" from the Command Palette |
 | an extension isn't found | it may not be on Open VSX. **Extensions: Install from VSIX…** installs a file; its signature isn't checked, so be sure of the source |
 | the window misbehaves | **Developer: Reload Window**; your unsaved edits are kept |
 | macOS asks for access to "Tenacity Safe Storage" | that is the key for extension secrets, such as sign-ins; allow it to stay signed in |

@@ -31,7 +31,7 @@ flowchart LR
   w <-- "RPC over Tauri IPC" --> main
   main <-- "Unix socket" --> eh
   main <-- "Unix socket" --> sp
-  main <-- "Node IPC" --> pty
+  main <-- "Unix socket" --> pty
   eh --> ls
   pty --> sh
   sp --> vsx
@@ -40,7 +40,7 @@ flowchart LR
 | process | what it does | started by |
 |---|---|---|
 | **Main** | windows, menus, dialogs, files, storage, secrets, updates; starts and connects everything else | you |
-| **Workbench** | the user interface: upstream code minus the removed features | `lib.rs` `open_window_with` |
+| **Workbench** | the user interface: upstream code minus the removed features | `windows.rs` `open_window_with` |
 | **Extension host** | runs extensions. They are JavaScript, so this has to be Node | `services/extension_host_starter.rs` |
 | **Shared process** | installs, updates and scans extensions | `services/shared_process.rs` |
 | **Pty host** | runs terminals | `services/pty_host.rs` |
@@ -117,15 +117,15 @@ pass a pipe to another process, so Rust carries the bytes (`services/message_por
 2. Rust opens a Unix socket in a folder only the user can read, and sends its path to the Node process.
 3. Node connects, and `ipc.tenacityPort.ts` makes the socket look like Electron's port.
 
-Rust never looks inside the messages: each is a 4-byte length and a payload. The pty host is different. It has no port;
-Rust forwards the `localPty` channel to it over Node's own child-process IPC (W48).
+Rust never looks inside the messages: each is a 4-byte length and a payload. The pty host has the same kind of port, but
+its other end is Rust, not the window: Rust forwards the `localPty` channel over it (W48).
 
 If the shared process or the pty host crashes, Rust restarts it, up to a limit.
 
 ## Windows, folders and unsaved edits
 
-- **One registry.** `ipc.rs` `Windows` knows each window's id, folder, event channel and RPC server.
-- **Folders arrive five ways:** the command line (`window_config.rs` `parse_args`), a second launch (`launch.rs`), macOS
+- **One registry.** `windows.rs` `Windows` knows each window's id, folder, event channel and RPC server.
+- **Folders arrive five ways:** the command line and a second launch (both `launch.rs`), macOS
   open events from Finder, the Dock and `open` (`services/open_files.rs`), the menu, and the workbench. Each path from
   outside is normalized first. A workspace's id and backup folder are hashes of its path, so `/a` and `/a/` would
   otherwise be two workspaces with separate tabs, trust and unsaved edits.
@@ -190,7 +190,8 @@ here; read them in the first commit with `git show 9e39aa22:src/vs/<path>`. To a
 | `extensionhostdebugservice` | `platform/debug/electron-main` | `services/extension_host_debug.rs` | extension debugging |
 | `userDataProfiles` | `platform/userDataProfile/electron-main` | `services/profiles.rs` | **default profile only** (profiles UI is stripped) |
 
-Not channels: `ipc.rs` (the hub), `launch.rs`, `protocol.rs`, `webview_server.rs`, `shell_env.rs` (macOS gives apps no
+Not channels: `ipc.rs` (the hub), `windows.rs` (the window registry, opening windows), `session.rs` (what the next start
+remembers), `launch.rs` (the command line, single instance), `macos.rs` (AppKit hooks), `protocol.rs`, `webview_server.rs`, `shell_env.rs` (macOS gives apps no
 shell environment, so this asks your login shell), `services/lifecycle.rs`, `services/open_files.rs`,
 `services/message_port.rs`, `services/shared_process.rs` and `services/node.rs`.
 
