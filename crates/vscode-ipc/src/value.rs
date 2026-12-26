@@ -168,18 +168,11 @@ fn write_bytes(out: &mut Vec<u8>, ty: u8, bytes: &[u8]) {
 
 /// `writeInt32VQL` in ipc.ts.
 fn write_vql(out: &mut Vec<u8>, mut value: u32) {
-	if value == 0 {
-		out.push(0);
-		return;
-	}
-	while value != 0 {
-		let mut byte = (value & 0x7f) as u8;
+	while value > 0x7f {
+		out.push(value as u8 | 0x80);
 		value >>= 7;
-		if value > 0 {
-			byte |= 0x80;
-		}
-		out.push(byte);
 	}
+	out.push(value as u8);
 }
 
 /// Cursor over one incoming message (`BufferReader` in ipc.ts).

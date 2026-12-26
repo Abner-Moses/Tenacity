@@ -44,35 +44,27 @@ pub enum Response {
 	EventFire { id: i32, data: Value },
 }
 
-fn frame(header: Value, body: Value) -> Vec<u8> {
+fn frame(header: Vec<Value>, body: &Value) -> Vec<u8> {
 	let mut out = Vec::new();
-	header.encode(&mut out);
+	Value::Array(header).encode(&mut out);
 	body.encode(&mut out);
 	out
 }
 
-fn int(i: i32) -> Value {
-	Value::Int(i)
-}
-
-fn bad(what: &'static str) -> DecodeError {
-	DecodeError::Header(what)
-}
-
 /// Reads `header[index]` as an int.
 fn header_int(header: &[Value], index: usize) -> Result<i32, DecodeError> {
-	header.get(index).and_then(Value::as_int).ok_or_else(|| bad("expected int"))
+	header.get(index).and_then(Value::as_int).ok_or(DecodeError::Header("expected int"))
 }
 
 fn header_str(header: &[Value], index: usize) -> Result<String, DecodeError> {
-	header.get(index).and_then(Value::as_str).map(str::to_owned).ok_or_else(|| bad("expected string"))
+	header.get(index).and_then(Value::as_str).map(str::to_owned).ok_or(DecodeError::Header("expected string"))
 }
 
 fn split(bytes: &[u8]) -> Result<(Vec<Value>, Value), DecodeError> {
 	let mut reader = Reader::new(bytes);
 	let header = match Value::decode(&mut reader)? {
 		Value::Array(items) => items,
-		_ => return Err(bad("header is not an array")),
+		_ => return Err(DecodeError::Header("header is not an array")),
 	};
 	let body = Value::decode(&mut reader)?;
 	Ok((header, body))
@@ -80,17 +72,12 @@ fn split(bytes: &[u8]) -> Result<(Vec<Value>, Value), DecodeError> {
 
 impl Request {
 	pub fn encode(&self) -> Vec<u8> {
+		use Value::{Int, String};
 		match self {
-			Request::Promise { id, channel, name, arg } => frame(
-				Value::Array(vec![int(100), int(*id), Value::String(channel.clone()), Value::String(name.clone())]),
-				arg.clone(),
-			),
-			Request::PromiseCancel { id } => frame(Value::Array(vec![int(101), int(*id)]), Value::Undefined),
-			Request::EventListen { id, channel, name, arg } => frame(
-				Value::Array(vec![int(102), int(*id), Value::String(channel.clone()), Value::String(name.clone())]),
-				arg.clone(),
-			),
-			Request::EventDispose { id } => frame(Value::Array(vec![int(103), int(*id)]), Value::Undefined),
+			Request::Promise { id, channel, name, arg } => frame(vec![Int(100), Int(*id), String(channel.clone()), String(name.clone())], arg),
+			Request::PromiseCancel { id } => frame(vec![Int(101), Int(*id)], &Value::Undefined),
+			Request::EventListen { id, channel, name, arg } => frame(vec![Int(102), Int(*id), String(channel.clone()), String(name.clone())], arg),
+			Request::EventDispose { id } => frame(vec![Int(103), Int(*id)], &Value::Undefined),
 		}
 	}
 
@@ -105,26 +92,27 @@ impl Request {
 			101 => Request::PromiseCancel { id: header_int(&h, 1)? },
 			102 => Request::EventListen { id: header_int(&h, 1)?, channel: header_str(&h, 2)?, name: header_str(&h, 3)?, arg: body },
 			103 => Request::EventDispose { id: header_int(&h, 1)? },
-			_ => return Err(bad("unknown request type")),
+			_ => return Err(DecodeError::Header("unknown request type")),
 		})
 	}
 }
 
 impl Response {
 	pub fn encode(&self) -> Vec<u8> {
+		use Value::Int;
 		match self {
-			Response::Initialize => frame(Value::Array(vec![int(200)]), Value::Undefined),
-			Response::PromiseSuccess { id, data } => frame(Value::Array(vec![int(201), int(*id)]), data.clone()),
+			Response::Initialize => frame(vec![Int(200)], &Value::Undefined),
+			Response::PromiseSuccess { id, data } => frame(vec![Int(201), Int(*id)], data),
 			Response::PromiseError { id, error } => {
 				// Upstream sends `stack: undefined`, which JSON.stringify leaves out.
 				let mut body = json!({ "message": error.message, "name": error.name });
 				if let Some(stack) = &error.stack {
 					body["stack"] = json!(stack);
 				}
-				frame(Value::Array(vec![int(202), int(*id)]), Value::Object(body))
+				frame(vec![Int(202), Int(*id)], &Value::Object(body))
 			}
-			Response::PromiseErrorObj { id, data } => frame(Value::Array(vec![int(203), int(*id)]), data.clone()),
-			Response::EventFire { id, data } => frame(Value::Array(vec![int(204), int(*id)]), data.clone()),
+			Response::PromiseErrorObj { id, data } => frame(vec![Int(203), Int(*id)], data),
+			Response::EventFire { id, data } => frame(vec![Int(204), Int(*id)], data),
 		}
 	}
 
@@ -150,7 +138,7 @@ impl Response {
 			}
 			203 => Response::PromiseErrorObj { id: header_int(&h, 1)?, data: body },
 			204 => Response::EventFire { id: header_int(&h, 1)?, data: body },
-			_ => return Err(bad("unknown response type")),
+			_ => return Err(DecodeError::Header("unknown response type")),
 		})
 	}
 }

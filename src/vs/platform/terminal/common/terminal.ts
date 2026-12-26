@@ -246,15 +246,7 @@ export enum TerminalIpcChannels {
 	/**
 	 * Communicates between the renderer process and the pty host process.
 	 */
-	PtyHostWindow = 'ptyHostWindow',
-	/**
-	 * Deals with logging from the pty host process.
-	 */
-	Logger = 'logger',
-	/**
-	 * Enables the detection of unresponsive pty hosts.
-	 */
-	Heartbeat = 'heartbeat'
+	PtyHostWindow = 'ptyHostWindow'
 }
 
 export const enum ProcessPropertyType {
@@ -467,40 +459,6 @@ export interface IRequestResolveVariablesEvent {
 	requestId: number;
 	workspaceId: string;
 	originalText: string[];
-}
-
-export enum HeartbeatConstants {
-	/**
-	 * The duration between heartbeats
-	 */
-	BeatInterval = 5000,
-	/**
-	 * The duration of the first heartbeat while the pty host is starting up. This is much larger
-	 * than the regular BeatInterval to accommodate slow machines, we still want to warn about the
-	 * pty host's unresponsiveness eventually though.
-	 */
-	ConnectingBeatInterval = 20000,
-	/**
-	 * Defines a multiplier for BeatInterval for how long to wait before starting the second wait
-	 * timer.
-	 */
-	FirstWaitMultiplier = 1.2,
-	/**
-	 * Defines a multiplier for BeatInterval for how long to wait before telling the user about
-	 * non-responsiveness. The second timer is to avoid informing the user incorrectly when waking
-	 * the computer up from sleep
-	 */
-	SecondWaitMultiplier = 1,
-	/**
-	 * How long to wait before telling the user about non-responsiveness when they try to create a
-	 * process. This short circuits the standard wait timeouts to tell the user sooner and only
-	 * create process is handled to avoid additional perf overhead.
-	 */
-	CreateProcessTimeout = 5000
-}
-
-export interface IHeartbeatService {
-	readonly onBeat: Event<void>;
 }
 
 export const remoteResolverTerminal = Symbol('remoteResolverTerminal');

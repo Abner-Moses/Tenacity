@@ -1,6 +1,6 @@
 //! Broker for the MessagePorts the workbench acquires (ROADMAP 4.1, W12). A MessagePort can't be
 //! handed to another process, so each port is a Unix socket: the renderer's bytes go out through
-//! `Port::send`, the peer's frames come back on the `Sender` given to `open`. The renderer opens a port
+//! `Port::send`, the peer's frames come back on the `Receiver` that `open` returns. The renderer opens a port
 //! per `ipcMessagePort.acquire` (`vscode_port_open`/`vscode_port_send`); the process that owns the
 //! other end (the extension host) claims it by nonce.
 //!
@@ -15,7 +15,7 @@ use std::os::unix::fs::{DirBuilderExt, PermissionsExt};
 use std::os::unix::net::{UnixListener, UnixStream};
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, Ordering};
-use std::sync::mpsc::{self, Sender};
+use std::sync::mpsc::{self, Receiver, Sender};
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
@@ -39,7 +39,7 @@ struct Shared {
 }
 
 impl Shared {
-	/// Ends both directions: the reader gets EOF, the writer sees the flag, the accept loop stops.
+	/// Ends both directions: the reader gets EOF, the writer sees the flag, a pending `accept` returns.
 	fn close(&self) {
 		let first = !self.closed.swap(true, Ordering::SeqCst);
 		self.to_peer.lock().unwrap().take();
@@ -48,6 +48,8 @@ impl Shared {
 		}
 		// Only the first close: a later one must not unlink a socket another port bound there.
 		if first {
+			// Wakes the thread in `accept`; once a peer has connected the listener is gone and this fails.
+			let _ = UnixStream::connect(&self.path);
 			let _ = std::fs::remove_file(&self.path);
 		}
 	}
@@ -78,13 +80,7 @@ fn remove_stale(dir: &Path) {
 	let Ok(entries) = std::fs::read_dir(dir) else { return };
 	for entry in entries.flatten() {
 		let name = entry.file_name();
-		let stem = name.to_str().and_then(|n| n.strip_suffix(".sock"));
-		// Old format `<12 hex>.sock`: no live instance creates it any more.
-		if stem.is_some_and(|s| s.len() == 12 && s.bytes().all(|b| b.is_ascii_hexdigit())) {
-			let _ = std::fs::remove_file(entry.path());
-			continue;
-		}
-		let Some(pid) = stem.and_then(|s| s.split('-').next()?.parse::<i32>().ok()) else { continue };
+		let Some(pid) = name.to_str().and_then(|n| n.strip_suffix(".sock")?.split('-').next()?.parse::<i32>().ok()) else { continue };
 		// SAFETY: signal 0 only checks existence; EPERM means the pid is alive (another user's).
 		let gone = unsafe { libc::kill(pid, 0) } != 0 && io::Error::last_os_error().raw_os_error() == Some(libc::ESRCH);
 		if gone {
@@ -93,10 +89,18 @@ fn remove_stale(dir: &Path) {
 	}
 }
 
+/// Environment variable with the socket path of a Node process's `process.parentPort` (`ipc.tenacityPort.ts`).
+pub const PARENT_PORT_ENV: &str = "VSCODE_TENACITY_PARENT_PORT";
+
+/// A parent-port message that hands a Node process a new port, by its socket path (`ipc.tenacityPort.ts`).
+pub fn port_message(data: serde_json::Value, port: &Port) -> Vec<u8> {
+	serde_json::json!({ "data": data, "ports": [port.path()] }).to_string().into_bytes()
+}
+
 /// Binds a socket with a random name (see `Port::path`) and returns right away. A background thread accepts one peer;
-/// frames it sends go to `to_renderer`, which disconnects when the port closes. Bytes passed to
-/// `Port::send` before the peer connects are queued.
-pub fn open(user_data: &Path, to_renderer: Sender<Vec<u8>>) -> io::Result<Port> {
+/// its frames arrive on the receiver, which disconnects when the port closes; with the receiver dropped, the peer's first
+/// frame closes the port. Bytes passed to `Port::send` before the peer connects are queued.
+pub fn open(user_data: &Path) -> io::Result<(Port, Receiver<Vec<u8>>)> {
 	// The pid prefix lets a later run tell which leftover sockets are dead.
 	let name = format!("{}-{}.sock", std::process::id(), &uuid::Uuid::new_v4().simple().to_string()[..8]);
 	let dir = socket_dir(user_data, &name)?;
@@ -105,23 +109,13 @@ pub fn open(user_data: &Path, to_renderer: Sender<Vec<u8>>) -> io::Result<Port> 
 	// No remove_file before bind: a name collision must fail, not replace a live socket.
 	let path = dir.join(name);
 	let listener = UnixListener::bind(&path)?;
-	listener.set_nonblocking(true)?;
 	let (to_peer, from_renderer) = mpsc::channel::<Vec<u8>>();
+	let (to_renderer, from_peer) = mpsc::channel();
 	let shared = Arc::new(Shared { closed: AtomicBool::new(false), to_peer: Mutex::new(Some(to_peer)), stream: Mutex::new(None), path });
 	let broker = shared.clone();
 	std::thread::spawn(move || {
-		let stream = loop {
-			if broker.closed.load(Ordering::SeqCst) {
-				return;
-			}
-			match listener.accept() {
-				Ok((stream, _)) => break stream,
-				Err(e) if matches!(e.kind(), io::ErrorKind::WouldBlock | io::ErrorKind::Interrupted) => std::thread::sleep(POLL),
-				Err(_) => return broker.close(),
-			}
-		};
+		let Ok((stream, _)) = listener.accept() else { return broker.close() };
 		drop(listener);
-		let _ = stream.set_nonblocking(false);
 		let (Ok(mut reader), Ok(mut writer)) = (stream.try_clone(), stream.try_clone()) else { return broker.close() };
 		*broker.stream.lock().unwrap() = Some(stream);
 		if broker.closed.load(Ordering::SeqCst) {
@@ -144,7 +138,7 @@ pub fn open(user_data: &Path, to_renderer: Sender<Vec<u8>>) -> io::Result<Port> 
 		}
 		broker.close();
 	});
-	Ok(Port { shared })
+	Ok((Port { shared }, from_peer))
 }
 
 impl Port {
@@ -219,8 +213,8 @@ impl Ports {
 			std::collections::hash_map::Entry::Vacant(slot) => slot.insert((Arc::new(port), false)),
 		};
 		let ports = self.clone();
-		std::thread::spawn(move || {
-			std::thread::sleep(UNCLAIMED_TIMEOUT);
+		tauri::async_runtime::spawn(async move {
+			tokio::time::sleep(UNCLAIMED_TIMEOUT).await;
 			let mut map = ports.0.lock().unwrap();
 			if map.get(&key).is_some_and(|(_, claimed)| !claimed) {
 				map.remove(&key);
@@ -246,11 +240,10 @@ pub async fn vscode_port_open(window: tauri::WebviewWindow, ports: tauri::State<
 		return Err("invalid port nonce".into());
 	}
 	let (ports, label) = (ports.inner().clone(), window.label().to_owned());
-	let (tx, rx) = mpsc::channel();
-	let port = open(&main.user_data_dir, tx).map_err(|e| e.to_string())?;
+	let (port, rx) = open(&main.user_data_dir).map_err(|e| e.to_string())?;
 	ports.register(&label, &nonce, port)?;
 	std::thread::spawn(move || {
-		while let Ok(frame) = rx.recv() {
+		for frame in rx {
 			// An empty frame is the close signal (below), never a real message: skip it.
 			if !frame.is_empty() && on_message.send(tauri::ipc::InvokeResponseBody::Raw(frame)).is_err() {
 				break;
@@ -297,7 +290,7 @@ fn read_frame(input: &mut impl Read) -> io::Result<Vec<u8>> {
 #[cfg(test)]
 mod tests {
 	use super::*;
-	use std::sync::mpsc::{Receiver, RecvTimeoutError};
+	use std::sync::mpsc::RecvTimeoutError;
 
 	const WAIT: Duration = Duration::from_secs(5);
 
@@ -314,16 +307,22 @@ mod tests {
 		stream
 	}
 
-	fn open_in(dir: &Path) -> (Port, Receiver<Vec<u8>>) {
-		let (tx, rx) = mpsc::channel();
-		(open(dir, tx).unwrap(), rx)
+	#[test]
+	fn port_message_carries_payload_and_socket() {
+		let dir = temp("message");
+		let (port, _rx) = open(&dir).unwrap();
+		let v: serde_json::Value = serde_json::from_slice(&port_message("x".into(), &port)).unwrap();
+		assert_eq!(v, serde_json::json!({ "data": "x", "ports": [port.path()] }));
+		let v: serde_json::Value = serde_json::from_slice(&port_message(serde_json::Value::Null, &port)).unwrap();
+		assert_eq!(v, serde_json::json!({ "data": null, "ports": [port.path()] }));
+		std::fs::remove_dir_all(dir).unwrap();
 	}
 
 	#[tokio::test]
 	async fn claim_waits_for_a_later_open() {
 		let ports = Arc::new(Ports::default());
-		let (tx, _rx) = mpsc::channel();
-		let port = Arc::new(open(&temp("claim"), tx).unwrap());
+		let (port, _rx) = open(&temp("claim")).unwrap();
+		let port = Arc::new(port);
 		let late = ports.clone();
 		let inserting = tokio::spawn(async move {
 			tokio::time::sleep(Duration::from_millis(100)).await;
@@ -342,11 +341,11 @@ mod tests {
 	async fn reused_nonce_is_refused_and_unclaimed_port_times_out() {
 		let ports = Arc::new(Ports::default());
 		let dir = temp("register");
-		let (first, _r1) = open_in(&dir);
-		let (second, _r2) = open_in(&dir);
+		let (first, _r1) = open(&dir).unwrap();
+		let (second, _r2) = open(&dir).unwrap();
 		ports.register("w", "n-1", first).unwrap();
 		assert!(ports.register("w", "n-1", second).is_err(), "duplicate nonce");
-		ports.register("w", "n-2", open_in(&dir).0).unwrap();
+		ports.register("w", "n-2", open(&dir).unwrap().0).unwrap();
 		let claimed = ports.claim("w", "n-1").await.unwrap();
 		tokio::time::sleep(UNCLAIMED_TIMEOUT * 3).await;
 		assert!(ports.get("w", "n-2").is_none(), "unclaimed port dropped");
@@ -363,19 +362,18 @@ mod tests {
 		let live = dir.join(format!("{}-aaaa.sock", std::process::id()));
 		let dead = dir.join("2147483646-bbbb.sock");
 		let other = dir.join("notes.txt");
-		let old = dir.join("a1b2c3d4e5f6.sock");
-		for f in [&live, &dead, &other, &old] {
+		for f in [&live, &dead, &other] {
 			std::fs::write(f, "").unwrap();
 		}
 		remove_stale(&dir);
-		assert!(live.exists() && other.exists() && !dead.exists() && !old.exists());
+		assert!(live.exists() && other.exists() && !dead.exists());
 		std::fs::remove_dir_all(&dir).unwrap();
 	}
 
 	#[test]
 	fn echo_round_trip_both_ways() {
 		let dir = temp("echo");
-		let (port, from_peer) = open_in(&dir);
+		let (port, from_peer) = open(&dir).unwrap();
 		let mut peer = connect(&port);
 		write_frame(&mut peer, b"hello").unwrap();
 		write_frame(&mut peer, b"").unwrap();
@@ -394,7 +392,7 @@ mod tests {
 	#[test]
 	fn sends_before_the_peer_connects_are_queued() {
 		let dir = temp("queued");
-		let (port, _rx) = open_in(&dir);
+		let (port, _rx) = open(&dir).unwrap();
 		port.send(b"early".to_vec()).unwrap();
 		let mut peer = connect(&port);
 		assert_eq!(read_frame(&mut peer).unwrap(), b"early");
@@ -404,7 +402,7 @@ mod tests {
 	#[test]
 	fn frames_split_across_reads() {
 		let dir = temp("split");
-		let (port, from_peer) = open_in(&dir);
+		let (port, from_peer) = open(&dir).unwrap();
 		let mut peer = connect(&port);
 		let mut bytes = Vec::new();
 		write_frame(&mut bytes, b"abcdef").unwrap();
@@ -423,7 +421,7 @@ mod tests {
 	#[test]
 	fn peer_close_closes_the_port_and_removes_the_socket() {
 		let dir = temp("peer-close");
-		let (port, from_peer) = open_in(&dir);
+		let (port, from_peer) = open(&dir).unwrap();
 		let path = port.path().to_path_buf();
 		drop(connect(&port));
 		assert_eq!(from_peer.recv_timeout(WAIT), Err(RecvTimeoutError::Disconnected));
@@ -436,7 +434,7 @@ mod tests {
 	#[test]
 	fn renderer_close_closes_the_peer_and_removes_the_socket() {
 		let dir = temp("renderer-close");
-		let (port, from_peer) = open_in(&dir);
+		let (port, from_peer) = open(&dir).unwrap();
 		let path = port.path().to_path_buf();
 		let mut peer = connect(&port);
 		port.close();
@@ -449,11 +447,12 @@ mod tests {
 	#[test]
 	fn closing_before_any_peer_removes_the_socket() {
 		let dir = temp("no-peer");
-		let (port, _rx) = open_in(&dir);
+		let (port, from_peer) = open(&dir).unwrap();
 		let path = port.path().to_path_buf();
 		assert!(path.exists());
 		drop(port);
 		assert!(!path.exists());
+		assert_eq!(from_peer.recv_timeout(WAIT), Err(RecvTimeoutError::Disconnected), "the accepting thread ended");
 		std::fs::remove_dir_all(dir).unwrap();
 	}
 
@@ -461,7 +460,7 @@ mod tests {
 	fn long_user_data_path_falls_back_to_a_short_private_dir() {
 		let dir = temp("long").join("x".repeat(120));
 		std::fs::create_dir_all(&dir).unwrap();
-		let (port, from_peer) = open_in(&dir);
+		let (port, from_peer) = open(&dir).unwrap();
 		assert!(port.path().as_os_str().len() <= MAX_SOCKET_PATH);
 		assert!(!port.path().starts_with(&dir));
 		let mut peer = connect(&port);
@@ -474,15 +473,15 @@ mod tests {
 	#[test]
 	fn two_ports_never_share_a_path() {
 		let dir = temp("distinct");
-		let (a, _ra) = open_in(&dir);
-		let (b, _rb) = open_in(&dir);
+		let (a, _ra) = open(&dir).unwrap();
+		let (b, _rb) = open(&dir).unwrap();
 		assert_ne!(a.path(), b.path());
 	}
 
 	#[test]
 	fn closing_twice_removes_the_file_once() {
 		let dir = temp("twice");
-		let (port, _rx) = open_in(&dir);
+		let (port, _rx) = open(&dir).unwrap();
 		let path = port.path().to_path_buf();
 		port.close();
 		assert!(!path.exists());
@@ -491,7 +490,7 @@ mod tests {
 		port.close();
 		drop(port);
 		assert!(path.exists());
-		let (fresh, _r2) = open_in(&dir);
+		let (fresh, _r2) = open(&dir).unwrap();
 		assert_ne!(fresh.path(), path);
 	}
 

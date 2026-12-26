@@ -3,15 +3,14 @@
  *  Licensed under the MIT License. See License.txt in the project root for license information.
  *--------------------------------------------------------------------------------------------*/
 
-import { MessagePortMain, MessageEvent, UtilityNodeJSProcess } from '../../../base/parts/sandbox/node/electronTypes.js';
+import { MessageEvent, UtilityNodeJSProcess } from '../../../base/parts/sandbox/node/electronTypes.js';
 import { toErrorMessage } from '../../../base/common/errorMessage.js';
 import { onUnexpectedError, setUnexpectedErrorHandler } from '../../../base/common/errors.js';
 import { combinedDisposable, Disposable, toDisposable } from '../../../base/common/lifecycle.js';
 import { Schemas } from '../../../base/common/network.js';
 import { URI } from '../../../base/common/uri.js';
-import { Emitter } from '../../../base/common/event.js';
 import { ProxyChannel, StaticRouter } from '../../../base/parts/ipc/common/ipc.js';
-import { IClientConnectionFilter, Server as UtilityProcessMessagePortServer, once } from '../../../base/parts/ipc/node/ipc.mp.js';
+import { Server as UtilityProcessMessagePortServer, once } from '../../../base/parts/ipc/node/ipc.mp.js';
 import { CodeCacheCleaner } from './contrib/codeCacheCleaner.js';
 import { LanguagePackCachedDataCleaner } from './contrib/languagePackCachedDataCleaner.js';
 import { LocalizationsUpdater } from './contrib/localizationsUpdater.js';
@@ -93,7 +92,7 @@ import { IRemoteSocketFactoryService, RemoteSocketFactoryService } from '../../.
 import { RemoteConnectionType } from '../../../platform/remote/common/remoteAuthorityResolver.js';
 import { nodeSocketFactory } from '../../../platform/remote/node/nodeSocketFactory.js';
 import { NativeEnvironmentService } from '../../../platform/environment/node/environmentService.js';
-import { SharedProcessRawConnection, SharedProcessLifecycle } from '../../../platform/sharedProcess/common/sharedProcess.js';
+import { SharedProcessLifecycle } from '../../../platform/sharedProcess/common/sharedProcess.js';
 import { getOSReleaseInfo } from '../../../base/node/osReleaseInfo.js';
 import { getDesktopEnvironment } from '../../../base/common/desktopEnvironmentInfo.js';
 import { getCodeDisplayProtocol, getDisplayProtocol } from '../../../base/node/osDisplayProtocolInfo.js';
@@ -108,13 +107,11 @@ import { registerGitHubChannel } from '../../../platform/github/common/remote/ip
 
 const parentPort = (process as UtilityNodeJSProcess).parentPort;
 
-class SharedProcessMain extends Disposable implements IClientConnectionFilter {
+class SharedProcessMain extends Disposable {
 
-	private readonly server = this._register(new UtilityProcessMessagePortServer(this));
+	private readonly server = this._register(new UtilityProcessMessagePortServer());
 
 	private lifecycleService: SharedProcessLifecycleService | undefined = undefined;
-
-	private readonly onDidWindowConnectRaw = this._register(new Emitter<MessagePortMain>());
 
 	constructor(private configuration: ISharedProcessConfiguration) {
 		super();
@@ -419,27 +416,6 @@ class SharedProcessMain extends Disposable implements IClientConnectionFilter {
 				});
 			}
 		}
-	}
-
-	handledClientConnection(e: MessageEvent): boolean {
-
-		// This filter on message port messages will look for
-		// attempts of a window to connect raw to the shared
-		// process to handle these connections separate from
-		// our IPC based protocol.
-
-		if (e.data !== SharedProcessRawConnection.response) {
-			return false;
-		}
-
-		const port = e.ports.at(0);
-		if (port) {
-			this.onDidWindowConnectRaw.fire(port);
-
-			return true;
-		}
-
-		return false;
 	}
 }
 
