@@ -24,7 +24,6 @@ import { CommandsRegistry } from '../../../../platform/commands/common/commands.
 import { IHostService } from '../../../services/host/browser/host.js';
 import { IProductService } from '../../../../platform/product/common/productService.js';
 import { IVersion, tryParseVersion } from '../common/updateUtils.js';
-import { UpdateGlobalActivityBadgeVisibleContext } from '../common/update.js';
 
 export const CONTEXT_UPDATE_STATE = new RawContextKey<string>('updateState', StateType.Uninitialized);
 export const MAJOR_MINOR_UPDATE_AVAILABLE = new RawContextKey<boolean>('majorMinorUpdateAvailable', false);
@@ -193,7 +192,7 @@ export class UpdateContribution extends Disposable implements IWorkbenchContribu
 		@IDialogService private readonly dialogService: IDialogService,
 		@IUpdateService private readonly updateService: IUpdateService,
 		@IActivityService private readonly activityService: IActivityService,
-		@IContextKeyService private readonly contextKeyService: IContextKeyService,
+		@IContextKeyService contextKeyService: IContextKeyService,
 		@IProductService private readonly productService: IProductService,
 		@IHostService private readonly hostService: IHostService,
 	) {
@@ -203,13 +202,6 @@ export class UpdateContribution extends Disposable implements IWorkbenchContribu
 		this.majorMinorUpdateAvailableContextKey = MAJOR_MINOR_UPDATE_AVAILABLE.bindTo(contextKeyService);
 
 		this._register(updateService.onStateChange(this.onUpdateStateChange, this));
-
-		const updateGlobalActivityBadgeContextKeys = new Set(UpdateGlobalActivityBadgeVisibleContext.keys());
-		this._register(contextKeyService.onDidChangeContext(e => {
-			if (e.affectsSome(updateGlobalActivityBadgeContextKeys)) {
-				this.updateBadge(this.updateService.state);
-			}
-		}));
 
 		this.onUpdateStateChange(this.updateService.state);
 
@@ -277,7 +269,7 @@ export class UpdateContribution extends Disposable implements IWorkbenchContribu
 
 		this.badgeDisposable.clear();
 
-		if (badge && this.contextKeyService.contextMatchesRules(UpdateGlobalActivityBadgeVisibleContext)) {
+		if (badge) {
 			this.badgeDisposable.value = this.activityService.showGlobalActivity({ badge });
 		}
 	}

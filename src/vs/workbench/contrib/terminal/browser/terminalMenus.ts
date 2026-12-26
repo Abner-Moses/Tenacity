@@ -21,7 +21,6 @@ import { DisposableStore } from '../../../../base/common/lifecycle.js';
 import { hasKey } from '../../../../base/common/types.js';
 
 export const enum TerminalContextMenuGroup {
-	Chat = '0_chat',
 	Create = '1_create',
 	Edit = '3_edit',
 	Clear = '5_clear',
