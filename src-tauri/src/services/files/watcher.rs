@@ -48,7 +48,6 @@ impl Watchers {
 		// A missing path is watched through its nearest existing ancestor (recursively); `root`
 		// stays the requested path so only events at or under it pass.
 		let watch_path = path.ancestors().find(|p| p.exists()).unwrap_or(&path).to_path_buf();
-		let recursive_watch = recursive || watch_path != path;
 		let (raw_sender, raw) = std::sync::mpsc::channel::<Result<Vec<(PathBuf, i32)>, String>>();
 		let root = path.clone();
 		let sender_err = sender.clone();
@@ -85,26 +84,19 @@ impl Watchers {
 				}
 			}
 		});
+		let mode = if recursive || watch_path != path { RecursiveMode::Recursive } else { RecursiveMode::NonRecursive };
 		let watcher = notify::recommended_watcher(move |event: notify::Result<notify::Event>| {
 			let _ = raw_sender.send(match event {
 				Ok(event) => Ok(event.paths.iter().filter_map(|path| Some((path.clone(), change_type(&event.kind, path)?))).collect()),
 				Err(error) => Err(error.to_string()),
 			});
-		});
-		// Upstream reports watch failures as a string event on the session stream, not as an error.
-		let mut watcher = match watcher {
-			Ok(watcher) => watcher,
-			Err(e) => {
-				let _ = sender_err.unbounded_send(Value::String(e.to_string()));
-				return Ok(());
-			}
-		};
-		let mode = if recursive_watch { RecursiveMode::Recursive } else { RecursiveMode::NonRecursive };
-		if let Err(e) = watcher.watch(&watch_path, mode) {
-			let _ = sender_err.unbounded_send(Value::String(e.to_string()));
-			return Ok(());
+		})
+		.and_then(|mut watcher| watcher.watch(&watch_path, mode).map(|()| watcher));
+		match watcher {
+			Ok(watcher) => drop(self.running.lock().unwrap().insert(watch_key(args), watcher)),
+			// Upstream reports watch failures as a string event on the session stream, not as an error.
+			Err(e) => drop(sender_err.unbounded_send(Value::String(e.to_string()))),
 		}
-		self.running.lock().unwrap().insert(watch_key(args), watcher);
 		Ok(())
 	}
 
