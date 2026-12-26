@@ -399,7 +399,6 @@ function createProvider(state: vscode.Memento): MarkdownEditorProvider {
 			dispose: () => { },
 		},
 		{ trace: () => { } },
-		{ sendTelemetryEvent: () => { }, dispose: () => { } },
 	);
 }
 

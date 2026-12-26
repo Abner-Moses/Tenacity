@@ -80,7 +80,6 @@ export enum EventName {
 	suggestionDiag = 'suggestionDiag',
 	regionSemanticDiag = 'regionSemanticDiag',
 	configFileDiag = 'configFileDiag',
-	telemetry = 'telemetry',
 	projectLanguageServiceState = 'projectLanguageServiceState',
 	projectsUpdatedInBackground = 'projectsUpdatedInBackground',
 	beginInstallTypes = 'beginInstallTypes',
@@ -92,7 +91,6 @@ export enum EventName {
 	createFileWatcher = 'createFileWatcher',
 	createDirectoryWatcher = 'createDirectoryWatcher',
 	closeFileWatcher = 'closeFileWatcher',
-	requestCompleted = 'requestCompleted',
 }
 
 export enum OrganizeImportsMode {

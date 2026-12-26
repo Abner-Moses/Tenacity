@@ -7,13 +7,12 @@ import * as vscode from 'vscode';
 import { Command, CommandManager } from '../commands/commandManager';
 import { DocumentSelector } from '../configuration/documentSelector';
 import { LanguageDescription } from '../configuration/languageDescription';
-import { TelemetryReporter } from '../logging/telemetry';
 import { API } from '../tsServer/api';
 import { parseKindModifier } from '../tsServer/protocol/modifiers';
 import type * as Proto from '../tsServer/protocol/protocol';
 import * as PConst from '../tsServer/protocol/protocol.const';
 import * as typeConverters from '../typeConverters';
-import { ClientCapability, ITypeScriptServiceClient, ServerResponse } from '../typescriptService';
+import { ClientCapability, ITypeScriptServiceClient } from '../typescriptService';
 import TypingsStatus from '../ui/typingsStatus';
 import { nulToken } from '../utils/cancellation';
 import { readUnifiedConfig, UnifiedConfigurationScope } from '../utils/configuration';
@@ -560,27 +559,10 @@ class CompletionAcceptedCommand implements Command {
 
 	public constructor(
 		private readonly onCompletionAccepted: (item: vscode.CompletionItem) => void,
-		private readonly telemetryReporter: TelemetryReporter,
 	) { }
 
 	public execute(item: vscode.CompletionItem) {
 		this.onCompletionAccepted(item);
-		if (item instanceof MyCompletionItem) {
-			/* __GDPR__
-				"completions.accept" : {
-					"owner": "mjbvz",
-					"isPackageJsonImport" : { "classification": "SystemMetaData", "purpose": "FeatureInsight" },
-					"isImportStatementCompletion" : { "classification": "SystemMetaData", "purpose": "FeatureInsight" },
-					"${include}": [
-						"${TypeScriptCommonProperties}"
-					]
-				}
-			*/
-			this.telemetryReporter.logTelemetry('completions.accept', {
-				isPackageJsonImport: item.tsEntry.isPackageJsonImport ? 'true' : undefined,
-				isImportStatementCompletion: item.tsEntry.isImportStatementCompletion ? 'true' : undefined,
-			});
-		}
 	}
 }
 
@@ -689,11 +671,10 @@ class TypeScriptCompletionItemProvider implements vscode.CompletionItemProvider<
 		private readonly typingsStatus: TypingsStatus,
 		private readonly fileConfigurationManager: FileConfigurationManager,
 		commandManager: CommandManager,
-		private readonly telemetryReporter: TelemetryReporter,
 		onCompletionAccepted: (item: vscode.CompletionItem) => void
 	) {
 		commandManager.register(new ApplyCompletionCodeActionCommand(this.client));
-		commandManager.register(new CompletionAcceptedCommand(onCompletionAccepted, this.telemetryReporter));
+		commandManager.register(new CompletionAcceptedCommand(onCompletionAccepted));
 		commandManager.register(new ApplyCompletionCommand(this.client));
 	}
 
@@ -752,19 +733,11 @@ class TypeScriptCompletionItemProvider implements vscode.CompletionItemProvider<
 		};
 
 		let dotAccessorContext: DotAccessorContext | undefined;
-		let response: ServerResponse.Response<Proto.CompletionInfoResponse> | undefined;
-		let duration: number | undefined;
 		let optionalReplacementRange: vscode.Range | undefined;
 
-		const startTime = Date.now();
-		try {
-			response = await this.client.interruptGetErr(() => this.client.execute('completionInfo', args, token));
-		} finally {
-			duration = Date.now() - startTime;
-		}
+		const response = await this.client.interruptGetErr(() => this.client.execute('completionInfo', args, token));
 
 		if (response.type !== 'response' || !response.body) {
-			this.logCompletionsTelemetry(duration, response);
 			return undefined;
 		}
 		const isNewIdentifierLocation = response.body.isNewIdentifierLocation;
@@ -797,8 +770,6 @@ class TypeScriptCompletionItemProvider implements vscode.CompletionItemProvider<
 			optionalReplacementRange,
 		};
 
-		let includesPackageJsonImport = false;
-		let includesImportStatementCompletion = false;
 		const items: MyCompletionItem[] = [];
 		for (const entry of entries) {
 			if (!shouldExcludeCompletionEntry(entry, completionConfiguration)) {
@@ -816,52 +787,9 @@ class TypeScriptCompletionItemProvider implements vscode.CompletionItemProvider<
 					arguments: [item]
 				};
 				items.push(item);
-				includesPackageJsonImport = includesPackageJsonImport || !!entry.isPackageJsonImport;
-				includesImportStatementCompletion = includesImportStatementCompletion || !!entry.isImportStatementCompletion;
 			}
-		}
-		if (duration !== undefined) {
-			this.logCompletionsTelemetry(duration, response, includesPackageJsonImport, includesImportStatementCompletion);
 		}
 		return new vscode.CompletionList(items, isIncomplete);
-	}
-
-	private logCompletionsTelemetry(
-		duration: number,
-		response: ServerResponse.Response<Proto.CompletionInfoResponse> | undefined,
-		includesPackageJsonImport?: boolean,
-		includesImportStatementCompletion?: boolean,
-	) {
-		/* __GDPR__
-			"completions.execute" : {
-				"owner": "mjbvz",
-				"duration" : { "classification": "SystemMetaData", "purpose": "FeatureInsight" },
-				"type" : { "classification": "SystemMetaData", "purpose": "FeatureInsight" },
-				"count" : { "classification": "SystemMetaData", "purpose": "FeatureInsight" },
-				"flags": { "classification": "SystemMetaData", "purpose": "FeatureInsight" },
-				"updateGraphDurationMs" : { "classification": "SystemMetaData", "purpose": "FeatureInsight" },
-				"createAutoImportProviderProgramDurationMs" : { "classification": "SystemMetaData", "purpose": "FeatureInsight" },
-				"includesPackageJsonImport" : { "classification": "SystemMetaData", "purpose": "FeatureInsight" },
-				"includesImportStatementCompletion" : { "classification": "SystemMetaData", "purpose": "FeatureInsight" },
-				"${include}": [
-					"${TypeScriptCommonProperties}"
-				]
-			}
-		*/
-		this.telemetryReporter.logTelemetry('completions.execute', {
-			duration: String(duration),
-			type: response?.type ?? 'unknown',
-			flags: response?.type === 'response' && typeof response.body?.flags === 'number' ? String(response.body.flags) : undefined,
-			count: String(response?.type === 'response' && response.body ? response.body.entries.length : 0),
-			updateGraphDurationMs: response?.type === 'response' && typeof response.performanceData?.updateGraphDurationMs === 'number'
-				? String(response.performanceData.updateGraphDurationMs)
-				: undefined,
-			createAutoImportProviderProgramDurationMs: response?.type === 'response' && typeof response.performanceData?.createAutoImportProviderProgramDurationMs === 'number'
-				? String(response.performanceData.createAutoImportProviderProgramDurationMs)
-				: undefined,
-			includesPackageJsonImport: includesPackageJsonImport ? 'true' : undefined,
-			includesImportStatementCompletion: includesImportStatementCompletion ? 'true' : undefined,
-		});
 	}
 
 	private getTsTriggerCharacter(context: vscode.CompletionContext): Proto.CompletionsTriggerCharacter | undefined {
@@ -933,14 +861,13 @@ export function register(
 	typingsStatus: TypingsStatus,
 	fileConfigurationManager: FileConfigurationManager,
 	commandManager: CommandManager,
-	telemetryReporter: TelemetryReporter,
 	onCompletionAccepted: (item: vscode.CompletionItem) => void
 ) {
 	return conditionalRegistration([
 		requireSomeCapability(client, ClientCapability.EnhancedSyntax, ClientCapability.Semantic),
 	], () => {
 		return vscode.languages.registerCompletionItemProvider(selector.syntax,
-			new TypeScriptCompletionItemProvider(client, language, typingsStatus, fileConfigurationManager, commandManager, telemetryReporter, onCompletionAccepted),
+			new TypeScriptCompletionItemProvider(client, language, typingsStatus, fileConfigurationManager, commandManager, onCompletionAccepted),
 			...TypeScriptCompletionItemProvider.triggerCharacters);
 	});
 }
