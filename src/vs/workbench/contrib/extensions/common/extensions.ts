@@ -194,14 +194,6 @@ export const AutoRestartConfigurationKey = 'extensions.autoRestart';
 
 export type AutoUpdateConfigurationValue = 'on' | 'off';
 
-export interface IExtensionsConfiguration {
-	autoUpdate: AutoUpdateConfigurationValue;
-	autoUpdateDelay: number;
-	autoCheckUpdates: boolean;
-	ignoreRecommendations: boolean;
-	closeExtensionDetailsOnViewChange: boolean;
-}
-
 export interface IExtensionContainer extends IDisposable {
 	extension: IExtension | null;
 	updateWhenCounterExtensionChanges?: boolean;
@@ -261,8 +253,6 @@ export const DefaultViewsContext = new RawContextKey<boolean>('defaultExtensionV
 export const HasOutdatedExtensionsContext = new RawContextKey<boolean>('hasOutdatedExtensions', false);
 export const CONTEXT_HAS_GALLERY = new RawContextKey<boolean>('hasGallery', false);
 export const ExtensionResultsListFocused = new RawContextKey<boolean>('extensionResultListFocused ', true);
-export const SearchMcpServersContext = new RawContextKey<boolean>('searchMcpServers', false);
-export const SearchAgentPluginsContext = new RawContextKey<boolean>('searchAgentPlugins', false);
 
 // Context Menu Groups
 export const THEME_ACTIONS_GROUP = '_theme_';
