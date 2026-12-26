@@ -119,7 +119,8 @@ always fail ([BUILD-4](build-and-tests.md)).
 | `scripts/*.mjs`, `.github/workflows/macos.yml` | read in full |
 | `src/bootstrap-*.ts`, `src/vs/code/`, pty host and shared process start code | read closely |
 | `build/`, `package.json`, `resources/`, `test/`, `.vscode/` | listed, searched for callers, opened where numbers pointed |
-| `src/vs/` (1.17 million lines without tests) | import graph over all files; only parts read, see each file |
+| `src/vs/` (1.17 million lines without tests) | import graph over all files; functions ranked by length and nesting; only some of the worst and most used read. Each file says which |
+| Inherited built-in extensions | ranked the same way; only the parts named in the file read |
 | Tests of kept features, CSS, generated files, images | not read |
 
 No build and no test of the app was run for this audit. "Nothing calls it" means: searched in every tracked source file,

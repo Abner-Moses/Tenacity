@@ -11,7 +11,7 @@ repeated here.
 
 ### PLAT-1: A popup list with 68 options nobody sets
 
-`src/vs/platform/actionWidget/browser/actionList.ts:66-125`, `:129-300`, `:765-969` · inherited · about -1,500 lines · risk: medium
+`src/vs/platform/actionWidget/browser/actionList.ts:66-125`, `:129-262`, `:765-969` · inherited · about -1,500 lines · risk: medium
 
 - **Now:** the list behind the light bulb menu is 3,883 lines. Its item and option types have 117 fields. Eight files use
   it (code actions, paste options, dropdowns, debug toolbar, terminal quick fix, folder picker) and 68 of the fields appear

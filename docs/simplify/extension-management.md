@@ -13,7 +13,7 @@ remote server, a browser. Here only the first exists. Unloaded files, among them
 
 `src/vs/workbench/services/extensionManagement/electron-browser/extensionManagementServerService.ts:25-26`, `:36-45`,
 `src/vs/workbench/services/extensionManagement/common/extensionManagementService.ts:122-127`, `:325-423`, `:698-742`,
-`src/vs/workbench/contrib/extensions/browser/extensionsActions.ts:879-929`, `:2828-2849`, `:2873-2905`, `:2932-2937`, `:3073-3290`,
+`src/vs/workbench/contrib/extensions/browser/extensionsActions.ts:879-929`, `:2828-2849`, `:2873-2905`, `:2932-2937`, `:3073-3282`,
 `src/vs/workbench/contrib/extensions/browser/extensionsViewlet.ts:220-257`,
 `src/vs/workbench/services/extensionManagement/electron-browser/remoteExtensionManagementService.ts:29` · inherited · about -800 lines · risk: medium
 
@@ -42,7 +42,7 @@ remote server, a browser. Here only the first exists. Unloaded files, among them
 
 ### EXTM-3: Recursion with a list passed along, to undo a failed install
 
-`src/vs/platform/extensionManagement/common/abstractExtensionManagementService.ts:494-514`, `:537` · inherited · about -12 lines · risk: low
+`src/vs/platform/extensionManagement/common/abstractExtensionManagementService.ts:494-513`, `:537` · inherited · about -12 lines · risk: low
 
 - **Now:** `getAllDepsAndPacks` collects the dependencies of an extension by calling itself. It passes the result list in,
   changes it, returns it and assigns it again. The caller then cuts off the first entry.
@@ -63,7 +63,7 @@ remote server, a browser. Here only the first exists. Unloaded files, among them
 
 ### EXTM-4: The same "already being uninstalled?" block twice
 
-`src/vs/platform/extensionManagement/common/abstractExtensionManagementService.ts:838-845`, `:858-865` · inherited · about -8 lines · risk: low
+`src/vs/platform/extensionManagement/common/abstractExtensionManagementService.ts:839-845`, `:859-865` · inherited · about -8 lines · risk: low
 
 - **Now:** `uninstallExtensions` checks for a running task, waits for it or creates one, first for the extension and again for the
   same extension in each other profile.

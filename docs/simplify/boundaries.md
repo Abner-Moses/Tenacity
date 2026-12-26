@@ -12,7 +12,7 @@ Each meeting point has one owner of the contract: the side whose shape the other
 | Window ↔ extension host | Unix socket, bytes passed through by Rust | upstream's extension host protocol | right shape |
 | Rust ↔ terminal process (pty host) | Node's own child-process IPC, JSON lines with base64 inside | Node | odd one out, BOUND-1 |
 | Window ↔ webview content | local HTTP server in Rust, `src-tauri/src/webview_server.rs` | upstream's webview page | right shape |
-| Built-in extensions ↔ workbench | the public `vscode` API | `src/vscode-dts` | see `extension-api.md` |
+| Built-in extensions ↔ workbench | the public `vscode` API | `src/vscode-dts` | see [extension-api](extension-api.md) |
 
 ## Findings
 

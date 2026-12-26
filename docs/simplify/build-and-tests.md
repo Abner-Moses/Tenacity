@@ -121,7 +121,7 @@ files), `resources/darwin/bin/code.sh` · inherited · about -100 files, 9 MB to
   publish it.
 - **Simpler:** delete `editor-distro`, `extract-editor-src`, `compile-editor-esm`, `standalone.ts`, `treeshaking.ts` and
   `test/monaco/`. Whether the source half (`src/vs/editor/standalone`, `src/vs/monaco.d.ts`, `build/lib/monaco-api.ts`,
-  the `monaco-typecheck` step inside every `compile`) goes too is decided in `base-and-editor.md`.
+  the `monaco-typecheck` step inside every `compile`) goes too is decided in [EDIT-2](base-and-editor.md): yes.
 - **Check:** `pnpm run compile`.
 
 ### BUILD-8: The screenshot fixture system
