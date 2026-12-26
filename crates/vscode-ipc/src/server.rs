@@ -243,6 +243,16 @@ mod tests {
 
 	impl ServerChannel for Echo {
 		fn call(&self, ctx: &str, command: &str, arg: Value) -> BoxFuture<'static, Result<Value, CallError>> {
+			if command == "hang" {
+				let (tx, rx) = oneshot::channel::<()>();
+				HANGING.lock().unwrap().push(rx);
+				// Holds `tx` until the call is aborted.
+				return async move {
+					let _tx = tx;
+					std::future::pending().await
+				}
+				.boxed();
+			}
 			let ctx = ctx.to_owned();
 			let command = command.to_owned();
 			async move {
@@ -393,6 +403,7 @@ mod tests {
 		server.handle(&Request::Promise { id: 7, channel: "echo".into(), name: "hang".into(), arg: Value::Undefined }.encode()).unwrap();
 		let weak = Arc::downgrade(&server);
 		let observers: Vec<_> = std::mem::take(&mut *HANGING.lock().unwrap());
+		assert_eq!(observers.len(), 1);
 		drop(server);
 		assert!(weak.upgrade().is_none(), "the pending call must not keep the server alive");
 		for o in observers {
