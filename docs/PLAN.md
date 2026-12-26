@@ -20,6 +20,9 @@ here and a release: the last checks only the owner can do, a try on a second Mac
 | 10 | Updater, switched off until there is a release server | ✅ passed 2026-12-17 |
 | 11 | Packaging: `Tenacity.app` and `.dmg`, also built by CI | ◐ needs a clean Mac, and signing |
 
+The code is also being made smaller and easier to change: the first round is merged, the rest is ROADMAP Level 10. What
+each feature depends on is in [FEATURES](FEATURES.md).
+
 How each step was checked is in [HAND-CHECKS](HAND-CHECKS.md); the individual tasks are in [ROADMAP](ROADMAP.md).
 
 ## Before a release

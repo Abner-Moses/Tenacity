@@ -110,11 +110,11 @@ These are recorded decisions, not mistakes. The numbers are here so the owner ca
 
 ## Bugs found on the way
 
-Written down, not fixed: NODE-1 (helper programs can crash), an unescaped variable name in
+Fixed since: NODE-1 (helper programs could crash) and the build tests that always failed
+([BUILD-4](build-and-tests.md)). Still open: an unescaped variable name in
 [FEAT-4](workbench-features.md), a broken settings link in [extension-management](extension-management.md), a `return` that
 should be `continue` in [extension-api](extension-api.md), calls to missing commands in
-[EXT-3](built-in-extensions.md), a loop limit that never triggers in [SHELL-3](workbench-shell.md), and two build tests that
-always fail ([BUILD-4](build-and-tests.md)).
+[EXT-3](built-in-extensions.md), and a loop limit that never triggers in [SHELL-3](workbench-shell.md).
 
 ## What was covered
 

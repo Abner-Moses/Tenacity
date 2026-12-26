@@ -31,7 +31,7 @@ There are no automatic updates yet. To update, replace the app; your settings an
 The first time you open a folder it is in Restricted Mode. Trust it to turn on the terminal, tasks,
 debugging and the language servers. Only trust folders whose code you would run.
 
-Folders that were open when you quit come back at the next start, with their unsaved edits. To be asked
+Folders that were open when you quit come back at the next start, with their tabs and unsaved edits. To be asked
 about unsaved edits when you quit, set `"files.hotExit": "off"`.
 
 ## Languages
@@ -60,9 +60,11 @@ development don't work.
 | settings, keybindings, unsaved edits | `~/Library/Application Support/Tenacity` |
 | logs | `logs` in that folder |
 | extensions | `~/.tenacity/extensions` |
+| recent and trusted folders | `~/.tenacity-shared` |
 | secrets from extensions | macOS Keychain, "Tenacity Safe Storage" |
 
-To remove Tenacity completely, delete the app, those two folders and the Keychain entry.
+To remove Tenacity completely, delete the app, `~/Library/Application Support/Tenacity`, `~/.tenacity`,
+`~/.tenacity-shared` and the Keychain entry.
 
 ## Known limits
 

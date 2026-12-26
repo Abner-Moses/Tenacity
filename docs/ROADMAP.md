@@ -240,6 +240,20 @@ terminal opens the folder. Tick each line there when it passes.
   `src/vs/platform/environment/node/userDataPath.ts` (line 48) and `src-tauri/src/window_config.rs` (line 117) in one commit.
   Done when: `grep -rn "code-oss-dev" src/vs/platform src-tauri/src` prints nothing.
 
+## Level 10: Make it simpler (audit: `docs/simplify/README.md`)
+
+Each item is a row of the audit's ranking; the finding it links to is the brief. One branch per item, all gates, then the
+packaged app for anything marked medium risk.
+
+- [x] 10.1 (done 2026-12-26) First round: files nothing loads, the Electron archive code, old packaging, Rust split by feature.
+- [ ] 10.2 Remove the usage reporting and experiment client from the built-in extensions (row 6, EXT-2).
+- [ ] 10.3 Reduce the diagnostics service to its one used method (row 9, PLAT-2).
+- [ ] 10.4 Remove the unused OAuth sign-in client (row 2, API-1).
+- [ ] 10.5 Delete Monaco as a product (row 8, EDIT-2 and BUILD-7).
+- [ ] 10.6 Delete the graphics-card renderer (row 10, EDIT-1; medium risk).
+- [ ] 10.7 Fix the small bugs under "Bugs found on the way" that are still open.
+- [ ] 10.8 Waits for the owner: the command line program, the component explorer, the GitHub client (HANDOFF "Open questions").
+
 ## Rules that are never optional
 
 - Strip means delete. Do not hide features behind flags. Do not leave stubs with fake logic.

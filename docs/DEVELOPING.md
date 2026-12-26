@@ -29,7 +29,9 @@ cargo run -p tenacity -- ~/some/folder
 ```
 
 A debug build reads the workbench from `out/` in your checkout, and keeps its settings apart from the released app's (in
-`~/Library/Application Support/tenacity-dev` and `~/.tenacity-dev`). Delete those two folders for a clean start. Only one
+`~/Library/Application Support/tenacity-dev` and `~/.tenacity-dev`). Delete those two folders for a clean start.
+Recent and trusted folders are the exception: every build keeps them in `~/.tenacity-shared`. To touch nothing of your own,
+start the binary with a scratch `HOME` and `VSCODE_APPDATA`. Only one
 debug build runs at a time: a second one hands its folder to the first and exits.
 
 ## Change something
@@ -122,6 +124,10 @@ The app isn't signed or notarized yet. CI builds the `.dmg` when the macOS workf
   `src-tauri/capabilities/workbench.json` allows it.
 - **A plain `fn` Tauri command runs on the main thread.** Make it `async fn` if it can block.
 - **RPC integers are 32-bit**, encoded as upstream does it (a negative number takes 5 bytes). Tests pin the exact bytes.
+- **A packaged app takes other code paths than a debug build** (`environmentService.isBuilt`), and no automated test runs
+  them. Syntax highlighting was broken only there. Try the packaged app after changing how files or modules are found.
+- **Leave a window setting out when it is empty.** The workbench reads an empty `filesToOpenOrCreate` list as "open these
+  files" and skips the saved tabs.
 - **The debug user data folder's name is in two places**, `src-tauri/src/window_config.rs` and
   `src/vs/platform/environment/node/userDataPath.ts`. Keep them the same.
 - **`target/` only grows.** Cargo never deletes old builds, and each worktree has its own. `cargo clean --profile dev` frees

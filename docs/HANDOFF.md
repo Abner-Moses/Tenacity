@@ -16,12 +16,12 @@ each). The plan itself lives in `docs/ROADMAP.md`; don't duplicate it here.
   - `docs/FEATURES.md`: every feature folder, what it needs, what needs it, how to remove it.
   - Fixed, all older than this round: no syntax highlighting in the built app (its engines were looked up in `node_modules.asar.unpacked`; the cause of the `application/wasm` log line); saved tabs did not come back (every window got an empty `filesToOpenOrCreate`); files opened while a window loads were lost; dead "Connect to…" link on the Welcome page.
 - Next task, in this order:
-  1. The open rows of `docs/simplify/README.md`: 6 (usage reporting in built-in extensions), 9 (diagnostics service), 2 (OAuth client), 8 (Monaco as a product), 10 (GPU renderer). One branch each.
+  1. ROADMAP Level 10, the open rows of `docs/simplify/README.md`: 6 (usage reporting in built-in extensions), 9 (diagnostics service), 2 (OAuth client), 8 (Monaco as a product), 10 (GPU renderer). One branch each.
   2. Small bugs from the audit: settings link in `extensionsActions.ts` (stray `}`), `return` for `continue` in `jsonValidationExtensionPoint.ts`, unescaped name in `notebookInlineVariables.ts`, git's calls to missing `_chat.*` / `_aiEdits.*` commands.
   3. The `NOT RUN` checks in HAND-CHECKS "Second round".
   4. Owner: the `OWNER` lines in HAND-CHECKS, private vulnerability reporting (repository Settings > Security; `SECURITY.md` sends people there), then the release list in `docs/PLAN.md` "Before a release".
 - Small things seen, not looked into: `out/cli.js` can't find `cliProcessMain.js` in the unbundled app, so CLI commands such as `--install-extension` fail; the Extensions view says "Marketplace"; `vscode:disconnect` is logged as an unported channel on reload; the hygiene check fails (1,369 lines, mostly fonts read as text and headers on our own files); 12 browser tests fail in Chrome, as they did before this round (no gate runs them).
-- Gate results (2026-12-26, all fixes in): typecheck 0; layers OK; compile OK; test-node 9,876 / 0 (fewer than before: tests of removed code went with it); build tests 834 / 0; cargo test 117 + 20 / 0; clippy 0 warnings; the .app and .dmg build. A clean install from the new lockfile was not tried.
+- Gate results (2026-12-26, all fixes in): typecheck 0; layers OK; compile OK; test-node 9,876 / 0 (fewer than before: tests of removed code went with it); build tests 834 / 0; cargo test 117 + 20 / 0; clippy 0 warnings; the .app and .dmg build. A fresh clone installs with `--frozen-lockfile` and compiles. CI on `f76fe1f0`: `rust` passes; `dmg` was not run (it starts only by hand or on a tag).
 - Known and accepted:
   - `pnpm audit`: 2 high in `domutils` (through `node-html-parser`). Not reachable: it passes its own adapter to `css-select`, and the fixed version is an ES-module major.
   - `capabilities/workbench.json` still grants `core:default`; try dropping it with a check of the app.
