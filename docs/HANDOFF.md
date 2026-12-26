@@ -9,20 +9,20 @@ each). The plan itself lives in `docs/ROADMAP.md`; don't duplicate it here.
 - Updated: 2026-12-26 (evening) by Claude (Opus 5.6 lead).
 - Where to work: the worktree `.claude/worktrees/final` (branch `claude/9-final`; it has a real `node_modules` and the last build in `target/release/bundle/macos/Tenacity.app`). Push it with `git push origin claude/9-final:claude/6.2-python`. The main line `claude/great-johnson-yfcc6q` gets it only after the checks pass and the owner agrees.
 - Active work: nobody. The next agent, Claude or Codex, claims the checks (CODEX-ROADMAP Part C). Codex: start from `docs/BRANCHES.md` "Current base", never on Claude's branch.
-- Current item: the GUI checks in `docs/HAND-CHECKS.md`, run with screen control on the built app. Results are on each line there. No code is left half-done, but the window-restore fix still needs its check on screen (A1.5).
+- Current item: the GUI checks in `docs/HAND-CHECKS.md`, run with screen control on the built app. Results are on each line there. No code is left half-done.
 - Skills to load first: `ponytail:ponytail`; `computer-use` (the checks); `superpowers:systematic-debugging` for anything that fails; `superpowers:verification-before-completion` before calling anything done. Screen control needs the owner's approval in a new chat: ask for "Tenacity" (`com.continuum.tenacity`), the renamed app.
 - Done this round:
   - Webviews render: Markdown preview and extension README checked in a copy of the built app (W78). To debug a webview, copy the .app to a scratch folder, remove the CSP line from its `pre/index.html`, and `fetch` log lines to a small server on `http://log.localhost:<port>`.
   - Cancel in 3-button dialogs: not reproduced. Two Cancel clicks kept the edit and left the file alone; Don't Save discarded the edit. No code changed.
   - Product renamed from Tenacity OSS to Tenacity, internal names included (DECISIONS 2026-12-26). Old data folders are left in place and unused.
-  - Four bugs the checks found, all fixed: debugging never started (a telemetry service registered only in the web build); the Testing view never listed a test (NUL in the test ids); Select Interpreter offered only `.venv` and `venv`; the app forgot its windows on quit (W51: now `<userData>/windows.json`, written on focus changes, window close and quit).
+  - Bugs the checks found, all fixed and seen working: debugging never started (a telemetry service registered only in the web build); the Testing view never listed a test (NUL in the test ids); Select Interpreter offered only `.venv` and `venv`; the app forgot its windows on quit (W51: now `<userData>/windows.json`, written on focus changes, window close and quit); the `tenacity://` warning was a detached system dialog; a missing debugpy blocked later debug starts.
 - Next task, in this order:
-  1. A1.5 first: `~/tc/a/x.txt` and `~/tc/b/y.txt` have unsaved edits (`UNSAVED-A`, `UNSAVED-B`) in backups. Start the app with no folder, see both, Quit, start again, see both again. Then the other `NOT RUN` and `PARTLY` lines. `~/tc/py` is ready too. The screen must be unlocked.
+  1. The `NOT RUN` and `PARTLY` lines in HAND-CHECKS: they need the Dock, the clipboard, right-click menus, full screen or a real key press (the owner, or full-screen control with the owner's OK).
   2. Escape in a save prompt: background screen control can't send the key, so press it by hand. It should act as Cancel.
-  3. The CI `dmg` job: see the latest manual run of `macos.yml`.
+  3. The CI `dmg` job has never run: on `51e31315` the Rust job passed, but GitHub gave the dmg job no macOS runner within 15 minutes. Start `macos.yml` by hand again.
   4. When all checks pass: ask the owner about the merge into the main line, then prune merged branches and worktrees.
 - Small things seen, not looked into: `out/cli.js` can't find `cliProcessMain.js` in the unbundled app (`src/vs/code/node/cli.ts` line 122-131 picks the bundled path unless `VSCODE_DEV` is set), so CLI commands such as `--install-extension` fail there; the log line `Unexpected response MIME type. Expected 'application/wasm'` (highlighting works); the Welcome page still shows "Connect to…"; the Extensions view says "Marketplace"; `vscode:disconnect` is logged as an unported channel on reload.
-- Gate results (2026-12-26, all fixes in): typecheck 0; layers OK; compile OK; test-node 10,286 / 0 (run with `--workers 4`, which takes seconds); Python extension tests 13 / 0; cargo test 120 + 16 / 0; clippy 0 warnings; the .app and .dmg build. CI for `51e31315` was still queued (GitHub had no macOS runner).
+- Gate results (2026-12-26, all fixes in): typecheck 0; layers OK; compile OK; test-node 10,286 / 0 (run with `--workers 4`, which takes seconds); Python extension tests 13 / 0; cargo test 120 + 16 / 0; clippy 0 warnings; the .app and .dmg build.
 - Known and accepted:
   - `pnpm audit`: 2 high in `domutils` (through `node-html-parser`). Not reachable: it passes its own adapter to `css-select`, and the fixed version is an ES-module major.
   - `capabilities/workbench.json` still grants `core:default`; try dropping it with a check of the app.

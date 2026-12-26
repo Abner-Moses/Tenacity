@@ -132,15 +132,20 @@ pub fn handle(app: &AppHandle, urls: impl IntoIterator<Item = Url>) {
 		let Ok(path) = file.to_file_path() else { continue };
 		let app = app.clone();
 		// Non-blocking `show`: this runs on the main thread (RunEvent::Opened), where blocking_show would deadlock.
-		app.dialog()
+		let mut dialog = app
+			.dialog()
 			.message(confirm_open_message(&path, &product))
 			.kind(MessageDialogKind::Warning)
-			.buttons(MessageDialogButtons::OkCancelCustom("Yes".into(), "No".into()))
-			.show(move |yes| {
-				if yes {
-					crate::services::open_files::open_urls(&app, &[file]);
-				}
-			});
+			.buttons(MessageDialogButtons::OkCancelCustom("Yes".into(), "No".into()));
+		// Without a parent macOS shows it from a system process, detached from us and still there after we quit.
+		if let Some(window) = app.state::<Windows>().focused().and_then(|label| app.get_webview_window(&label)) {
+			dialog = dialog.parent(&window);
+		}
+		dialog.show(move |yes| {
+			if yes {
+				crate::services::open_files::open_urls(&app, &[file]);
+			}
+		});
 	}
 }
 

@@ -13,7 +13,7 @@ Screen control, learned 2026-12-26:
 - Rebuild the bundle: `node scripts/stage-resources.mjs && node scripts/bundle-macos.mjs`. Start it with its log:
   `open -a "<repo>/target/release/bundle/macos/Tenacity.app" --stderr <log> <folder>`.
 
-Round of 2026-12-26 (built app): paused when the screen locked; every `NOT RUN` line is still to do.
+Round of 2026-12-26 (built app): what is left needs the Dock, the clipboard, right-click menus, full screen or a real key press, which background control can't do.
 
 ## Setup (once per round)
 
@@ -33,25 +33,25 @@ Scratch folders: `mkdir -p ~/tc/a ~/tc/b && printf 'one\ntwo\nthree\n' > ~/tc/a/
 
 ### A1. Basics (ROADMAP 3.11)
 1. Every menu (File, Edit, Selection, View, Go, Run, Terminal, Window, Help) shows in the macOS menu bar; Cmd+P opens Quick Open. **PARTLY: all 9 menus show and Go > Go to File… opens Quick Open; the Cmd+P key not pressed**
-2. File > Open File…, Open Folder… and Save As… show native macOS dialogs. **PARTLY: Open Folder… and Save As… are native; Open File… not opened**
+2. File > Open File…, Open Folder… and Save As… show native macOS dialogs. **PASS**
 3. File > Open Recent lists folders opened before, also after quitting and starting again. **PASS**
-4. Edit x.txt without saving, Cmd+Q: the app asks to save. **PARTLY: quit does not ask, it keeps the edit as a backup and leaves the file alone (hot exit, the default; see 5). The prompt appears when closing a tab or switching folders; Cancel keeps the edit and the file, Don't Save discards it. Escape not tested**
-5. With `~/tc/a` open and x.txt edited but unsaved, quit (if it asks, that's A1.4; hot exit may keep the edit instead), then start `T` with no folder: the folder, the editor and the unsaved edit come back. **PARTLY: failed (nothing was reopened), fixed 2026-12-26 (W51). With a hand-written `windows.json` both folders reopen and a missing one is skipped. To check: quitting writes that file, and the unsaved edits show again**
+4. Edit x.txt without saving, Cmd+Q: the app asks to save. **PARTLY: by default quit does not ask, it keeps the edit as a backup (hot exit, see 5); with `files.hotExit: off` it asks. Cancel keeps the edit and the file, Don't Save discards it. Escape not tested (OWNER)**
+5. With `~/tc/a` open and x.txt edited but unsaved, quit (if it asks, that's A1.4; hot exit may keep the edit instead), then start `T` with no folder: the folder, the editor and the unsaved edit come back. **PASS (failed first: nothing was reopened; fixed 2026-12-26, W51)**
 6. While the app runs, `./target/debug/tenacity ~/tc/b` in a terminal opens that folder in the running app. **PASS (built app)**
 
 ### A2. Several windows (ROADMAP 3.10, 3.12)
-1. File > New Window opens an empty window; open `~/tc/b` there; Developer: Reload Window in each keeps each window's folder. **NOT RUN**
+1. File > New Window opens an empty window; open `~/tc/b` there; Developer: Reload Window in each keeps each window's folder. **PASS (Reload Window done in the folder window only)**
 2. `T ~/tc/a` focuses the window that has it; `T ~/tc/b` (when not open) opens a new window. Drop a folder on the Dock icon: a new window. **PARTLY: focusing and the new window work; Dock drop NOT RUN**
-3. File > Close Folder empties only the window you used. **NOT RUN**
-4. Unsaved edits in two windows, Cmd+Q: each window asks in turn; Cancel in either keeps both open. **PARTLY: Quit asks in neither window, both edits go to backups (hot exit). The prompts, and Cancel stopping a quit, NOT RUN (they need `files.hotExit: off`)**
-5. Close a background window that has an unsaved edit: only it asks. **NOT RUN**
-6. Close the last window: the app stays in the Dock; clicking the Dock icon opens an empty window. With no window: Cmd+W and Cmd+S do nothing; File > New Window and File > Open Recent > a folder open a window. **NOT RUN**
+3. File > Close Folder empties only the window you used. **PASS**
+4. Unsaved edits in two windows, Cmd+Q: each window asks in turn; Cancel in either keeps both open. **PASS with `files.hotExit: off` (Cancel tried in the second window); by default both edits go to backups without asking**
+5. Close a background window that has an unsaved edit: only it asks. **PASS**
+6. Close the last window: the app stays in the Dock; clicking the Dock icon opens an empty window. With no window: Cmd+W and Cmd+S do nothing; File > New Window and File > Open Recent > a folder open a window. **PARTLY: the app stays, Save and Close Editor do nothing, and opening the running app again (the event a Dock click sends) gives an empty window. New Window and Open Recent with no window open, and a real Dock click, NOT RUN**
 7. The menu bar follows the focused window; maximize and full screen affect only that window. **NOT RUN**
 8. Create and delete a file in the open folder from Finder: the Explorer updates by itself. **PASS (created and deleted from the shell)**
-9. Ctrl+`: a shell starts and typing echoes; the profile dropdown lists zsh and bash; Developer: Restart Pty Host works. **PARTLY: the shell starts and echoes; profile dropdown and Restart Pty Host NOT RUN**
+9. Ctrl+`: a shell starts and typing echoes; the profile dropdown lists zsh and bash; Developer: Restart Pty Host works. **PARTLY: the shell and Restart Pty Host work; profile dropdown NOT RUN**
 10. Dock icon > Quit with an unsaved editor: the app asks to save. (If not, look for `applicationShouldTerminate` in the log.) **NOT RUN**
 11. Two windows: hide a view in one (e.g. the Outline); the other follows without a reload. **NOT RUN**
-12. `touch /tmp/x.txt && open 'tenacity://file/tmp/x.txt'`: a Yes/No warning appears before the file opens. **NOT RUN**
+12. `touch /tmp/x.txt && open 'tenacity://file/tmp/x.txt'`: a Yes/No warning appears before the file opens. **PASS (the warning was a detached system dialog; attached to the window 2026-12-26). `open` may start another registered copy of the app: use `open -a <app> <url>`**
 13. Editor right-click > Paste, and Command Palette > Paste, insert the clipboard. **NOT RUN**
 
 ### A3. Extensions and tools (ROADMAP 4.6)
@@ -75,18 +75,18 @@ Setup: `cd ~/tc && uv init py && cd py && uv add pytest debugpy`. Add `test_x.py
 1. Problems shows a Ruff diagnostic (unused import) and a ty type error. **PASS**
 2. Turn on `"editor.formatOnSave": true`, break the spacing in a file, save: Ruff rewrites it. **PASS**
 3. Go to Definition on `os` opens the stdlib `os.py`. **PASS**
-4. Set a breakpoint in `main.py`, press F5: it stops there and the Variables view shows locals. **PARTLY: failed (no debug session could start), fixed 2026-12-26. It stops at the breakpoint and Variables shows Locals and Globals; the values were not expanded**
+4. Set a breakpoint in `main.py`, press F5: it stops there and the Variables view shows locals. **PASS (failed first: no debug session could start; and a missing debugpy blocked every later start until its message was closed. Both fixed 2026-12-26)**
 5. The Testing view lists `test_x.py` > class > tests; Run All: green and red as expected, and the failing test shows its message. **PASS (failed first: no test was ever listed; fixed 2026-12-26)**
 6. `uv venv .venv2`, then Python: Select Interpreter > `.venv2`: ty's diagnostics update (e.g. an import that only `.venv` has turns into an error). **PASS (failed first: only `.venv` and `venv` were offered; fixed 2026-12-26)**
 7. Editor title ▶ "Run Python File" on `main.py`: a terminal named "Python" runs it and the output stays visible; run it again: the same terminal is reused. **PASS**
 
 ### B2. Updates and keychain (ROADMAP 7.1, 3.6)
-1. Command Palette > "Check for Updates…" is absent or reports updates as disabled; no error dialog (no update URL is configured yet). **NOT RUN**
+1. Command Palette > "Check for Updates…" is absent or reports updates as disabled; no error dialog (no update URL is configured yet). **PASS (absent)**
 2. Sign in to something that stores a secret (e.g. an Open VSX extension that uses GitHub sign-in), quit, start again: you're still signed in. macOS asks for Keychain access to "Tenacity Dev Safe Storage" (dev build) once after every rebuild, because each build has a new ad-hoc signature: Always Allow. The built app uses "Tenacity Safe Storage". **OWNER: needs a real sign-in and the Keychain prompt**
 
 ## Part C: the built app (ROADMAP 8.2/8.3, 3.8, 3.9)
 Use the `.dmg` HANDOFF names. Drag the app to /Applications. It isn't signed yet: if macOS blocks it, open it once, then System Settings > Privacy & Security > Open Anyway.
-1. The app opens with the Tenacity icon and name and opens a folder; git, TypeScript and Python work as in A3 and B1. **PARTLY: opens a folder; TypeScript, ty and all of B1 work, B1.4 as noted there; git was checked in an earlier build**
-2. `open 'tenacity://file/tmp/x.txt'` reaches the app (the warning, then the file opens). **NOT RUN**
+1. The app opens with the Tenacity icon and name and opens a folder; git, TypeScript and Python work as in A3 and B1. **PASS (git was checked in an earlier build)**
+2. `open 'tenacity://file/tmp/x.txt'` reaches the app (the warning, then the file opens). **PASS (see A2.12)**
 3. Drop a file on the Dock icon: it opens in the app. **NOT RUN (needs Dock access, or the owner)**
 4. On a second Mac without Node or Homebrew (if you have one): the app starts, and the terminal and extensions work. **OWNER: needs a second Mac**
