@@ -35,12 +35,7 @@ async function start(context: vscode.ExtensionContext): Promise<void> {
 	if (!config.get<boolean>('server.enable', true)) {
 		return;
 	}
-	const command = await findServer(config.get<string>('server.path', ''), {
-		home: os.homedir(),
-		pathEnv: process.env.PATH ?? '',
-		rustupWhich,
-		isExecutable,
-	});
+	const command = await findServer(config.get<string>('server.path', ''), os.homedir(), process.env.PATH ?? '', rustupWhich);
 	if (!command) {
 		if (!context.globalState.get<boolean>(dontShowKey)) {
 			const dontShow = vscode.l10n.t("Don't show again");
