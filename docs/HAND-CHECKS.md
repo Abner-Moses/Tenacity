@@ -30,7 +30,7 @@ extensions start without errors in their logs. On screen:
 2. A diff shows its changes; word suggestions appear (the editor worker). **PASS**. Links are underlined; opening one: **NOT RUN**.
 3. TypeScript: errors show; "Extract to function" opens the rename box; Organize Imports works. **PASS**
 4. Git: stage, commit, discard. Merge conflict: "Accept Current Change". **PASS**
-5. Markdown preview opens. **PASS**. An untitled file gets its language detected: **FAIL**, an old bug (ROADMAP 10.10).
+5. Markdown preview opens. **PASS**. An untitled file gets its language detected: failed, fixed (ROADMAP 10.10), **PASS**.
 6. Matching letters are highlighted in the command palette; Peek References opens. **PASS**
 7. A marketplace extension with its own account can sign in, and its account menu works. **OWNER** (needs an account)
 
