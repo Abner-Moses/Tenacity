@@ -73,8 +73,8 @@ argument and return shapes, error names. One unit test per non-trivial function.
 ## Part C: the checks on the running app (done 2026-12-26)
 
 Shared with Claude: whoever continues first claims the whole part (`codex/C10-gui-checks`, or Claude's
-branch in HANDOFF "Now"), and the other agent takes nothing from it. Base branch: `docs/BRANCHES.md`
-"Current base". The evidence so far and the suspected causes are in HANDOFF "Now", "Next task"; read that
+branch in HANDOFF "Now"), and the other agent takes nothing from it. Rules:
+`docs/BRANCHES.md`. The evidence so far and the suspected causes are in HANDOFF "Now", "Next task"; read that
 first. Driver: gpt-6.2-sol; `scout` before each fix, `reviewer` after it.
 
 - [x] (done by Claude, 2026-12-26: not a bug, see HAND-CHECKS A1.4) **C10 Cancel in 3-button dialogs** (HANDOFF next task 1). Files: `src-tauri/src/services/native_host.rs`
