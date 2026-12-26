@@ -27,7 +27,6 @@ import { IThemeService } from '../../../../../platform/theme/common/themeService
 import { IEditorGroupView, IEditorGroupViewOptions, IEditorPartsView } from '../../../../browser/parts/editor/editor.js';
 import { EditorPart } from '../../../../browser/parts/editor/editorPart.js';
 import { AuxiliaryEditorPartImpl } from '../../../../browser/parts/editor/auxiliaryEditorPart.js';
-import { PART_GRID_CLASS } from '../../../../browser/parts/editor/partGridClass.js';
 import { EditorGroupLockActionsHiddenContext } from '../../../../common/contextkeys.js';
 import { EditorCloseContext, EditorExtensions, EditorsOrder, IEditorFactoryRegistry, IEditorOpenContext, IEditorSerializer } from '../../../../common/editor.js';
 import { EditorPane } from '../../../../browser/parts/editor/editorPane.js';
@@ -126,14 +125,6 @@ suite('Editor Parts', () => {
 		return part.getGroups(GroupsOrder.CREATION_TIME)[0].element;
 	}
 
-	function createPartGridArea(): HTMLElement {
-		const grid = mainWindow.document.body.appendChild(mainWindow.document.createElement('div'));
-		grid.classList.add(PART_GRID_CLASS);
-		disposables.add({ dispose: () => grid.remove() });
-
-		return grid.appendChild(mainWindow.document.createElement('div'));
-	}
-
 	function focusIn(element: HTMLElement): HTMLElement {
 		const focusable = element.appendChild(mainWindow.document.createElement('div'));
 		focusable.tabIndex = 0;
@@ -203,11 +194,10 @@ suite('Editor Parts', () => {
 		}, { main: true, a: true, b: true, rootOfA: true, groupOfB: true });
 	});
 
-	test('the active part of a window is the part with focus; with focus in the grid of its parts but in no part, its main part; elsewhere, the part active last', async () => {
+	test('the active part of a window is the part with focus; with focus in no part, the part active last', async () => {
 		const { instantiationService, parts } = await createServices();
 		const partA = createOwnedPart(instantiationService, parts);
 		const partB = createOwnedPart(instantiationService, parts);
-		const titleRow = createPartGridArea();
 		const quickInput = mainWindow.document.body.appendChild(mainWindow.document.createElement('div'));
 		disposables.add({ dispose: () => quickInput.remove() });
 
@@ -220,10 +210,9 @@ suite('Editor Parts', () => {
 		const focusInA = activePartWithFocusIn(groupElementOf(partA));
 		const focusInB = activePartWithFocusIn(groupElementOf(partB));
 		const focusInQuickInput = activePartWithFocusIn(quickInput); // B stays active, as it was active last
-		const focusInTitleRow = activePartWithFocusIn(titleRow);
 		const focusInMain = activePartWithFocusIn(parts.testMainPart.getContainer()!);
 
-		assert.deepStrictEqual({ focusInA, focusInB, focusInQuickInput, focusInTitleRow, focusInMain }, { focusInA: 'a', focusInB: 'b', focusInQuickInput: 'b', focusInTitleRow: 'main', focusInMain: 'main' });
+		assert.deepStrictEqual({ focusInA, focusInB, focusInQuickInput, focusInMain }, { focusInA: 'a', focusInB: 'b', focusInQuickInput: 'b', focusInMain: 'main' });
 	});
 
 	test('a part inside another part is the active part with focus in it', async () => {
@@ -239,23 +228,19 @@ suite('Editor Parts', () => {
 		assert.deepStrictEqual({ inner: parts.activePart === inner, element: parts.getPart(mainWindow.document.activeElement as HTMLElement) === inner }, { inner: true, element: true });
 	});
 
-	test('focus leaving a part for elsewhere in the grid of the parts of a window announces the active group of the window; an overlay keeps the active group', async () => {
+	test('focus leaving a part for an overlay keeps the active group', async () => {
 		const { instantiationService, parts } = await createServices();
 		const partA = createOwnedPart(instantiationService, parts);
-		const titleRow = createPartGridArea();
 		const quickInput = mainWindow.document.body.appendChild(mainWindow.document.createElement('div'));
 		disposables.add({ dispose: () => quickInput.remove() });
 
 		focusIn(groupElementOf(partA));
-		const announced: string[] = [];
-		disposables.add(parts.onDidChangeActiveGroup(group => announced.push(group === parts.mainPart.activeGroup ? 'main' : group === partA.activeGroup ? 'a' : 'other')));
+		let events = 0;
+		disposables.add(parts.onDidChangeActiveGroup(() => events++));
 
 		focusIn(quickInput);
-		const activeWithQuickInput = parts.activeGroup === partA.activeGroup;
-		focusIn(titleRow);
-		focusIn(titleRow); // no change, no event
 
-		assert.deepStrictEqual({ activeWithQuickInput, announced, active: parts.activeGroup === parts.mainPart.activeGroup }, { activeWithQuickInput: true, announced: ['main'], active: true });
+		assert.deepStrictEqual({ activeIsA: parts.activeGroup === partA.activeGroup, events }, { activeIsA: true, events: 0 });
 	});
 
 	test('a window with a single part gets no extra active group events from focus leaving it', async () => {

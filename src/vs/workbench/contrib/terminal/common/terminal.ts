@@ -97,7 +97,6 @@ export interface IShellLaunchConfigResolveOptions {
 	remoteAuthority: string | undefined;
 	os: OperatingSystem;
 	allowAutomationShell?: boolean;
-	allowAgentHostShell?: boolean;
 }
 
 export type FontWeight = 'normal' | 'bold' | number;
@@ -500,8 +499,6 @@ export const enum TerminalCommandId {
 	SetDimensions = 'workbench.action.terminal.setDimensions',
 	FocusHover = 'workbench.action.terminal.focusHover',
 	ShowEnvironmentContributions = 'workbench.action.terminal.showEnvironmentContributions',
-	StartVoice = 'workbench.action.terminal.startVoice',
-	StopVoice = 'workbench.action.terminal.stopVoice',
 	RevealCommand = 'workbench.action.terminal.revealCommand',
 }
 
@@ -560,7 +557,6 @@ export const DEFAULT_COMMANDS_TO_SKIP_SHELL: string[] = [
 	TerminalCommandId.Toggle,
 	TerminalCommandId.FocusHover,
 	AccessibilityCommandId.OpenAccessibilityHelp,
-	TerminalCommandId.StopVoice,
 	TerminalCommandId.SendSignal,
 	'workbench.action.tasks.rerunForActiveTerminal',
 	'editor.action.toggleTabFocusMode',
@@ -611,22 +607,6 @@ export const DEFAULT_COMMANDS_TO_SKIP_SHELL: string[] = [
 	'workbench.action.debug.stepInto',
 	'workbench.action.debug.stepOut',
 	'workbench.action.debug.stepOver',
-	'sessions.goBack',
-	'sessions.goForward',
-	'sessions.focusActiveSession',
-	'sessions.focusSessionInGrid1',
-	'sessions.focusSessionInGrid2',
-	'sessions.focusSessionInGrid3',
-	'sessions.focusSessionInGrid4',
-	'sessions.focusSessionInGrid5',
-	'sessions.focusSessionInGrid6',
-	'sessions.focusSessionInGrid7',
-	'sessions.focusSessionInGrid8',
-	'sessions.focusSessionInGrid9',
-	'workbench.action.chatWindow.toggleTerminal',
-	'workbench.action.agentToggleSidePanel',
-	'sessionsViewPane.navigatePreviousSession',
-	'sessionsViewPane.navigateNextSession',
 	'workbench.action.nextEditor',
 	'workbench.action.previousEditor',
 	'workbench.action.nextEditorInGroup',
@@ -656,17 +636,6 @@ export const DEFAULT_COMMANDS_TO_SKIP_SHELL: string[] = [
 	'workbench.action.zoomReset',
 	'notification.acceptPrimaryAction',
 	'runCommands',
-	'workbench.action.terminal.chat.start',
-	'workbench.action.terminal.chat.close',
-	'workbench.action.terminal.chat.discard',
-	'workbench.action.terminal.chat.makeRequest',
-	'workbench.action.terminal.chat.cancel',
-	'workbench.action.terminal.chat.feedbackHelpful',
-	'workbench.action.terminal.chat.feedbackUnhelpful',
-	'workbench.action.terminal.chat.feedbackReportIssue',
-	'workbench.action.terminal.chat.runCommand',
-	'workbench.action.terminal.chat.insertCommand',
-	'workbench.action.terminal.chat.viewInChat',
 	...defaultTerminalContribCommandsToSkipShell,
 ];
 

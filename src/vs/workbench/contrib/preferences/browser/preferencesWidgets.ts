@@ -227,7 +227,6 @@ export class SettingsTargetsWidget extends Widget {
 	private options: ISettingsTargetsWidgetOptions;
 
 	private _settingsTarget: SettingsTarget | null = null;
-	private isAgentsMode = false;
 
 	private readonly _onDidTargetChange = this._register(new Emitter<SettingsTarget>());
 	readonly onDidTargetChange: Event<SettingsTarget> = this._onDidTargetChange.event;
@@ -342,21 +341,8 @@ export class SettingsTargetsWidget extends Widget {
 	private onWorkbenchStateChanged(): void {
 		this.folderSettings.folder = null;
 		this.update();
-		if (this.settingsTarget === ConfigurationTarget.WORKSPACE && (this.contextService.getWorkbenchState() === WorkbenchState.WORKSPACE || this.isAgentsMode)) {
+		if (this.settingsTarget === ConfigurationTarget.WORKSPACE && this.contextService.getWorkbenchState() === WorkbenchState.WORKSPACE) {
 			this.updateTarget(ConfigurationTarget.USER_LOCAL);
-		}
-	}
-
-	/**
-	 * Disables the workspace target while Agents mode is active, moving a workspace target to the user target.
-	 */
-	setAgentsMode(isActive: boolean): void {
-		if (this.isAgentsMode !== isActive) {
-			this.isAgentsMode = isActive;
-			this.update();
-			if (isActive && this.settingsTarget === ConfigurationTarget.WORKSPACE) {
-				this.updateTarget(ConfigurationTarget.USER_LOCAL);
-			}
 		}
 	}
 
@@ -375,7 +361,7 @@ export class SettingsTargetsWidget extends Widget {
 	}
 
 	private hasWorkspaceSettings(): boolean {
-		return this.contextService.getWorkbenchState() !== WorkbenchState.EMPTY && !this.isAgentsMode;
+		return this.contextService.getWorkbenchState() !== WorkbenchState.EMPTY;
 	}
 
 	private async update(): Promise<void> {
