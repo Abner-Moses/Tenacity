@@ -56,6 +56,6 @@ dist
 # Local agent validation evidence
 .agent-validation/
 
-# Tenacity OSS (Rust)
+# Tenacity (Rust)
 /target/
 /src-tauri/gen/

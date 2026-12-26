@@ -1,4 +1,4 @@
-# Tenacity OSS
+# Tenacity
 
 A barebones, essential IDE by **Continuum**. It's built on the Code - OSS workbench, with the AI,
 cloud services and clutter removed, running on [Tauri](https://tauri.app) with a Rust core
@@ -43,7 +43,7 @@ To contribute, read [`CONTRIBUTING.md`](CONTRIBUTING.md). Report security proble
 
 ## Credits and license
 
-Tenacity OSS is based on Code - OSS by Microsoft, licensed under the MIT License
+Tenacity is based on Code - OSS by Microsoft, licensed under the MIT License
 ([source](https://github.com/microsoft/vscode)). Copyright (c) Microsoft Corporation. See
 [`LICENSE.txt`](LICENSE.txt) and [`ThirdPartyNotices.txt`](ThirdPartyNotices.txt).
 

@@ -236,7 +236,7 @@ terminal opens the folder. Tick each line there when it passes.
 
 - [x] 8.1 (done 2026-12-26, senior-reviewed) Write `scripts/stage-resources.mjs` (S3 in `docs/WORKAROUNDS.md`). Stage `out/`, built-in extensions, production `node_modules`,
   Node 24 and the Ruff/ty binaries.
-- [x] 8.2 (done 2026-12-26, senior-reviewed: `node scripts/bundle-macos.mjs`, W70-W72; .app 785 MB, dmg 369 MB, release app runs its bundled Node) Run `cargo tauri build`. Done when: `Tenacity OSS.app` and a `.dmg` are produced.
+- [x] 8.2 (done 2026-12-26, senior-reviewed: `node scripts/bundle-macos.mjs`, W70-W72; .app 785 MB, dmg 369 MB, release app runs its bundled Node) Run `cargo tauri build`. Done when: `Tenacity.app` and a `.dmg` are produced.
   Then run the 3.8 and 3.9 manual checks on the built .app (`open "tenacity://..."`, drop a file on the Dock icon).
   The 3.8/3.9 checks are `docs/HAND-CHECKS.md` C.
 - [ ] 8.3 Gate: CI produces a `.dmg` that launches on a clean Mac and passes the Level 3 checklist. Code signing Steps: `docs/HAND-CHECKS.md` C.
@@ -248,7 +248,7 @@ terminal opens the folder. Tick each line there when it passes.
 - [x] 9.1 (done 2026-12-05: About shows `nameLong`; no copyright line; Copilot fields removed, 53ea66cb) Update the About dialog text and copyright. Keep Microsoft's notice in `LICENSE.txt` and `ThirdPartyNotices.txt`.
 - [x] 9.2 (done 2026-12-05, 6ec114d9) Update the welcome page wording.
 - [x] 9.3 (done 2026-12-05, 6ec114d9) Find the remaining strings: `grep -rn "Code - OSS\|Visual Studio Code" src/vs --include=*.ts`.
-  Change each user-visible one to Tenacity OSS. Done when: the grep shows only code comments or license text.
+  Change each user-visible one to Tenacity. Done when: the grep shows only code comments or license text.
 - [x] 9.4 Rename the dev user-data folder `code-oss-dev` to a Tenacity name. Change BOTH
   `src/vs/platform/environment/node/userDataPath.ts` (line 48) and `src-tauri/src/window_config.rs` (line 117) in one commit.
   Done when: `grep -rn "code-oss-dev" src/vs/platform src-tauri/src` prints nothing.

@@ -28,7 +28,7 @@ Select Interpreter) needs workspace trust.
 - `extensions/python/src/extension.ts`: starts two `vscode-languageclient` clients. They
   use the same `vscode-languageclient` 12 and esbuild pattern (`extensions/esbuild-extension-common.mts`) as the
   other built-in language extensions.
-- **Binaries:** bundled at `Tenacity OSS.app/Contents/Resources/tools/{ruff,ty}`. The extension
+- **Binaries:** bundled at `Tenacity.app/Contents/Resources/tools/{ruff,ty}`. The extension
   finds them through an env var set by the main process (`TENACITY_TOOLS_DIR`). It falls back to
   `ruff`/`ty` on `PATH`, so a user-installed newer version wins only when the user sets it in settings.
 - The interpreter choice is saved per workspace and passed to ty as

@@ -127,7 +127,7 @@ pub fn handle(app: &AppHandle, urls: impl IntoIterator<Item = Url>) {
 		.partition(|(f, _)| f.is_some());
 	app.state::<Urls>().queue.lock().unwrap().extend(urls.into_iter().map(|(_, u)| (u, 0)));
 	flush(app);
-	let product = app.state::<Main>().product["nameShort"].as_str().unwrap_or("Tenacity OSS").to_owned();
+	let product = app.state::<Main>().product["nameShort"].as_str().unwrap_or("Tenacity").to_owned();
 	for file in files.into_iter().filter_map(|(f, _)| f) {
 		let Ok(path) = file.to_file_path() else { continue };
 		let app = app.clone();

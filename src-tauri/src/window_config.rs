@@ -44,7 +44,7 @@ impl Main {
 
 	/// `~/<sharedDataFolderName>`: application-wide shared storage.
 	pub fn shared_data_dir(&self) -> PathBuf {
-		dirs::home_dir().unwrap_or_default().join(self.product["sharedDataFolderName"].as_str().unwrap_or(".tenacity-oss-shared"))
+		dirs::home_dir().unwrap_or_default().join(self.product["sharedDataFolderName"].as_str().unwrap_or(".tenacity-shared"))
 	}
 
 	/// `~/<dataFolderName>/extensions` (environmentService.extensionsPath).
@@ -247,7 +247,7 @@ fn product(app_root: &Path) -> std::io::Result<Value> {
 /// `userDataPath.ts`: `VSCODE_APPDATA`, else the platform's app data folder, named after the product.
 fn user_data_dir(product: &Value) -> PathBuf {
 	// shortcut: upstream's fixed dev name; `--user-data-dir` and portable mode aren't ported yet.
-	let name = if DEV { "tenacity-oss-dev" } else { product["nameShort"].as_str().unwrap_or("Tenacity OSS") };
+	let name = if DEV { "tenacity-dev" } else { product["nameShort"].as_str().unwrap_or("Tenacity") };
 	match std::env::var_os("VSCODE_APPDATA") {
 		Some(dir) => PathBuf::from(dir).join(name),
 		None => dirs::config_dir().expect("app data folder").join(name),

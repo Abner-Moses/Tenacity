@@ -1,5 +1,5 @@
 {
-	"description": "Emmet support for Tenacity OSS",
+	"description": "Emmet support for Tenacity",
 	"command.wrapWithAbbreviation": "Wrap with Abbreviation",
 	"command.removeTag": "Remove Tag",
 	"command.updateTag": "Update Tag",

@@ -87,9 +87,9 @@ mod tests {
 
 	#[test]
 	fn only_serves_files_under_a_root() {
-		let roots = [PathBuf::from("/app"), PathBuf::from("/Users/me/.tenacity-oss/extensions")];
+		let roots = [PathBuf::from("/app"), PathBuf::from("/Users/me/.tenacity/extensions")];
 		assert_eq!(resolve("/app/out/vs/code/workbench.html", &roots), Some(PathBuf::from("/app/out/vs/code/workbench.html")));
-		assert_eq!(resolve("/Users/me/.tenacity-oss/extensions/a%20b/x.js", &roots), Some(PathBuf::from("/Users/me/.tenacity-oss/extensions/a b/x.js")));
+		assert_eq!(resolve("/Users/me/.tenacity/extensions/a%20b/x.js", &roots), Some(PathBuf::from("/Users/me/.tenacity/extensions/a b/x.js")));
 		assert_eq!(resolve("/app/../etc/passwd", &roots), None);
 		assert_eq!(resolve("/app/%2e%2e/etc/passwd", &roots), None);
 		assert_eq!(resolve("/application/x.js", &roots), None, "prefix of a root name is not the root");

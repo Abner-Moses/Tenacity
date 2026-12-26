@@ -1,4 +1,4 @@
-//! Tenacity OSS main process. Replaces VS Code's Electron main process
+//! Tenacity main process. Replaces VS Code's Electron main process
 //! (`src/vs/code/electron-main`) with Rust: it opens workbench windows, serves the app's files,
 //! and answers the workbench's IPC.
 
@@ -74,7 +74,7 @@ pub fn open_window_with(app: &AppHandle, folder: Option<PathBuf>, files: Vec<ser
 	// Runs inline when already on the main thread (setup), else queued on the event loop.
 	let queued = app.run_on_main_thread(move || {
 		let builder = WebviewWindowBuilder::new(&handle, &l, WebviewUrl::CustomProtocol(url))
-			.title("Tenacity OSS")
+			.title("Tenacity")
 			.inner_size(1200.0, 800.0)
 			.min_inner_size(400.0, 270.0)
 			.initialization_script(&preload)
@@ -227,7 +227,7 @@ pub fn run() {
 			Ok(())
 		})
 		.build(tauri::generate_context!())
-		.expect("error while building Tenacity OSS")
+		.expect("error while building Tenacity")
 		.run(|app, event| {
 			#[cfg(target_os = "macos")] // shortcut: macOS only, Finder/Dock open events
 			match &event {
