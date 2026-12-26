@@ -147,6 +147,7 @@ Read these before changing anything:
 - `docs/DECISIONS.md`: project decisions. Don't re-litigate them.
 - `docs/HAND-CHECKS.md`: every check on the running app (GUI gates), with its latest result. Add new ones there, nowhere else.
 - `docs/PYTHON.md`: the Python support design (Ruff + ty).
+- `docs/USING.md`: the user guide. Update it when a change alters what users see.
 
 ## How to work here
 

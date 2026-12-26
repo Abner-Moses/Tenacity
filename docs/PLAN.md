@@ -86,9 +86,9 @@ Finder open-file events, multiple windows, auxiliary (floating) editor windows.
 **Gate:** a manual checklist on macOS (`docs/HAND-CHECKS.md` A1, A2): menus, dialogs, recent folders, quit with
 unsaved changes, reopen restores the session, `tenacity .` from a terminal.
 
-**Status 2026-12-26:** code done and reviewed (3.1-3.10, 3.12); waits for the owner's hand checks.
+**Status 2026-12-26:** code done and reviewed (3.1-3.10, 3.12); hand checks passed except Escape in a save prompt (owner).
 
-## ◐ Step 7: Node processes
+## ✅ Step 7: Node processes
 - **Pipe broker:** a DOM `MessageChannel` in the preload, pumped over a Tauri binary `Channel` to
   Rust, which bridges it to the Node process over a Unix socket. This implements
   `ipcMessagePort.acquire` (upstream: `base/parts/ipc/electron-browser/ipc.mp.ts`).
@@ -103,22 +103,22 @@ unsaved changes, reopen restores the session, `tenacity .` from a terminal.
 **Gate:** built-in git, TypeScript and JSON extensions activate; the terminal runs a shell; an
 extension installs from Open VSX (`docs/HAND-CHECKS.md` A3).
 
-**Status 2026-12-26:** code done and reviewed (ROADMAP 4.1-4.5, 4.7); waits for the owner's hand checks.
+**Status 2026-12-26:** code done and reviewed (ROADMAP 4.1-4.5, 4.7); hand checks passed.
 
-## ◐ Step 8: Webviews
+## ✅ Step 8: Webviews
 Serve `vscode-webview` content from a token-protected loopback origin
 (`http://127.0.0.1:<port>`), because WebKit won't run service workers on custom schemes.
 Upstream's web build does the same (`webviewExternalEndpoint`).
 
 **Gate:** markdown preview, an extension's details page, release notes (`docs/HAND-CHECKS.md` A4).
 
-**Status 2026-12-26:** code done and reviewed (W14, W67); waits for the owner's hand checks.
+**Status 2026-12-26:** code done and reviewed (W14, W67); hand checks passed.
 
-## ◐ Step 9: Python (see PYTHON.md)
+## ✅ Step 9: Python (see PYTHON.md)
 **Gate:** in a uv project, diagnostics come from Ruff and ty, format-on-save works, go-to-definition
 works, a breakpoint hits under debugpy, and pytest tests show in the Testing view (`docs/HAND-CHECKS.md` B1).
 
-**Status 2026-12-26:** code done and reviewed (Ruff, ty, interpreter picker, run file, debugpy, pytest); waits for the owner's hand checks.
+**Status 2026-12-26:** code done and reviewed (Ruff, ty, interpreter picker, run file, debugpy, pytest); hand checks passed.
 
 ## ✅ Step 10: Updater foundation
 `tauri-plugin-updater` with signature verification, a "Check for Updates…" command, and
@@ -136,7 +136,7 @@ come when an Apple Developer ID is available.
 
 **Gate:** CI produces a `.dmg` that launches on a clean Mac and passes the step 6 checklist (`docs/HAND-CHECKS.md` C).
 
-**Status 2026-12-26:** done (ROADMAP 8.1, 8.2); the CI `dmg` job exists. Waits for the owner's hand checks.
+**Status 2026-12-26:** done (ROADMAP 8.1, 8.2); the CI `dmg` job passes. Left: a clean Mac (owner) and signing.
 
 ---
 

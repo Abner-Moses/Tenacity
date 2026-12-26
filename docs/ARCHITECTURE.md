@@ -28,7 +28,7 @@ creates (it replaces Electron's `preload.ts`):
 | main → renderer named events (`vscode:openFiles`, …) | same `Channel`, JSON `{channel, args}` |
 | `ipcMessagePort.acquire` | ports to the Node processes, brokered by Rust (`services/message_port.rs`, W50) |
 | `webFrame.setZoomLevel(l)` | `webview.setZoom(1.2^l)` |
-| `webUtils.getPathForFile` | `''` for now; Tauri drag-drop events later |
+| `webUtils.getPathForFile` | `''`: WebKit doesn't expose paths, so a window can't see the path of a dropped file |
 | `process.*` | static boot info injected by Rust (`__TENACITY_BOOT__`), `versions` **without** `electron` |
 | `context.resolveConfiguration()` | `invoke('vscode_invoke', {channel: 'vscode:windowConfig'})` → Rust builds `INativeWindowConfiguration` (`src/vs/platform/window/common/window.ts`) |
 
@@ -75,7 +75,14 @@ of them are ported; the module paths are relative to `src-tauri/src`.
 
 Lifecycle, window management, backups and single-instance are not channels; they're plain
 Rust in `src-tauri` (port of `lifecycleMainService.ts`, `windowsMainService.ts`,
-`backupMainService.ts`).
+`backupMainService.ts`):
+
+- **How a folder comes in:** the command line (`window_config.rs` `parse_args`), a second launch (`launch.rs`),
+  macOS open events from Finder, the Dock and `open` (`services/open_files.rs`), the menu and the workbench. Every
+  path from outside is normalized first: the workspace id and the backup folder are hashes of the path text, so
+  `/a` and `/a/` would be two workspaces.
+- **Session:** the open folders are saved in `<userData>/windows.json` and reopened at the next start (W51).
+- **Title bar:** drawn by the workbench; Tauri's drag script moves and zooms the window (W80).
 
 ## Protocols
 

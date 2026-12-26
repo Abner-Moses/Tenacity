@@ -13,8 +13,13 @@ instead of Electron.
   debugging and tests.
 - **macOS first.**
 
-> Status: feature complete, in final testing, not released yet. The remaining manual checks are in
-> [`docs/HAND-CHECKS.md`](docs/HAND-CHECKS.md); the plan is in [`docs/PLAN.md`](docs/PLAN.md).
+> Status: feature complete and tested on one Mac, not released or signed yet. The last manual checks are the
+> `OWNER` lines in [`docs/HAND-CHECKS.md`](docs/HAND-CHECKS.md); the plan is in [`docs/PLAN.md`](docs/PLAN.md).
+
+## Using it
+
+[`docs/USING.md`](docs/USING.md): installing, opening folders, the `tenacity` command, Python, extensions, where
+files are stored and the known limits.
 
 ## Building (development)
 
