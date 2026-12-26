@@ -209,12 +209,6 @@ export interface IRegisterDynamicAuthenticationProviderDetails extends IRegister
 	authorizationServer: UriComponents;
 }
 
-export interface IXaaProviderDiscovery {
-	issuer: UriComponents;
-	serverMetadata: IAuthorizationServerMetadata;
-	clientId?: string;
-}
-
 export interface MainThreadAuthenticationShape extends IDisposable {
 	$registerAuthenticationProvider(details: IRegisterAuthenticationProviderDetails): Promise<void>;
 	$unregisterAuthenticationProvider(id: string): Promise<void>;
@@ -450,37 +444,6 @@ export interface IDocumentFilterDto {
 }
 
 export type ITabSelectorDto = { uri: IDocumentFilterDto[] } | { viewType: string };
-
-export interface IDocumentContextItemDto {
-	readonly uri: UriComponents;
-	readonly version: number;
-	readonly ranges: IRange[];
-}
-
-export interface IConversationItemDto {
-	readonly type: 'request' | 'response';
-	readonly message: string;
-	readonly references?: IDocumentContextItemDto[];
-}
-
-export interface IMappedEditsContextDto {
-	documents: IDocumentContextItemDto[][];
-	conversation?: IConversationItemDto[];
-}
-
-export interface ICodeBlockDto {
-	code: string;
-	resource: UriComponents;
-}
-
-export interface IMappedEditsRequestDto {
-	readonly codeBlocks: ICodeBlockDto[];
-	readonly conversation?: IConversationItemDto[];
-}
-
-export interface IMappedEditsResultDto {
-	readonly errorMessage?: string;
-}
 
 export interface ISignatureHelpProviderMetadataDto {
 	readonly triggerCharacters: readonly string[];
@@ -1340,17 +1303,6 @@ export interface INotebookKernelDto2 {
 	hasVariableProvider?: boolean;
 }
 
-export interface INotebookProxyKernelDto {
-	id: string;
-	notebookType: string;
-	extensionId: ExtensionIdentifier;
-	extensionLocation: UriComponents;
-	label: string;
-	detail?: string;
-	description?: string;
-	kind?: string;
-}
-
 export interface ICellExecuteOutputEditDto {
 	editType: CellExecutionUpdateType.Output;
 	cellHandle: number;
@@ -1512,7 +1464,6 @@ export interface MainThreadSearchShape extends IDisposable {
 	$handleFileMatch(handle: number, session: number, data: UriComponents[]): void;
 	$handleTextMatch(handle: number, session: number, data: search.IRawFileMatch2[]): void;
 	$handleKeywordResult(handle: number, session: number, data: AISearchKeyword): void;
-	$handleTelemetry(eventName: string, data: any): void;
 }
 
 export interface MainThreadTaskShape extends IDisposable {
@@ -1524,7 +1475,6 @@ export interface MainThreadTaskShape extends IDisposable {
 	$executeTask(task: tasks.ITaskHandleDTO | tasks.ITaskDTO): Promise<tasks.ITaskExecutionDTO>;
 	$terminateTask(id: string): Promise<void>;
 	$registerTaskSystem(scheme: string, info: tasks.ITaskSystemInfoDTO): void;
-	$customExecutionComplete(id: string, result?: number): Promise<void>;
 	$registerSupportedExecutions(custom?: boolean, shell?: boolean, process?: boolean): Promise<void>;
 }
 
@@ -2078,9 +2028,6 @@ export interface ExtHostLanguagesShape {
 	$acceptSyntaxHighlightingThemeChanged(): void;
 }
 
-export interface ExtHostHeapServiceShape {
-	$onGarbageCollection(ids: number[]): void;
-}
 export interface IRawColorInfo {
 	color: [number, number, number, number];
 	range: IRange;
@@ -2176,19 +2123,6 @@ export type ILocationLinkDto = Dto<languages.LocationLink>;
 
 export type IWorkspaceSymbolDto = CachedSessionItem<Dto<IWorkspaceSymbol>>;
 export type IWorkspaceSymbolsDto = CachedSession<{ symbols: IWorkspaceSymbolDto[] }>;
-
-export interface IWorkspaceEditEntryMetadataDto {
-	needsConfirmation: boolean;
-	label: string;
-	description?: string;
-	iconPath?: IconPathDto;
-}
-
-export interface IRateLimitSnapshotDto {
-	readonly percentRemaining: number;
-	readonly unlimited: boolean;
-	readonly resetDate?: string;
-}
 
 export type ICellEditOperationDto =
 	notebookCommon.ICellMetadataEdit
@@ -2531,13 +2465,10 @@ export interface ExtHostTerminalServiceShape {
 	$acceptTerminalSelection(id: number, selection: string | undefined): void;
 	$acceptTerminalShellType(id: number, shellType: TerminalShellType | undefined): void;
 	$startExtensionTerminal(id: number, initialDimensions: ITerminalDimensionsDto | undefined): Promise<ITerminalLaunchError | undefined>;
-	$acceptProcessAckDataEvent(id: number, charCount: number): void;
 	$acceptProcessInput(id: number, data: string): void;
-	$acceptProcessResize(id: number, cols: number, rows: number): void;
 	$acceptProcessShutdown(id: number, immediate: boolean): void;
 	$acceptProcessRequestInitialCwd(id: number): void;
 	$acceptProcessRequestCwd(id: number): void;
-	$acceptProcessRequestLatency(id: number): Promise<number>;
 	$provideLinks(id: number, line: string): Promise<ITerminalLinkDto[]>;
 	$activateLink(id: number, linkId: number): void;
 	$initEnvironmentVariableCollections(collections: [string, ISerializableEnvironmentVariableCollection][]): void;
@@ -2592,7 +2523,6 @@ export interface ExtHostTaskShape {
 	$onDidStartTaskProblemMatchers(status: tasks.ITaskProblemMatcherStartedDto): void;
 	$onDidEndTaskProblemMatchers(status: tasks.ITaskProblemMatcherEndedDto): void;
 	$resolveVariables(workspaceFolder: UriComponents, toResolve: { process?: { name: string; cwd?: string }; variables: string[] }): Promise<{ process?: string; variables: { [key: string]: string } }>;
-	$jsonTasksSupported(): Promise<boolean>;
 	$findExecutable(command: string, cwd?: string, paths?: string[]): Promise<string | undefined>;
 }
 
@@ -2790,7 +2720,6 @@ export interface MainThreadPowerShape extends IDisposable {
 	$isOnBatteryPower(): Promise<boolean>;
 	$startPowerSaveBlocker(type: PowerSaveBlockerType): Promise<number>;
 	$stopPowerSaveBlocker(id: number): Promise<boolean>;
-	$isPowerSaveBlockerStarted(id: number): Promise<boolean>;
 }
 
 export interface ExtHostPowerShape {
@@ -3049,11 +2978,6 @@ export interface ExtHostTimelineShape {
 	$getTimeline(source: string, uri: UriComponents | undefined, options: TimelineOptions, token: CancellationToken): Promise<Dto<Timeline> | undefined>;
 }
 
-export const enum ExtHostTestingResource {
-	Workspace,
-	TextDocument
-}
-
 export interface ExtHostTestingShape {
 	$runControllerTests(req: IStartControllerTests[], token: CancellationToken): Promise<{ error?: string }[]>;
 	$startContinuousRun(req: ICallProfileRunHandler[], token: CancellationToken): Promise<{ error?: string }[]>;
@@ -3087,23 +3011,6 @@ export interface ExtHostTestingShape {
 	$executeTestFollowup(id: number): Promise<void>;
 	/** Disposes followup actions for a test (failure) message */
 	$disposeTestFollowups(id: number[]): void;
-}
-
-export const enum IAuthResourceMetadataSource {
-	Header = 'header',
-	WellKnown = 'wellKnown',
-	None = 'none',
-}
-
-export const enum IAuthServerMetadataSource {
-	ResourceMetadata = 'resourceMetadata',
-	WellKnown = 'wellKnown',
-	Default = 'default',
-}
-
-export interface IAuthMetadataSource {
-	resourceMetadataSource: IAuthResourceMetadataSource;
-	serverMetadataSource: IAuthServerMetadataSource;
 }
 
 export interface ExtHostLocalizationShape {
@@ -3190,12 +3097,6 @@ export interface MainThreadTestingShape {
 	$markTestRetired(testIds: string[] | undefined): void;
 }
 
-export const enum ChatInputNotificationSeverityDto {
-	Info = 0,
-	Warning = 1,
-	Error = 2,
-}
-
 
 
 export interface GitRefQueryDto {
@@ -3258,11 +3159,6 @@ export interface GitBranchDto {
 	readonly upstream?: GitUpstreamRefDto;
 	readonly ahead?: number;
 	readonly behind?: number;
-}
-
-export interface GitBaseRefDto {
-	readonly name: string;
-	readonly isProtected: boolean;
 }
 
 export interface GitUpstreamRefDto {
