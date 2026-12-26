@@ -65,7 +65,7 @@ pub fn run() {
 		.manage(Windows::default())
 		.manage(std::sync::Arc::new(services::message_port::Ports::default()))
 		.manage(services::shared_process::SharedProcess::default())
-		.manage(std::sync::Arc::new(services::pty_host::Channel::new(main.app_root.clone())))
+		.manage(std::sync::Arc::new(services::pty_host::Channel::new(main.app_root.clone(), main.user_data_dir.clone())))
 		.manage(main)
 		// Async: on macOS a sync handler runs on the main thread, and dev loads thousands of modules.
 		.register_asynchronous_uri_scheme_protocol("vscode-file", move |_ctx, request, responder| {
