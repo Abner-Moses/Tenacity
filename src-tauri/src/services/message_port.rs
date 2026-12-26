@@ -39,7 +39,7 @@ struct Shared {
 }
 
 impl Shared {
-	/// Ends both directions: the reader gets EOF, the writer sees the flag, the accept loop stops.
+	/// Ends both directions: the reader gets EOF, the writer sees the flag, a pending `accept` returns.
 	fn close(&self) {
 		let first = !self.closed.swap(true, Ordering::SeqCst);
 		self.to_peer.lock().unwrap().take();
@@ -48,6 +48,8 @@ impl Shared {
 		}
 		// Only the first close: a later one must not unlink a socket another port bound there.
 		if first {
+			// Wakes the thread in `accept`; once a peer has connected the listener is gone and this fails.
+			let _ = UnixStream::connect(&self.path);
 			let _ = std::fs::remove_file(&self.path);
 		}
 	}
@@ -113,24 +115,13 @@ pub fn open(user_data: &Path) -> io::Result<(Port, Receiver<Vec<u8>>)> {
 	// No remove_file before bind: a name collision must fail, not replace a live socket.
 	let path = dir.join(name);
 	let listener = UnixListener::bind(&path)?;
-	listener.set_nonblocking(true)?;
 	let (to_peer, from_renderer) = mpsc::channel::<Vec<u8>>();
 	let (to_renderer, from_peer) = mpsc::channel();
 	let shared = Arc::new(Shared { closed: AtomicBool::new(false), to_peer: Mutex::new(Some(to_peer)), stream: Mutex::new(None), path });
 	let broker = shared.clone();
 	std::thread::spawn(move || {
-		let stream = loop {
-			if broker.closed.load(Ordering::SeqCst) {
-				return;
-			}
-			match listener.accept() {
-				Ok((stream, _)) => break stream,
-				Err(e) if matches!(e.kind(), io::ErrorKind::WouldBlock | io::ErrorKind::Interrupted) => std::thread::sleep(POLL),
-				Err(_) => return broker.close(),
-			}
-		};
+		let Ok((stream, _)) = listener.accept() else { return broker.close() };
 		drop(listener);
-		let _ = stream.set_nonblocking(false);
 		let (Ok(mut reader), Ok(mut writer)) = (stream.try_clone(), stream.try_clone()) else { return broker.close() };
 		*broker.stream.lock().unwrap() = Some(stream);
 		if broker.closed.load(Ordering::SeqCst) {
@@ -228,8 +219,8 @@ impl Ports {
 			std::collections::hash_map::Entry::Vacant(slot) => slot.insert((Arc::new(port), false)),
 		};
 		let ports = self.clone();
-		std::thread::spawn(move || {
-			std::thread::sleep(UNCLAIMED_TIMEOUT);
+		tauri::async_runtime::spawn(async move {
+			tokio::time::sleep(UNCLAIMED_TIMEOUT).await;
 			let mut map = ports.0.lock().unwrap();
 			if map.get(&key).is_some_and(|(_, claimed)| !claimed) {
 				map.remove(&key);
@@ -463,11 +454,12 @@ mod tests {
 	#[test]
 	fn closing_before_any_peer_removes_the_socket() {
 		let dir = temp("no-peer");
-		let (port, _rx) = open(&dir).unwrap();
+		let (port, from_peer) = open(&dir).unwrap();
 		let path = port.path().to_path_buf();
 		assert!(path.exists());
 		drop(port);
 		assert!(!path.exists());
+		assert_eq!(from_peer.recv_timeout(WAIT), Err(RecvTimeoutError::Disconnected), "the accepting thread ended");
 		std::fs::remove_dir_all(dir).unwrap();
 	}
 
