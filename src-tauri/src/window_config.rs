@@ -372,7 +372,7 @@ mod tests {
 		let main = Main { app_root: PathBuf::new(), product: json!({}), user_data_dir: dir.clone(), logs_path: PathBuf::new(), machine_id: String::new(), webview: (1, String::new()) };
 		assert!(main.saved_session().is_empty());
 		main.save_session(&[dir.join("gone"), dir.clone()]);
-		assert_eq!(main.saved_session(), [dir.clone()]);
+		assert_eq!(main.saved_session(), std::slice::from_ref(&dir));
 		std::fs::write(dir.join("windows.json"), "broken").unwrap();
 		assert!(main.saved_session().is_empty());
 		std::fs::remove_dir_all(&dir).unwrap();

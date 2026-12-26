@@ -33,6 +33,18 @@ fn click_event(id: &str) -> Option<Json> {
 	Some(serde_json::json!({ "channel": "vscode:runKeybinding", "args": [{ "userSettingsLabel": label }] }))
 }
 
+/// Commands that also work with no window open, by opening one (upstream's `fallbackMenuHandlers`).
+const OPENS_WINDOW: [&str; 2] = ["workbench.action.newWindow", "workbench.action.files.newUntitledFile"];
+
+/// The id of a command's menu item; `keybinding` is set when the item shows a native accelerator.
+/// `OPENS_WINDOW` commands keep their `cmd:` id: with no window, `on_click` must know the command.
+fn menu_id(command: &str, keybinding: Option<&str>) -> String {
+	match keybinding {
+		Some(label) if !OPENS_WINDOW.contains(&command) => format!("{KEYBINDING_PREFIX}{label}"),
+		_ => format!("{ID_PREFIX}{command}"),
+	}
+}
+
 /// Shared state: the app (the window's event channel lives in `ipc::Windows`).
 pub struct Menubar {
 	app: AppHandle,
@@ -57,7 +69,7 @@ impl Menubar {
 			// new window / new untitled file open an empty window, Open Recent opens the entry in one.
 			// shortcut: Open Recent files (`file:`) open an empty window without the file, and Open Folder/Workspace
 			// pickers do nothing (upstream shows the picker); route them if users miss it.
-			let new_window = matches!(id, "cmd:workbench.action.newWindow" | "cmd:workbench.action.files.newUntitledFile");
+			let new_window = id.strip_prefix(ID_PREFIX).is_some_and(|c| OPENS_WINDOW.contains(&c));
 			if !(new_window || id.starts_with(OPEN_PREFIX) || id.starts_with(FILE_PREFIX)) || self.app.state::<crate::services::lifecycle::Lifecycle>().is_exiting() {
 				return;
 			}
@@ -179,10 +191,7 @@ fn fill(app: &AppHandle, submenu: &Submenu<Wry>, items: &[Json], keybindings: &J
 				let checked = item["checked"].as_bool();
 				// A key tauri cannot parse fails the build: retry without the shortcut.
 				let build = |accelerator: &Option<String>| -> tauri::Result<()> {
-					let menu_id = match (accelerator, key["userSettingsLabel"].as_str()) {
-						(Some(_), Some(label)) => format!("{KEYBINDING_PREFIX}{label}"),
-						_ => format!("{ID_PREFIX}{id}"),
-					};
+					let menu_id = menu_id(id, accelerator.as_ref().and(key["userSettingsLabel"].as_str()));
 					if let Some(checked) = checked {
 						let mut b = CheckMenuItemBuilder::with_id(&menu_id, &label).enabled(enabled).checked(checked);
 						if let Some(a) = accelerator {
@@ -293,6 +302,13 @@ mod tests {
 		assert_eq!(click_event("cmd:a.b").unwrap()["args"][0]["id"], "a.b");
 		assert_eq!(click_event("kb:shift+cmd+p").unwrap()["channel"], "vscode:runKeybinding");
 		assert!(click_event("other").is_none());
+	}
+
+	#[test]
+	fn window_opening_items_keep_their_command() {
+		assert_eq!(menu_id("workbench.action.newWindow", Some("shift+cmd+n")), "cmd:workbench.action.newWindow");
+		assert_eq!(menu_id("a.b", Some("cmd+b")), "kb:cmd+b");
+		assert_eq!(menu_id("a.b", None), "cmd:a.b");
 	}
 
 	#[test]

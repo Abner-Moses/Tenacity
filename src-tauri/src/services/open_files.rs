@@ -49,9 +49,10 @@ pub fn setup_done(app: &AppHandle) {
 	}
 }
 
-/// `file:` URLs only; `tenacity://` goes to `services/url.rs`.
+/// `file:` URLs only; `tenacity://` goes to `services/url.rs`. Normalized because macOS sends folders as `file:///a/`:
+/// with the slash the folder gets another workspace id, so its unsaved edits, tabs and trust are not found.
 fn file_paths(urls: &[Url]) -> Vec<PathBuf> {
-	urls.iter().filter(|u| u.scheme() == "file").filter_map(|u| u.to_file_path().ok()).collect()
+	urls.iter().filter(|u| u.scheme() == "file").filter_map(|u| u.to_file_path().ok()).map(|p| crate::protocol::normalize(&p)).collect()
 }
 
 /// Like upstream, each folder opens in a new window (or focuses the window that has it open) and files open
@@ -110,5 +111,12 @@ mod tests {
 	fn keeps_only_file_urls() {
 		let urls = [Url::parse("file:///tmp/a%20b.rs").unwrap(), Url::parse("tenacity://open?x=1").unwrap()];
 		assert_eq!(file_paths(&urls), vec![PathBuf::from("/tmp/a b.rs")]);
+	}
+
+	#[test]
+	fn folder_urls_lose_their_trailing_slash() {
+		let paths = file_paths(&["file:///tmp/a%20b/".parse().unwrap()]);
+		// As text: `Path` equality ignores a trailing slash.
+		assert_eq!(paths[0].to_str(), Some("/tmp/a b"));
 	}
 }
