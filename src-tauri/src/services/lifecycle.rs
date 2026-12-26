@@ -116,10 +116,21 @@ impl Lifecycle {
 			Begin::Ask(ask)
 		}
 	}
+}
 
-	/// Lets the next `ExitRequested` through (also for `nativeHost.exit`, which upstream never vetoes).
-	pub fn allow_exit(&self) {
-		self.exiting.store(true, Ordering::SeqCst);
+/// Lets the next `ExitRequested` through (also for `nativeHost.exit`, which upstream never vetoes).
+pub fn allow_exit(app: &AppHandle) {
+	save_session(app);
+	app.state::<Lifecycle>().exiting.store(true, Ordering::SeqCst);
+}
+
+/// Remembers the open windows, except while exiting closes them one by one. After the last window
+/// closes, its folder stays remembered, like upstream's `lastClosedState`.
+pub fn save_session(app: &AppHandle) {
+	if !app.state::<Lifecycle>().is_exiting()
+		&& let Some(folders) = app.state::<Windows>().session()
+	{
+		app.state::<crate::window_config::Main>().save_session(&folders);
 	}
 }
 
@@ -204,7 +215,7 @@ pub fn on_exit_requested(app: &AppHandle, code: Option<i32>, api: &tauri::ExitRe
 	}
 	api.prevent_exit();
 	start(app, Reason::Quit, None, |app| {
-		app.state::<Lifecycle>().allow_exit();
+		allow_exit(app);
 		app.exit(0);
 	});
 }

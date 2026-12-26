@@ -205,6 +205,10 @@ pub fn run() {
 				// A veto round waiting on this window's answer sees a veto instead of hanging.
 				window.state::<services::lifecycle::Lifecycle>().reset(window.label());
 			}
+			// Also outside a quit, so a crash keeps the session.
+			if matches!(event, tauri::WindowEvent::Focused(_) | tauri::WindowEvent::Destroyed) {
+				services::lifecycle::save_session(window.app_handle());
+			}
 		})
 		.setup(move |app| {
 			#[cfg(target_os = "macos")]
@@ -213,7 +217,13 @@ pub fn run() {
 			app.manage(services::menubar::Menubar::new(app.handle().clone()));
 			app.manage(services::update::Channel::new(app.handle().clone(), &app.state::<window_config::Main>().product));
 			app.on_menu_event(|app, event| app.state::<std::sync::Arc<services::menubar::Menubar>>().on_click(event.id().as_ref()));
-			open_window_with(app.handle(), launch.folder.clone(), launch.ipaths())?;
+			// Like upstream, the last session comes back only when the command line names nothing to open.
+			let mut session = if launch.folder.is_none() && launch.files.is_empty() { app.state::<window_config::Main>().saved_session() } else { Vec::new() };
+			let last = session.pop().or(launch.folder.clone());
+			for folder in session {
+				open_window(app.handle(), Some(folder))?;
+			}
+			open_window_with(app.handle(), last, launch.ipaths())?;
 			services::open_files::setup_done(app.handle());
 			let handle = app.handle().clone();
 			if let Some(listener) = listener {
@@ -246,7 +256,7 @@ pub fn run() {
 		});
 }
 
-/// The workbench restores its own windows. Without this, the start after a crash or force quit stops at AppKit's
+/// We reopen the windows ourselves (`saved_session`). Without this, the start after a crash or force quit stops at AppKit's
 /// "unexpectedly quit while reopening windows" alert, before `setup` runs and any window exists.
 /// `registerDefaults:` lasts for this run only; a value the user sets themselves still wins.
 // shortcut: macOS only, AppKit window restoration.

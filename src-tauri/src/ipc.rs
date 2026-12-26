@@ -84,6 +84,14 @@ impl Windows {
 		windows.into_iter().map(|(_, l)| l).collect()
 	}
 
+	/// The open folders, the focused window's last (it reopens on top); `None` without any window.
+	pub fn session(&self) -> Option<Vec<PathBuf>> {
+		let r = self.0.lock().unwrap();
+		let mut windows: Vec<_> = r.by_label.iter().map(|(l, w)| (r.focused.as_ref() == Some(l), w.id, w.folder.clone())).collect();
+		windows.sort();
+		(!windows.is_empty()).then(|| windows.into_iter().filter_map(|(_, _, folder)| folder).collect())
+	}
+
 	pub fn count(&self) -> usize {
 		self.0.lock().unwrap().by_label.len()
 	}
@@ -277,6 +285,17 @@ mod tests {
 			Ok(())
 		});
 		(channel, seen)
+	}
+
+	#[test]
+	fn session_lists_folders_focused_last() {
+		let w = Windows::default();
+		assert_eq!(w.session(), None);
+		w.add(Some("/a".into()), Vec::new());
+		w.add(None, Vec::new());
+		w.add(Some("/b".into()), Vec::new());
+		w.set_focused("window-1");
+		assert_eq!(w.session(), Some(vec!["/b".into(), "/a".into()]));
 	}
 
 	#[test]

@@ -68,6 +68,22 @@ impl Main {
 		[self.workbench_html(), self.app_root.join("out/vs/workbench/services/extensions/worker/webWorkerExtensionHostIframe.html")]
 	}
 
+	/// Remembers the open folders for the next start (upstream `WindowsStateHandler`).
+	/// shortcut: folders only, no window size or position, and `window.restoreWindows` is ignored (always "all"); add when asked.
+	pub fn save_session(&self, folders: &[PathBuf]) {
+		let json = serde_json::to_vec(folders).map_err(std::io::Error::from);
+		if let Err(e) = json.and_then(|json| std::fs::write(self.user_data_dir.join("windows.json"), json)) {
+			eprintln!("Tenacity: cannot save the open windows: {e}");
+		}
+	}
+
+	/// The folders to reopen, without those that are gone.
+	pub fn saved_session(&self) -> Vec<PathBuf> {
+		let json = std::fs::read(self.user_data_dir.join("windows.json")).unwrap_or_default();
+		let folders: Vec<PathBuf> = serde_json::from_slice(&json).unwrap_or_default();
+		folders.into_iter().filter(|f| f.exists()).collect()
+	}
+
 	/// `<userData>/Backups/<id>` (`registerFolderBackup` / `registerWorkspaceBackup`): for a folder the id is
 	/// md5 of the lowercased fsPath (`getFolderHash`), for a `.code-workspace` it is the workspace id, which is the same formula.
 	/// shortcut: no backup for an empty window (upstream makes a random-id folder per window) and no `backupWorkspaces`
@@ -347,6 +363,19 @@ mod tests {
 		assert_eq!(absolute_folder("../proj").unwrap(), expected);
 		assert_eq!(absolute_folder("../x/./../proj/").unwrap(), expected);
 		assert_eq!(absolute_folder(expected.to_str().unwrap()).unwrap(), expected);
+	}
+
+	#[test]
+	fn session_survives_a_restart_without_missing_folders() {
+		let dir = std::env::temp_dir().join(format!("tenacity-session-{}", std::process::id()));
+		std::fs::create_dir_all(&dir).unwrap();
+		let main = Main { app_root: PathBuf::new(), product: json!({}), user_data_dir: dir.clone(), logs_path: PathBuf::new(), machine_id: String::new(), webview: (1, String::new()) };
+		assert!(main.saved_session().is_empty());
+		main.save_session(&[dir.join("gone"), dir.clone()]);
+		assert_eq!(main.saved_session(), [dir.clone()]);
+		std::fs::write(dir.join("windows.json"), "broken").unwrap();
+		assert!(main.saved_session().is_empty());
+		std::fs::remove_dir_all(&dir).unwrap();
 	}
 
 	#[test]

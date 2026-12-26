@@ -307,14 +307,12 @@ impl NativeHost {
 			}
 			// Upstream's `exit` never asks the workbench.
 			"exit" => {
-				self.app.state::<super::lifecycle::Lifecycle>().allow_exit();
+				super::lifecycle::allow_exit(&self.app);
 				self.app.exit(arg(1).as_i64().unwrap_or(0) as i32);
 				Json::Null
 			}
 			"relaunch" => {
-				// shortcut: the new process reopens only the calling window's folder; reopening every window comes with restore-windows.
-				let folder = windows.folder(window()?.label());
-				relaunch(&self.app, folder);
+				relaunch(&self.app);
 				Json::Null
 			}
 			"openDevTools" | "toggleDevTools" => {
@@ -434,19 +432,20 @@ impl NativeHost {
 }
 
 /// Link target: the packaged `<appRoot>/bin/tenacity`, else the repo copy (dev).
-/// Quits through the lifecycle veto (unsaved files can cancel it), then starts a new process on `folder`.
-pub fn relaunch(app: &AppHandle, folder: Option<PathBuf>) {
-	super::lifecycle::start(app, super::lifecycle::Reason::Quit, None, move |app| {
+/// Quits through the lifecycle veto (unsaved files can cancel it), then starts a new process, which reopens the windows.
+pub fn relaunch(app: &AppHandle) {
+	super::lifecycle::start(app, super::lifecycle::Reason::Quit, None, |app| {
+		// Before the new process reads the saved windows.
+		super::lifecycle::allow_exit(app);
 		// Not `app.restart()`: it reuses the startup argv (reopens the startup folder) and the new
 		// process can claim the socket before this one exits. Free the socket, then spawn.
 		let main = app.state::<crate::window_config::Main>();
 		let _ = std::fs::remove_file(main.user_data_dir.join("tenacity.sock"));
 		if let Ok(exe) = std::env::current_exe()
-			&& let Err(e) = std::process::Command::new(exe).args(folder).spawn()
+			&& let Err(e) = std::process::Command::new(exe).spawn()
 		{
 			eprintln!("tenacity: relaunch failed: {e}");
 		}
-		app.state::<super::lifecycle::Lifecycle>().allow_exit();
 		app.exit(0)
 	});
 }
