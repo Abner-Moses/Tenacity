@@ -43,7 +43,7 @@ export function registerDebug(context: vscode.ExtensionContext, selectedInterpre
 					return undefined;
 				}
 				if (!await hasDebugpy(filled.python)) {
-					await offerInstall(filled.python);
+					offerInstall(filled.python); // not awaited: VS Code ignores further debug starts until this returns
 					return undefined;
 				}
 				return filled;
