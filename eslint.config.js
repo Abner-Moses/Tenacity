@@ -1572,7 +1572,7 @@ export default [
 					]
 				},
 				{
-	{5}// Component fixtures are test-only. Must precede
+					// Component fixtures are test-only. Must precede
 					// 'src/vs/workbench/~', which also matches them; the first matching target wins.
 					'target': 'src/vs/workbench/test/browser/componentFixtures/**',
 					'layer': 'browser',
