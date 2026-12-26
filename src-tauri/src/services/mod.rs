@@ -47,3 +47,35 @@ pub fn file_path(uri: &serde_json::Value) -> Result<PathBuf, CallError> {
 		_ => Err(CallError::message(format!("Expected a file URI, got {uri}"))),
 	}
 }
+
+/// Upstream's macOS `mnemonicMenuLabel` and `mnemonicButtonLabel`: drops `&&` and `(&&X)`.
+fn strip_mnemonics(label: &str) -> String {
+	let mut out = String::new();
+	let mut rest = label;
+	while !rest.is_empty() {
+		let bytes = rest.as_bytes();
+		if bytes.starts_with(b"(&&") && bytes.len() >= 5 && bytes[4] == b')' && (bytes[3].is_ascii_alphanumeric() || bytes[3] == b'_') {
+			rest = &rest[5..];
+		} else if bytes.starts_with(b"&&") {
+			rest = &rest[2..];
+		} else {
+			let c = rest.chars().next().unwrap();
+			out.push(c);
+			rest = &rest[c.len_utf8()..];
+		}
+	}
+	out
+}
+
+#[cfg(test)]
+mod tests {
+	use super::*;
+
+	#[test]
+	fn mnemonics_are_stripped() {
+		assert_eq!(strip_mnemonics("Do&&n't Save"), "Don't Save");
+		assert_eq!(strip_mnemonics("保存(&&S)"), "保存");
+		assert_eq!(strip_mnemonics("&&Yes"), "Yes");
+		assert_eq!(strip_mnemonics("a & b"), "a & b");
+	}
+}

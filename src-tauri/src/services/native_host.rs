@@ -573,25 +573,6 @@ fn open_request(args: &[Json]) -> Option<OpenRequest> {
 	Some(OpenRequest { workspaces, files, new_window })
 }
 
-/// Upstream's macOS `mnemonicButtonLabel`: drops `&&` and `(&&X)`.
-fn strip_mnemonics(label: &str) -> String {
-	let mut out = String::new();
-	let mut rest = label;
-	while !rest.is_empty() {
-		let bytes = rest.as_bytes();
-		if bytes.starts_with(b"(&&") && bytes.len() >= 5 && bytes[4] == b')' && (bytes[3].is_ascii_alphanumeric() || bytes[3] == b'_') {
-			rest = &rest[5..];
-		} else if bytes.starts_with(b"&&") {
-			rest = &rest[2..];
-		} else {
-			let c = rest.chars().next().unwrap();
-			out.push(c);
-			rest = &rest[c.len_utf8()..];
-		}
-	}
-	out
-}
-
 /// The plugin's button set for the labels, the labels shown, and each shown button's original index.
 /// shortcut: at most 3 buttons (tauri-plugin-dialog); extra middle buttons are dropped.
 fn message_buttons(labels: &[String], cancel_id: Option<usize>) -> (MessageDialogButtons, Vec<String>, Vec<usize>) {
@@ -600,7 +581,7 @@ fn message_buttons(labels: &[String], cancel_id: Option<usize>) -> (MessageDialo
 		let cancel = cancel_id.filter(|c| (2..labels.len()).contains(c)).unwrap_or(labels.len() - 1);
 		picked = vec![0, 1, cancel];
 	}
-	let mut shown: Vec<String> = picked.iter().map(|&i| strip_mnemonics(&labels[i])).collect();
+	let mut shown: Vec<String> = picked.iter().map(|&i| super::strip_mnemonics(&labels[i])).collect();
 	if shown.is_empty() {
 		shown.push("OK".into());
 		picked.push(0);
@@ -823,12 +804,5 @@ mod tests {
 		assert!(resize_events(2, (false, false), (false, false)).is_empty());
 		assert_eq!(resize_events(2, (false, false), (true, false)), vec![("onDidMaximizeWindow", json!(2))]);
 		assert_eq!(resize_events(3, (true, false), (false, true)), vec![("onDidUnmaximizeWindow", json!(3)), ("onDidChangeWindowFullScreen", json!({ "windowId": 3, "fullscreen": true }))]);
-	}
-
-	#[test]
-	fn mnemonics_are_stripped() {
-		assert_eq!(strip_mnemonics("Do&&n't Save"), "Don't Save");
-		assert_eq!(strip_mnemonics("保存(&&S)"), "保存");
-		assert_eq!(strip_mnemonics("&&Yes"), "Yes");
 	}
 }

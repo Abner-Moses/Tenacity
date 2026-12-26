@@ -162,7 +162,7 @@ fn fill(app: &AppHandle, submenu: &Submenu<Wry>, items: &[Json], keybindings: &J
 			submenu.append(&PredefinedMenuItem::separator(app)?)?;
 			continue;
 		}
-		let label = strip_mnemonic(item["label"].as_str().unwrap_or_default());
+		let label = super::strip_mnemonics(item["label"].as_str().unwrap_or_default());
 		if let Some(children) = item["submenu"]["items"].as_array() {
 			let child = Submenu::new(app, label, true)?;
 			fill(app, &child, children, keybindings)?;
@@ -215,28 +215,6 @@ fn fill(app: &AppHandle, submenu: &Submenu<Wry>, items: &[Json], keybindings: &J
 	Ok(())
 }
 
-/// `mnemonicLabel` on macOS: drops `(&&x)` and `&&`.
-fn strip_mnemonic(label: &str) -> String {
-	let mut out = String::new();
-	let mut rest = label;
-	while let Some(c) = rest.chars().next() {
-		if let Some(after) = rest.strip_prefix("(&&") {
-			let mut it = after.chars();
-			if let (Some(_), Some(')')) = (it.next(), it.next()) {
-				rest = it.as_str();
-				continue;
-			}
-		}
-		if let Some(after) = rest.strip_prefix("&&") {
-			rest = after;
-			continue;
-		}
-		out.push(c);
-		rest = &rest[c.len_utf8()..];
-	}
-	out
-}
-
 /// `userSettingsLabel` (`shift+cmd+p`) → a Tauri accelerator string, or None for a chord.
 /// shortcut: other keys are passed through upper-cased; ones tauri rejects get no menu shortcut
 /// (see `fill`), the workbench's own keybinding still works.
@@ -285,13 +263,6 @@ impl ServerChannel for Channel {
 #[cfg(test)]
 mod tests {
 	use super::*;
-
-	#[test]
-	fn mnemonics() {
-		assert_eq!(strip_mnemonic("&&File"), "File");
-		assert_eq!(strip_mnemonic("Открыть (&&O)"), "Открыть ");
-		assert_eq!(strip_mnemonic("a & b"), "a & b");
-	}
 
 	#[test]
 	fn click_ids() {
