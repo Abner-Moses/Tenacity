@@ -34,6 +34,9 @@ extensions start without errors in their logs. On screen:
 6. Matching letters are highlighted in the command palette; Peek References opens. **PASS**
 7. A marketplace extension with its own account can sign in, and its account menu works. **OWNER** (needs an account)
 
+Fourth round, 2026-12-27 (built app after ROADMAP 10.8 and 10.10): text, rulers, minimap, overview ruler, bracket guides, a click
+past the end of a line, scrolling, selecting, language detection, no errors in the logs. **PASS**
+
 An editor stays empty while its window is fully covered: WebKit pauses drawing. Bring the window to the front to check it.
 
 To keep a check away from your own data, start the binary with a scratch `HOME` and `VSCODE_APPDATA`: recent and trusted
