@@ -63,13 +63,14 @@ pub struct NativeHost {
 	/// shortcut: custom clipboard formats (e.g. the explorer's copied-files list) and the macOS
 	/// find pasteboard are kept in memory, so they don't reach other apps.
 	buffers: Mutex<HashMap<String, Vec<u8>>>,
+	find_text: Mutex<String>,
 	/// Last system theme fired; Tauri raises `ThemeChanged` once per window, upstream fires once.
 	theme: Mutex<Option<tauri::Theme>>,
 }
 
 impl NativeHost {
 	pub fn new(app: AppHandle) -> Arc<Self> {
-		Arc::new(Self { app, listeners: Mutex::default(), state: Mutex::default(), buffers: Mutex::default(), theme: Mutex::default() })
+		Arc::new(Self { app, listeners: Mutex::default(), state: Mutex::default(), buffers: Mutex::default(), find_text: Mutex::default(), theme: Mutex::default() })
 	}
 
 	/// Sends an event to every window's listeners; like upstream, window events carry the window id
@@ -193,12 +194,12 @@ impl NativeHost {
 				}
 				Json::Null
 			}
-			// shortcut: no-ops until the feature behind them is ported (custom title bar controls,
-			// macOS proxy icon / edited dot).
 			"notifyReady" => {
 				self.app.state::<super::lifecycle::Lifecycle>().set_ready(window()?.label(), true);
 				Json::Null
 			}
+			// shortcut: no-ops until the feature behind them is ported (custom title bar controls,
+			// macOS proxy icon / edited dot).
 			"setDocumentEdited" | "updateWindowControls" | "setRepresentedFilename" => Json::Null,
 			"saveWindowSplash" => {
 				self.app.state::<crate::window_config::Main>().save_background(arg(1)["colorInfo"]["background"].as_str().unwrap_or_default());
@@ -265,9 +266,9 @@ impl NativeHost {
 			"readClipboardText" => json!(clipboard::pbpaste()),
 			"writeClipboardText" => none(clipboard::pbcopy(&str_arg(1))?),
 			"triggerPaste" => none(self.app.run_on_main_thread(clipboard::trigger_paste).map_err(failed)?),
-			"readClipboardFindText" => json!(String::from_utf8_lossy(self.buffers.lock().unwrap().get(FIND).map_or(&[][..], |b| b))),
+			"readClipboardFindText" => json!(*self.find_text.lock().unwrap()),
 			"writeClipboardFindText" => {
-				drop(self.buffers.lock().unwrap().insert(FIND.into(), str_arg(1).into_bytes()));
+				*self.find_text.lock().unwrap() = str_arg(1);
 				Json::Null
 			}
 			"hasClipboard" => json!(self.buffers.lock().unwrap().contains_key(&str_arg(1))),
@@ -286,9 +287,6 @@ impl NativeHost {
 		})
 	}
 }
-
-/// Key of the in-memory macOS find pasteboard in `buffers`.
-const FIND: &str = "\0find";
 
 /// The channel registered per window; all windows share one `NativeHost`.
 pub struct Channel(pub Arc<NativeHost>);
