@@ -96,7 +96,6 @@ registerSingleton(IUserDataInitializationService, new SyncDescriptor(UserDataIni
 
 //#region --- workbench contributions
 
-// Onboarding
 
 // Logs
 import './contrib/logs/electron-browser/logs.contribution.js';
@@ -117,16 +116,6 @@ import './contrib/debug/electron-browser/extensionHostDebugService.js';
 import './contrib/extensions/electron-browser/extensions.contribution.js';
 import './contrib/extensions/electron-browser/devtoolsExtensionHost.contribution.js';
 
-// Issues
-
-// Screenshot Tool
-
-// Surveys
-
-// Process Explorer
-
-// Remote
-
 // Workspaces
 import './contrib/workspaces/electron-browser/workspaces.contribution.js';
 
@@ -136,9 +125,7 @@ import './contrib/terminal/electron-browser/terminal.contribution.js';
 // Themes
 import './contrib/themes/browser/themes.test.contribution.js';
 import './services/themes/electron-browser/themes.contribution.js';
-// User Data Sync
 
-// Tags
 // Performance
 import './contrib/performance/electron-browser/performance.contribution.js';
 
@@ -151,8 +138,6 @@ import './contrib/externalTerminal/electron-browser/externalTerminal.contributio
 // Webview
 import './contrib/webview/electron-browser/webview.contribution.js';
 
-// Browser
-
 // Splash
 import './contrib/splash/electron-browser/splash.contribution.js';
 
@@ -162,24 +147,11 @@ import './contrib/localHistory/electron-browser/localHistory.contribution.js';
 // Merge Editor
 import './contrib/mergeEditor/electron-browser/mergeEditor.contribution.js';
 
-// Multi Diff Editor
-import './contrib/multiDiffEditor/browser/multiDiffEditor.contribution.js';
-
-// Remote Tunnel
-
-// Chat
-
 // Encryption
 import './contrib/encryption/electron-browser/encryption.contribution.js';
 
 // Modern UI
 import './contrib/modernUI/electron-browser/frostedGlass.contribution.js';
-
-// Emergency Alert
-
-// MCP
-
-// Policy Export
 
 // Keybindings Export
 import './contrib/keybindingsExport/electron-browser/keybindingsExport.contribution.js';
@@ -188,6 +160,5 @@ import './contrib/keybindingsExport/electron-browser/keybindingsExport.contribut
 import './contrib/keybindings/electron-browser/systemWideKeybindings.contribution.js';
 
 //#endregion
-
 
 export { main } from './electron-browser/desktop.main.js';

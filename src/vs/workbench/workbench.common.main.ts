@@ -171,7 +171,6 @@ registerSingleton(IWebWorkerService, WebWorkerService, InstantiationType.Delayed
 
 //#region --- workbench contributions
 
-// Telemetry
 
 // Preferences
 import './contrib/preferences/browser/preferences.contribution.js';
@@ -183,15 +182,6 @@ import './contrib/performance/browser/performance.contribution.js';
 
 // Notebook
 import './contrib/notebook/browser/notebook.contribution.js';
-
-// Speech
-
-// Chat
-
-// Copilot Voice
-// Worktree support of the editor window, not of the Agents window or its mobile package
-
-// Screenshot Tool
 
 // Interactive
 import './contrib/interactive/browser/interactive.contribution.js';
@@ -249,8 +239,6 @@ import './contrib/debug/browser/debugViewlet.js';
 // Markers
 import './contrib/markers/browser/markers.contribution.js';
 
-// Process Explorer
-
 // Merge Editor
 import './contrib/mergeEditor/browser/mergeEditor.contribution.js';
 
@@ -304,8 +292,6 @@ import './contrib/modernUI/browser/modernUI.contribution.js';
 // Tasks
 import './contrib/tasks/browser/task.contribution.js';
 
-// Remote
-
 // Emmet
 import './contrib/emmet/browser/emmet.contribution.js';
 
@@ -339,17 +325,11 @@ import './contrib/themes/browser/themes.contribution.js';
 // Update
 import './contrib/update/browser/update.contribution.js';
 
-// Surveys
-
 // Welcome
 import './contrib/welcomeGettingStarted/browser/gettingStarted.contribution.js';
 import './contrib/welcomeWalkthrough/browser/walkThrough.contribution.js';
 import './contrib/welcomeViews/common/viewsWelcome.contribution.js';
 import './contrib/welcomeViews/common/newFile.contribution.js';
-
-// Welcome Onboarding
-
-// Onboarding (scenario engine)
 
 // Call Hierarchy
 import './contrib/callHierarchy/browser/callHierarchy.contribution.js';
@@ -369,14 +349,6 @@ import './contrib/languageStatus/browser/languageStatus.contribution.js';
 
 // Authentication
 import './contrib/authentication/browser/authentication.contribution.js';
-
-// User Data Sync
-
-// User Data Profiles
-
-// Continue Edit Session
-
-// Remote Coding Agents
 
 // Code Actions
 import './contrib/codeActions/browser/codeActions.contribution.js';
@@ -404,10 +376,6 @@ import './contrib/accessibilitySignals/browser/accessibilitySignal.contribution.
 // Accessibility
 import './contrib/accessibility/browser/accessibility.contribution.js';
 
-// Metered Connection
-
-// Share
-
 // Synchronized Scrolling
 import './contrib/scrollLocking/browser/scrollLocking.contribution.js';
 
@@ -416,8 +384,6 @@ import './contrib/inlineCompletions/browser/inlineCompletions.contribution.js';
 
 // Drop or paste into
 import './contrib/dropOrPasteInto/browser/dropOrPasteInto.contribution.js';
-
-// Edit Telemetry
 
 // Opener
 import './contrib/opener/browser/opener.contribution.js';
