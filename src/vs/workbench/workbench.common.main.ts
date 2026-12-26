@@ -121,7 +121,6 @@ import './services/userActivity/browser/userActivityBrowser.js';
 import './services/lifecycle/common/unattendedRestart.js';
 import './services/editor/browser/editorPaneService.js';
 import './services/editor/common/customEditorLabelService.js';
-import './services/github/browser/githubService.js';
 import './services/log/common/defaultLogLevels.js';
 
 import { InstantiationType, registerSingleton } from '../platform/instantiation/common/extensions.js';
