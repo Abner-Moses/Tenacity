@@ -123,6 +123,10 @@
 
 	// ---- globals ----------------------------------------------------------------------------
 
+	// WebKit's own right-click menu ("Reload") would open on top of ours; Electron has none (W79).
+	// Bubble phase on purpose: the workbench skips its text-input menu when the event is already prevented.
+	window.addEventListener('contextmenu', e => e.preventDefault());
+
 	const globals = {
 		ipcRenderer,
 		ipcMessagePort: {
