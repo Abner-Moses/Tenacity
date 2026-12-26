@@ -62,7 +62,7 @@ import { ITelemetryService } from '../../../../platform/telemetry/common/telemet
 import { basename } from '../../../../base/common/path.js';
 import { compareFileNames, comparePaths } from '../../../../base/common/comparers.js';
 import { IEditorService } from '../../../services/editor/common/editorService.js';
-import { ScmHistoryItemResolver } from '../../multiDiffEditor/browser/scmMultiDiffSourceResolver.js';
+import { ScmHistoryItemResolver } from './scmMultiDiffSourceResolver.js';
 import { IResourceNode, ResourceTree } from '../../../../base/common/resourceTree.js';
 import { URI } from '../../../../base/common/uri.js';
 import { ITreeCompressionDelegate } from '../../../../base/browser/ui/tree/asyncDataTree.js';

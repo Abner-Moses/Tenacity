@@ -9,9 +9,9 @@ import { IAccessibleViewImplementation } from '../../../../platform/accessibilit
 import { ContextKeyExpr } from '../../../../platform/contextkey/common/contextkey.js';
 import { IEditorService } from '../../../services/editor/common/editorService.js';
 import { AccessibilityVerbositySettingId } from '../../accessibility/browser/accessibilityConfiguration.js';
-import { isReplEditorControl } from '../../replNotebook/browser/replEditor.js';
-import { IS_COMPOSITE_NOTEBOOK, NOTEBOOK_CELL_LIST_FOCUSED } from '../common/notebookContextKeys.js';
-import { getAllOutputsText } from './viewModel/cellOutputTextHelper.js';
+import { isReplEditorControl } from './replEditor.js';
+import { IS_COMPOSITE_NOTEBOOK, NOTEBOOK_CELL_LIST_FOCUSED } from '../../notebook/common/notebookContextKeys.js';
+import { getAllOutputsText } from '../../notebook/browser/viewModel/cellOutputTextHelper.js';
 
 /**
  * The REPL input is already accessible, so we can show a view for the most recent execution output.

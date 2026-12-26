@@ -68,7 +68,7 @@ import { IUriIdentityService } from '../../../../platform/uriIdentity/common/uri
 import { WorkbenchToolBar } from '../../../../platform/actions/browser/toolbar.js';
 import { rot } from '../../../../base/common/numbers.js';
 import { IHoverService } from '../../../../platform/hover/browser/hover.js';
-import { OpenScmGroupAction } from '../../multiDiffEditor/browser/scmMultiDiffSourceResolver.js';
+import { OpenScmGroupAction } from './scmMultiDiffSourceResolver.js';
 import { autorun, runOnChange } from '../../../../base/common/observable.js';
 import { bindContextKey, observableConfigValue } from '../../../../platform/observable/common/platformObservableUtils.js';
 import { AccessibilityVerbositySettingId } from '../../accessibility/browser/accessibilityConfiguration.js';
