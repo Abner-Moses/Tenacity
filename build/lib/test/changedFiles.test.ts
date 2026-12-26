@@ -76,7 +76,6 @@ suite('changedFiles', () => {
 				modified('.eslint-plugin-local/code-no-any-casts.ts'),
 				modified('package.json'),
 				deleted('pnpm-lock.yaml'),
-				modified('build/lib/i18n.resources.json'),
 				modified('src/vs/base/common/arrays.ts', 'build/filters.ts'),
 			].map(changes => getLintScope(changes, noFiles)), [
 				{ kind: 'full', reason: 'eslint.config.js changed' },
@@ -86,7 +85,6 @@ suite('changedFiles', () => {
 				{ kind: 'full', reason: '.eslint-plugin-local/code-no-any-casts.ts changed' },
 				{ kind: 'full', reason: 'package.json changed' },
 				{ kind: 'full', reason: 'pnpm-lock.yaml changed' },
-				{ kind: 'full', reason: 'build/lib/i18n.resources.json changed' },
 				{ kind: 'full', reason: 'build/filters.ts changed' },
 			]);
 		});
@@ -95,11 +93,11 @@ suite('changedFiles', () => {
 			const listed: (readonly string[])[] = [];
 			const listFiles = (folders: readonly string[]) => {
 				listed.push(folders);
-				return ['extensions/simple-browser/src/extension.ts', 'extensions/simple-browser/package.json', 'extensions/typescript-language-features/src/api.ts'];
+				return ['extensions/pdf-preview/src/extension.ts', 'extensions/pdf-preview/package.json', 'extensions/typescript-language-features/src/api.ts'];
 			};
 			assert.deepStrictEqual({
 				scopes: [
-					getLintScope(modified('src/vs/base/common/arrays.ts', 'extensions/simple-browser/src/extension.ts'), listFiles),
+					getLintScope(modified('src/vs/base/common/arrays.ts', 'extensions/pdf-preview/src/extension.ts'), listFiles),
 					getLintScope(deleted('src/vscode-dts/vscode.proposed.externalUriOpener.d.ts'), listFiles),
 					getLintScope(modified('extensions/package.json'), listFiles),
 				],
@@ -107,15 +105,15 @@ suite('changedFiles', () => {
 			}, {
 				scopes: [{
 					kind: 'files',
-					files: ['extensions/simple-browser/src/extension.ts', 'extensions/typescript-language-features/src/api.ts', 'src/vs/base/common/arrays.ts'],
-					reason: 'changed files, plus the extensions linted with type information because extensions/simple-browser/src/extension.ts changed',
+					files: ['extensions/pdf-preview/src/extension.ts', 'extensions/typescript-language-features/src/api.ts', 'src/vs/base/common/arrays.ts'],
+					reason: 'changed files, plus the extensions linted with type information because extensions/pdf-preview/src/extension.ts changed',
 				}, {
 					kind: 'files',
-					files: ['extensions/simple-browser/src/extension.ts', 'extensions/typescript-language-features/src/api.ts'],
+					files: ['extensions/pdf-preview/src/extension.ts', 'extensions/typescript-language-features/src/api.ts'],
 					reason: 'changed files, plus the extensions linted with type information because src/vscode-dts/vscode.proposed.externalUriOpener.d.ts changed',
 				}, {
 					kind: 'files',
-					files: ['extensions/simple-browser/src/extension.ts', 'extensions/typescript-language-features/src/api.ts'],
+					files: ['extensions/pdf-preview/src/extension.ts', 'extensions/typescript-language-features/src/api.ts'],
 					reason: 'changed files, plus the extensions linted with type information because extensions/package.json changed',
 				}],
 				listed: [typeAwareLintFolders, typeAwareLintFolders, typeAwareLintFolders],

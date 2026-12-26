@@ -38,8 +38,6 @@ const lintFullCheckPaths = [
 	// The plugin and parser versions. local/code-amd-node-module also reads package.json.
 	'package.json',
 	'pnpm-lock.yaml',
-	// Read by local/code-translation-remind.
-	'build/lib/i18n.resources.json',
 	'build/filters.ts',
 	'build/lib/changedFiles.ts',
 	// Convert eslint.config.js for oxlint, and run it.
@@ -57,9 +55,7 @@ const eslintConfigFile = /(^|\/)eslint\.config\.[cm]?[jt]s$/;
  */
 export const typeAwareLintFolders = [
 	'extensions/markdown-language-features/',
-	'extensions/mermaid-markdown-features/',
 	'extensions/pdf-preview/',
-	'extensions/simple-browser/',
 	'extensions/typescript-language-features/',
 ];
 
