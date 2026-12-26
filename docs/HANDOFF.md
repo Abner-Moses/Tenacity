@@ -7,8 +7,8 @@ each). The plan itself lives in `docs/ROADMAP.md`; don't duplicate it here.
 ## Now
 
 - Updated: 2026-12-26 (evening) by Claude (Opus 5.6 lead).
-- Where to work: the worktree `.claude/worktrees/final` (branch `claude/9-final`; it has a real `node_modules` and the last build in `target/release/bundle/macos/Tenacity.app`). Push it with `git push origin claude/9-final:claude/6.2-python`. The main line `claude/great-johnson-yfcc6q` gets it only when the owner agrees.
-- Active work: nobody, and no open item for an agent. Codex: start new items from `docs/BRANCHES.md` "Current base", never on Claude's branch.
+- Where to work: a new branch from the main line, `claude/great-johnson-yfcc6q`, which has everything (merged 2026-12-26). The finished worktrees and branches were removed.
+- Active work: nobody, and no open item for an agent. Codex: merge the main line into `codex/main` first (`docs/BRANCHES.md` "Keeping Codex current"); it is far behind.
 - Current item: none. The GUI checks in `docs/HAND-CHECKS.md` are done; only the `OWNER` lines are left. No code is left half-done.
 - Skills to load first: `ponytail:ponytail`; `computer-use` (the checks); `superpowers:systematic-debugging` for anything that fails; `superpowers:verification-before-completion` before calling anything done. Screen control needs the owner's approval in a new chat: ask for "Tenacity" (`com.continuum.tenacity`), the renamed app.
 - Done this round:
@@ -21,7 +21,7 @@ each). The plan itself lives in `docs/ROADMAP.md`; don't duplicate it here.
   - Docs rewritten for readers: `docs/README.md` (index), `USING`, `DEVELOPING`, `ARCHITECTURE`, `PLAN`. The setup, tracer, channel and gotcha sections of CLAUDE.md moved there.
 - Next task, in this order:
   1. Owner: the `OWNER` lines in HAND-CHECKS, and turn on private vulnerability reporting (repository Settings > Security): `SECURITY.md` sends people there and it is off.
-  2. Ask the owner about the merge into the main line, then prune merged branches and worktrees.
+  2. The release list in `docs/PLAN.md` "Before a release".
 - Small things seen, not looked into: `out/cli.js` can't find `cliProcessMain.js` in the unbundled app (`src/vs/code/node/cli.ts` line 122-131 picks the bundled path unless `VSCODE_DEV` is set), so CLI commands such as `--install-extension` fail there; the log line `Unexpected response MIME type. Expected 'application/wasm'` (highlighting works); the Welcome page still shows "Connect to…"; the Extensions view says "Marketplace"; `vscode:disconnect` is logged as an unported channel on reload.
 - Gate results (2026-12-26, all fixes in): typecheck 0; layers OK; compile OK; test-node 10,280 / 0 (run with `--workers 4`, which takes seconds); Python extension tests 13 / 0; cargo test 122 + 16 / 0; clippy 0 warnings; the .app and .dmg build. CI on `c824fe50`: the `rust` and `dmg` jobs pass (run 51947170763).
 - Known and accepted:
@@ -44,7 +44,6 @@ Still open from earlier rounds:
   tools the gates don't run (component explorer, `vscode-pr-pinger`) were not checked with them.
 - Unit tests and reviews missed two language-client bugs that only the real servers showed: include a check in the running
   app with every language change.
-- Branches and worktrees: prune the merged ones after the merge into the main line (`git branch -d` refuses unmerged work).
 
 Older notes are in git: `git show 17830e93:docs/HANDOFF.md`.
 

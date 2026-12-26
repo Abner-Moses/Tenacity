@@ -270,8 +270,8 @@ deleted feature leaves a win32/linux-only branch behind, delete that branch too.
 How to add a Rust channel in detail: `src-tauri/src/services/README.md`.
 
 Status as of 2026-12-26: all planned code is written (ROADMAP Levels 1-8) and Electron is out of the tree.
-The checks in `docs/HAND-CHECKS.md` are done except its `OWNER` lines. What is left: those, then the merge into the
-main line (the owner decides). The current branch, gate results and next task are
+The checks in `docs/HAND-CHECKS.md` are done except its `OWNER` lines. What is left: those, and signing. Everything is merged
+into the main line. The current branch, gate results and next task are
 in `docs/HANDOFF.md` "Now"; the status per step is in `docs/PLAN.md`.
 - Kept on purpose: `IEditSessionIdentityService` (the git extension uses it); `IRemoteAgentService`,
   `platform/remote`, `services/remote`; `platform/github` (the extension API's GitHub bridge uses it).

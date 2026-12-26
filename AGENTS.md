@@ -11,8 +11,6 @@ Run this protocol to the end. Do not stop to ask whether to proceed.
 1. Read `docs/HANDOFF.md` (where the last agent stopped), then the first unticked item in
    **`docs/CODEX-ROADMAP.md`** (Codex's own task list; never take items from `docs/ROADMAP.md`
    that aren't in it). That item is your task: it names the exact files, the models and the "Done when".
-   **Base branch until the main line catches up:** the newest code is on `claude/6.2-python`, not on the
-   main line. Start from it as `docs/BRANCHES.md` "Current base" shows.
    **Branches (`docs/BRANCHES.md`, mandatory):** check the item
    isn't claimed, claim it as `codex/<item-id>-<slug>`, and work only there. Codex never pushes to `claude/*`.
    Then tag the start: `git tag codex/start/$(date +%Y-%m-%d-%H%M) && git push origin --tags`.
@@ -20,7 +18,7 @@ Run this protocol to the end. Do not stop to ask whether to proceed.
 3. `git status`, `git log --oneline -5`, `git stash list`. If the tree is dirty and HANDOFF doesn't
    explain it, stash it as `wip: unknown` and push it (see Safety rails), then start clean.
    Status in short: all planned code is written and Electron is out of the tree. The checks on the running
-   app (`docs/HAND-CHECKS.md`) are done except its `OWNER` lines; the merge into the main line waits for the owner.
+   app (`docs/HAND-CHECKS.md`) are done except its `OWNER` lines, and everything is merged into the main line.
 4. Set up if needed (once per machine):
    `export PATH="/opt/homebrew/opt/node@24/bin:$PATH" ELECTRON_SKIP_BINARY_DOWNLOAD=1 PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD=1`,
    `corepack enable && pnpm install && pnpm run compile`.
