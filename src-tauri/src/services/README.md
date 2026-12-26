@@ -15,8 +15,8 @@ All of them are ported. The `electron-main` sources were deleted on 2026-12-26: 
 |---|---|---|---|
 | `logger` | `services/logger.rs` | `src/vs/platform/log/electron-main` + `src/vs/platform/log/common/logIpc.ts` |  |
 | `storage` | `services/storage.rs` | `src/vs/platform/storage/electron-main/storageIpc.ts` | runs on the main thread (W25) |
-| `localFilesystem` | `services/files.rs` | `src/vs/platform/files/node/diskFileSystemProviderServer.ts` | also the file watcher (W26) |
-| `nativeHost` | `services/native_host.rs` | `src/vs/platform/native/electron-main/nativeHostMainService.ts` | only the methods kept features call (W29) |
+| `localFilesystem` | `services/files.rs`, `files/watcher.rs` | `src/vs/platform/files/node/diskFileSystemProviderServer.ts` | the watcher is `files/watcher.rs` (W26) |
+| `nativeHost` | `services/native_host.rs`, `native_host/` | `src/vs/platform/native/electron-main/nativeHostMainService.ts` | only the methods kept features call (W29); `native_host/` has one file per larger feature |
 | `userDataProfiles` | `services/profiles.rs` | `src/vs/platform/userDataProfile/electron-main` | default profile only |
 | `workspaces` | `services/workspaces.rs` | `src/vs/platform/workspaces/electron-main` | recents, untitled workspaces |
 | `keyboardLayout` | `services/keyboard_layout.rs` | `src/vs/platform/keyboardLayout/electron-main` | macOS TIS |
@@ -65,7 +65,7 @@ The `tenacity` command (upstream's `launch` channel) is a Unix socket in `src-ta
   not do this.
 - **`vscode_message` runs on the main thread.** Tauri runs a plain `fn` command there. Blocking
   work, or Tauri window getters (they wait for the main thread), must go through
-  `tauri::async_runtime::spawn_blocking`. See `native_host.rs`.
+  `blocking` in `mod.rs`.
 - **Keep upstream error names.** File-system errors use `<code> (FileSystemError)`, for example
   `EntryNotFound (FileSystemError)`. The workbench reads the code from the name. Use
   `CallError::new(name, message)` when the name matters.
