@@ -325,12 +325,12 @@ impl NativeHost {
 				Json::Null
 			}
 			// shortcut: no-ops until the feature behind them is ported (custom title bar controls,
-			// macOS proxy icon / edited dot, background throttling).
+			// macOS proxy icon / edited dot).
 			"notifyReady" => {
 				self.app.state::<super::lifecycle::Lifecycle>().set_ready(window()?.label(), true);
 				Json::Null
 			}
-			"setDocumentEdited" | "updateWindowControls" | "setRepresentedFilename" | "setBackgroundThrottling" => Json::Null,
+			"setDocumentEdited" | "updateWindowControls" | "setRepresentedFilename" => Json::Null,
 			"saveWindowSplash" => {
 				self.app.state::<crate::window_config::Main>().save_background(arg(1)["colorInfo"]["background"].as_str().unwrap_or_default());
 				Json::Null
@@ -353,21 +353,11 @@ impl NativeHost {
 			"getOSStatistics" => json!({ "totalmem": 0, "freemem": 0, "loadavg": [0, 0, 0] }),
 			"getOSVirtualMachineHint" => json!(0),
 			"getOSColorScheme" => color_scheme(window()?.theme().map_err(err)?),
-			"hasWSLFeatureInstalled" | "isAdmin" | "isRunningUnderARM64Translation" | "isOnBatteryPower" | "isPowerSaveBlockerStarted" => json!(false),
+			"isAdmin" | "isRunningUnderARM64Translation" | "isOnBatteryPower" | "isPowerSaveBlockerStarted" => json!(false),
 			"getSystemIdleState" => json!("unknown"),
 			"getSystemIdleTime" => json!(0),
 			"getCurrentThermalState" => json!("unknown"),
 			"getProcessId" => json!(std::process::id()),
-			"killProcess" => {
-				let signal = signal_number(&str_arg(2)).ok_or_else(|| CallError::message(format!("Unknown signal: {}", str_arg(2))))?;
-				// pid 0 or -1 would signal our own process group or every process of the user.
-				let pid = positive_pid(&arg(1)).ok_or_else(|| CallError::message("invalid pid"))?;
-				// SAFETY: kill(2) only sends a signal.
-				if unsafe { libc::kill(pid, signal) } == -1 {
-					return Err(CallError::message(std::io::Error::last_os_error().to_string()));
-				}
-				Json::Null
-			}
 
 			// Dialogs (tauri-plugin-dialog)
 			"showMessageBox" => self.show_message_box(&window()?, &arg(1))?,
@@ -400,13 +390,6 @@ impl NativeHost {
 				}
 				drop(std::process::Command::new("open").arg("-R").arg("--").arg(path).status());
 				Json::Null
-			}
-			// NSFileManager like Electron's shell.trashItem; the default (Finder via osascript) needs Automation permission.
-			"moveItemToTrash" => {
-				use trash::macos::{DeleteMethod, TrashContextExtMacos};
-				let mut trash = trash::TrashContext::new();
-				trash.set_delete_method(DeleteMethod::NsFileManager);
-				none(trash.delete(str_arg(1)).map_err(|e| CallError::message(e.to_string()))?)
 			}
 
 			// Clipboard: macOS pasteboard via pbcopy/pbpaste. shortcut: plain text only.
@@ -715,26 +698,6 @@ fn color_scheme(theme: tauri::Theme) -> Json {
 	json!({ "dark": theme == tauri::Theme::Dark, "highContrast": false })
 }
 
-fn positive_pid(pid: &Json) -> Option<libc::pid_t> {
-	pid.as_i64().filter(|p| *p > 0).and_then(|p| libc::pid_t::try_from(p).ok())
-}
-
-/// Node's `process.kill(pid, name)`: the POSIX signal names it accepts on macOS that we support.
-fn signal_number(name: &str) -> Option<i32> {
-	Some(match name {
-		"SIGTERM" => libc::SIGTERM,
-		"SIGKILL" => libc::SIGKILL,
-		"SIGINT" => libc::SIGINT,
-		"SIGHUP" => libc::SIGHUP,
-		"SIGQUIT" => libc::SIGQUIT,
-		"SIGUSR1" => libc::SIGUSR1,
-		"SIGUSR2" => libc::SIGUSR2,
-		"SIGSTOP" => libc::SIGSTOP,
-		"SIGCONT" => libc::SIGCONT,
-		_ => return None,
-	})
-}
-
 /// Electron's `webContents.paste()`: `[NSApp sendAction:@selector(paste:) to:nil from:nil]`, which the
 /// key window's first responder (the focused WKWebView) handles like Edit > Paste. Main thread only.
 // shortcut: macOS only, raw libobjc calls (kept instead of objc2, which tauri pulls in, to avoid an extra direct dependency).
@@ -783,13 +746,6 @@ fn find_free_port(start: u16, give_up_after: u64, stride: u64) -> u16 {
 
 #[cfg(test)]
 mod tests {
-	#[test]
-	fn signal_names_map_to_libc() {
-		assert_eq!(super::signal_number("SIGINT"), Some(libc::SIGINT));
-		assert_eq!(super::signal_number("SIGKILL"), Some(libc::SIGKILL));
-		assert_eq!(super::signal_number("SIGNOPE"), None);
-	}
-
 	use super::*;
 
 	#[test]
@@ -807,14 +763,6 @@ mod tests {
 		assert!(open_request(&[json!(1), to_open.clone(), json!({ "preferNewWindow": true })]).unwrap().new_window);
 		assert!(!open_request(&[json!(1), to_open, json!({ "forceNewWindow": true, "forceReuseWindow": true })]).unwrap().new_window);
 		assert_eq!(open_request(&[json!(1), json!([{ "folderUri": { "scheme": "vscode-remote", "path": "/r" } }]), json!({})]), None, "only unopenable URIs: nothing");
-	}
-
-	#[test]
-	fn positive_pid_refuses_group_and_broadcast_pids() {
-		assert_eq!(positive_pid(&json!(42)), Some(42));
-		for bad in [json!(0), json!(-1), json!(null), json!("42"), json!(1u64 << 40)] {
-			assert_eq!(positive_pid(&bad), None, "{bad}");
-		}
 	}
 
 	#[test]
