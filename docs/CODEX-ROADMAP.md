@@ -70,22 +70,22 @@ argument and return shapes, error names. One unit test per non-trivial function.
   Done when: `getKeyboardLayoutData` returns `{ keyboardLayoutInfo, keyboardMapping }` in upstream's
   shape (unit test on the shape); `onDidChangeKeyboardLayout` is a valid event that never fires.
 
-## Part C: the checks on the running app (open since 2026-12-26)
+## Part C: the checks on the running app (done 2026-12-26)
 
 Shared with Claude: whoever continues first claims the whole part (`codex/C10-gui-checks`, or Claude's
 branch in HANDOFF "Now"), and the other agent takes nothing from it. Base branch: `docs/BRANCHES.md`
 "Current base". The evidence so far and the suspected causes are in HANDOFF "Now", "Next task"; read that
 first. Driver: gpt-6.2-sol; `scout` before each fix, `reviewer` after it.
 
-- [ ] **C10 Cancel in 3-button dialogs** (HANDOFF next task 1). Files: `src-tauri/src/services/native_host.rs`
+- [x] (done by Claude, 2026-12-26: not a bug, see HAND-CHECKS A1.4) **C10 Cancel in 3-button dialogs** (HANDOFF next task 1). Files: `src-tauri/src/services/native_host.rs`
   (`show_message_box`, `message_buttons`, `answer_index`). Needs screen control to reproduce.
   Done when: Cancel and Escape in the save prompt leave the file unsaved and the tab open, or the bug is shown
   not to exist (the steps are written in HANDOFF); gates green.
-- [ ] **C11 Blank webviews** (HANDOFF next task 2). File:
+- [x] (done by Claude, 2026-12-26, W78) **C11 Blank webviews** (HANDOFF next task 2). File:
   `src/vs/workbench/contrib/webview/browser/pre/index.html` (`workerReady`, about line 265-305). Changing its
   inline script means updating the script hash in that file's CSP, if it has one. Don't widen the CSP or the
   navigation guard. Done when: HAND-CHECKS A4.1 and A4.2 pass in the built app; gates green.
-- [ ] **C12 The `NOT RUN` and `PARTLY` lines in `docs/HAND-CHECKS.md`.** Needs screen control. Write the result
+- [x] (done by Claude, 2026-12-26) **C12 The `NOT RUN` and `PARTLY` lines in `docs/HAND-CHECKS.md`.** Needs screen control. Write the result
   on each line; each FAIL becomes a fix. Done when: only `OWNER` lines are left without a PASS.
 
 ## Adding items

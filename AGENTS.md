@@ -19,8 +19,8 @@ Run this protocol to the end. Do not stop to ask whether to proceed.
 2. Read `CLAUDE.md` sections "Strip conventions", "How to work here" and "Finishing the strip".
 3. `git status`, `git log --oneline -5`, `git stash list`. If the tree is dirty and HANDOFF doesn't
    explain it, stash it as `wip: unknown` and push it (see Safety rails), then start clean.
-   Status in short: all planned code is written and Electron is out of the tree. What is left are the checks on
-   the running app (`docs/HAND-CHECKS.md`) and the fixes they turn up.
+   Status in short: all planned code is written and Electron is out of the tree. The checks on the running
+   app (`docs/HAND-CHECKS.md`) are done except its `OWNER` lines; the merge into the main line waits for the owner.
 4. Set up if needed (once per machine):
    `export PATH="/opt/homebrew/opt/node@24/bin:$PATH" ELECTRON_SKIP_BINARY_DOWNLOAD=1 PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD=1`,
    `corepack enable && pnpm install && pnpm run compile`.

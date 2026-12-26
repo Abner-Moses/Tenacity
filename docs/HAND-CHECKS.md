@@ -13,7 +13,10 @@ Screen control, learned 2026-12-26:
 - Rebuild the bundle: `node scripts/stage-resources.mjs && node scripts/bundle-macos.mjs`. Start it with its log:
   `open -a "<repo>/target/release/bundle/macos/Tenacity.app" --stderr <log> <folder>`.
 
-Round of 2026-12-26 (built app): what is left needs the Dock, the clipboard, right-click menus, full screen or a real key press, which background control can't do.
+- Full-screen control can drop on a Dock icon: move in small steps and release at once (a longer hover opens the
+  window overview instead).
+
+Round of 2026-12-26 (built app): complete. Only the `OWNER` lines are left (Escape in A1.4, B2.2, C4).
 
 ## Setup (once per round)
 
@@ -32,35 +35,35 @@ Scratch folders: `mkdir -p ~/tc/a ~/tc/b && printf 'one\ntwo\nthree\n' > ~/tc/a/
 ## Part A: available now
 
 ### A1. Basics (ROADMAP 3.11)
-1. Every menu (File, Edit, Selection, View, Go, Run, Terminal, Window, Help) shows in the macOS menu bar; Cmd+P opens Quick Open. **PARTLY: all 9 menus show and Go > Go to File… opens Quick Open; the Cmd+P key not pressed**
+1. Every menu (File, Edit, Selection, View, Go, Run, Terminal, Window, Help) shows in the macOS menu bar; Cmd+P opens Quick Open. **PASS**
 2. File > Open File…, Open Folder… and Save As… show native macOS dialogs. **PASS**
 3. File > Open Recent lists folders opened before, also after quitting and starting again. **PASS**
-4. Edit x.txt without saving, Cmd+Q: the app asks to save. **PARTLY: by default quit does not ask, it keeps the edit as a backup (hot exit, see 5); with `files.hotExit: off` it asks. Cancel keeps the edit and the file, Don't Save discards it. Escape not tested (OWNER)**
+4. Edit x.txt without saving, Cmd+Q: the app asks to save. **PASS: by default quit does not ask, it keeps the edit as a backup (hot exit, see 5); with `files.hotExit: off` it asks. Cancel and Cmd+. keep the edit and the file, Don't Save discards it. Escape: OWNER, press it by hand (screen control can't send Escape: Finder's own dialogs ignore it too)**
 5. With `~/tc/a` open and x.txt edited but unsaved, quit (if it asks, that's A1.4; hot exit may keep the edit instead), then start `T` with no folder: the folder, the editor and the unsaved edit come back. **PASS (failed first: nothing was reopened; fixed 2026-12-26, W51)**
 6. While the app runs, `./target/debug/tenacity ~/tc/b` in a terminal opens that folder in the running app. **PASS (built app)**
 
 ### A2. Several windows (ROADMAP 3.10, 3.12)
 1. File > New Window opens an empty window; open `~/tc/b` there; Developer: Reload Window in each keeps each window's folder. **PASS (Reload Window done in the folder window only)**
-2. `T ~/tc/a` focuses the window that has it; `T ~/tc/b` (when not open) opens a new window. Drop a folder on the Dock icon: a new window. **PARTLY: focusing and the new window work; Dock drop NOT RUN**
+2. `T ~/tc/a` focuses the window that has it; `T ~/tc/b` (when not open) opens a new window. Drop a folder on the Dock icon: a new window. **PASS (a folder opened by macOS got another identity than the same folder from the command line, so its unsaved edits and tabs were missing; fixed 2026-12-26)**
 3. File > Close Folder empties only the window you used. **PASS**
 4. Unsaved edits in two windows, Cmd+Q: each window asks in turn; Cancel in either keeps both open. **PASS with `files.hotExit: off` (Cancel tried in the second window); by default both edits go to backups without asking**
 5. Close a background window that has an unsaved edit: only it asks. **PASS**
-6. Close the last window: the app stays in the Dock; clicking the Dock icon opens an empty window. With no window: Cmd+W and Cmd+S do nothing; File > New Window and File > Open Recent > a folder open a window. **PARTLY: the app stays, Save and Close Editor do nothing, and opening the running app again (the event a Dock click sends) gives an empty window. New Window and Open Recent with no window open, and a real Dock click, NOT RUN**
-7. The menu bar follows the focused window; maximize and full screen affect only that window. **NOT RUN**
+6. Close the last window: the app stays in the Dock; clicking the Dock icon opens an empty window. With no window: Cmd+W and Cmd+S do nothing; File > New Window and File > Open Recent > a folder open a window. **PASS (failed first: New Window did nothing with no window open; fixed 2026-12-26)**
+7. The menu bar follows the focused window; maximize and full screen affect only that window. **PASS (failed first: the window could not be dragged or zoomed by its title bar; fixed 2026-12-26, W80)**
 8. Create and delete a file in the open folder from Finder: the Explorer updates by itself. **PASS (created and deleted from the shell)**
-9. Ctrl+`: a shell starts and typing echoes; the profile dropdown lists zsh and bash; Developer: Restart Pty Host works. **PARTLY: the shell and Restart Pty Host work; profile dropdown NOT RUN**
-10. Dock icon > Quit with an unsaved editor: the app asks to save. (If not, look for `applicationShouldTerminate` in the log.) **NOT RUN**
-11. Two windows: hide a view in one (e.g. the Outline); the other follows without a reload. **NOT RUN**
+9. Ctrl+`: a shell starts and typing echoes; the profile dropdown lists zsh and bash; Developer: Restart Pty Host works. **PASS**
+10. Dock icon > Quit with an unsaved editor: the app asks to save. (If not, look for `applicationShouldTerminate` in the log.) **PASS with `files.hotExit: off` (sent the quit event the Dock sends; the Dock menu itself can't be seen or clicked with screen control)**
+11. Two windows: hide a view in one (e.g. the Outline); the other follows without a reload. **PASS**
 12. `touch /tmp/x.txt && open 'tenacity://file/tmp/x.txt'`: a Yes/No warning appears before the file opens. **PASS (the warning was a detached system dialog; attached to the window 2026-12-26). `open` may start another registered copy of the app: use `open -a <app> <url>`**
-13. Editor right-click > Paste, and Command Palette > Paste, insert the clipboard. **NOT RUN**
+13. Editor right-click > Paste, and Command Palette > Paste, insert the clipboard. **PASS (WebKit's own "Reload" menu opened on top of ours in the Explorer; fixed 2026-12-26, W79)**
 
 ### A3. Extensions and tools (ROADMAP 4.6)
-1. `cd ~/tc/a && git init`. Remove the folder from Workspaces: Manage Workspace Trust, then `T ~/tc/a`: the trust prompt appears. After Trust: the Source Control view shows git, and in a `.ts` file hover and Go to Definition work (TypeScript). **PARTLY: trust prompt, git changes and Go to Definition work; hover not checked**
+1. `cd ~/tc/a && git init`. Remove the folder from Workspaces: Manage Workspace Trust, then `T ~/tc/a`: the trust prompt appears. After Trust: the Source Control view shows git, and in a `.ts` file hover and Go to Definition work (TypeScript). **PASS**
 2. Ctrl+` runs a shell and typing echoes. **PASS**
 3. Extensions view: search Open VSX (e.g. "prettier") and install one: it installs and shows as enabled. **PASS (Prettier 12.4.0: signature check "Success", installed, enabled and activated)**
 4. `T -g ~/tc/a/x.txt:2`: the cursor lands on line 2. **PASS**
 5. A `.py` file containing `x: int = "s"`: ty's type error shows in the editor and in Problems. **PASS**
-6. Right-click a folder in the Explorer > Open in External Terminal: Terminal.app opens there. **NOT RUN**
+6. Right-click a folder in the Explorer > Open in External Terminal: Terminal.app opens there. **PASS (with Cmd+Shift+C, "Open New External Terminal"; the Explorer entry shows only with `terminal.explorerKind` `external` or `both`)**
 7. With trust on, `T ~/tc/a/x.txt` (a file, no folder) opens the file. **PASS (with `open -a <app> <file>`, after the "untrusted files" prompt)**
 
 ### A4. Webviews (ROADMAP 5.2)
@@ -88,5 +91,5 @@ Setup: `cd ~/tc && uv init py && cd py && uv add pytest debugpy`. Add `test_x.py
 Use the `.dmg` HANDOFF names. Drag the app to /Applications. It isn't signed yet: if macOS blocks it, open it once, then System Settings > Privacy & Security > Open Anyway.
 1. The app opens with the Tenacity icon and name and opens a folder; git, TypeScript and Python work as in A3 and B1. **PASS (git was checked in an earlier build)**
 2. `open 'tenacity://file/tmp/x.txt'` reaches the app (the warning, then the file opens). **PASS (see A2.12)**
-3. Drop a file on the Dock icon: it opens in the app. **NOT RUN (needs Dock access, or the owner)**
+3. Drop a file on the Dock icon: it opens in the app. **PASS**
 4. On a second Mac without Node or Homebrew (if you have one): the app starts, and the terminal and extensions work. **OWNER: needs a second Mac**
