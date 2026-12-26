@@ -55,13 +55,13 @@ export function registerTesting(context: vscode.ExtensionContext, getInterpreter
 			for (const id of ids) {
 				const { file, classes, fn } = splitNodeId(id);
 				const fileUri = vscode.Uri.joinPath(f.uri, file);
-				let parent = add(undefined, `${f.uri.fsPath}\0${file}`, file, f.uri.fsPath, file, fileUri);
+				let parent = add(undefined, `${f.uri.fsPath}::${file}`, file, f.uri.fsPath, file, fileUri);
 				let nodeid = file;
 				for (const c of classes) {
 					nodeid += '::' + c;
-					parent = add(parent.children, `${f.uri.fsPath}\0${nodeid}`, c, f.uri.fsPath, nodeid, fileUri);
+					parent = add(parent.children, `${f.uri.fsPath}::${nodeid}`, c, f.uri.fsPath, nodeid, fileUri);
 				}
-				add(parent.children, `${f.uri.fsPath}\0${id}`, fn, f.uri.fsPath, id, fileUri);
+				add(parent.children, `${f.uri.fsPath}::${id}`, fn, f.uri.fsPath, id, fileUri);
 			}
 		}
 		ctrl.items.replace(roots);

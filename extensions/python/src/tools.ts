@@ -30,6 +30,15 @@ function uvPythonFind(cwd: string | undefined): Promise<string | undefined> {
 	return new Promise(resolve => execFile('uv', ['python', 'find'], { cwd, timeout: 5000 }, (err, stdout) => resolve(err ? undefined : stdout.trim() || undefined)));
 }
 
+/** Names of the venv folders directly in `root`. */
+function venvsIn(root: string): string[] {
+	try {
+		return fs.readdirSync(root).filter(name => fs.existsSync(path.join(root, name, 'pyvenv.cfg')));
+	} catch {
+		return [];
+	}
+}
+
 /** Interpreters worth offering: workspace venvs, `uv python find`, Homebrew, system. */
 // shortcut: no conda/pyenv discovery, add when asked (docs/PYTHON.md lists them).
 export async function discoverInterpreters(workspaceRoot: string | undefined): Promise<Interpreter[]> {
@@ -40,7 +49,7 @@ export async function discoverInterpreters(workspaceRoot: string | undefined): P
 		}
 	};
 	if (workspaceRoot) {
-		for (const venv of ['.venv', 'venv']) {
+		for (const venv of new Set(['.venv', 'venv', ...venvsIn(workspaceRoot)])) {
 			add(`${venv} (workspace)`, path.join(workspaceRoot, venv, 'bin', 'python'));
 		}
 	}

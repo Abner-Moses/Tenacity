@@ -30,10 +30,14 @@ test('findBinary: setting > tools dir > PATH > not found', () => {
 	fs.rmSync(root, { recursive: true });
 });
 
-test('discoverInterpreters finds a workspace .venv', async () => {
+test('discoverInterpreters finds .venv first, then other venvs of the workspace', async () => {
 	const root = fs.mkdtempSync(path.join(os.tmpdir(), 'pyws-'));
 	const py = exe(path.join(root, '.venv', 'bin'), 'python');
 	assert.strictEqual((await discoverInterpreters(root))[0].path, py);
+	const other = exe(path.join(root, '.a', 'bin'), 'python');
+	fs.writeFileSync(path.join(root, '.a', 'pyvenv.cfg'), '');
+	exe(path.join(root, 'notvenv', 'bin'), 'python');
+	assert.deepStrictEqual((await discoverInterpreters(root)).map(i => i.path).filter(p => p.startsWith(root)), [py, other]);
 	fs.rmSync(root, { recursive: true });
 });
 
