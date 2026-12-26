@@ -372,9 +372,6 @@ importers:
       '@vscode/gulp-vinyl-zip':
         specifier: ^2.7.0
         version: 2.7.0
-      '@webgpu/types':
-        specifier: ^0.1.66
-        version: 0.1.66
       buffer:
         specifier: ^5.7.1
         version: 5.7.1
@@ -2130,9 +2127,6 @@ packages:
 
   '@vscode/windows-registry@1.3.0':
     resolution: {integrity: sha512-HGzILM/WfT/iFQs58q5+sj7bn+MfYD2pvTwbd9U11Faup9G/ZVAdYNi/d5Mmw0NKKupEHOpiyx/Ld92NkiYTaw==}
-
-  '@webgpu/types@0.1.66':
-    resolution: {integrity: sha512-YA2hLrwLpDsRueNDXIMqN9NTzD6bCDkuXbOSe0heS+f8YE8usA6Gbv1prj81pzVHrbaAma7zObnIC+I6/sXJgA==}
 
   '@xterm/addon-clipboard@0.3.0-beta.335':
     resolution: {integrity: sha512-LVuJcdUTMxzT9oWj5IrAaVe33pveD04izzIM5g3ny4pgbz0Csffn6qVmZ5SnwfJ08fp/0wDxRwnpcsd7cTpZBA==}
@@ -5394,8 +5388,6 @@ snapshots:
       node-addon-api: 7.1.0
 
   '@vscode/windows-registry@1.3.0': {}
-
-  '@webgpu/types@0.1.66': {}
 
   '@xterm/addon-clipboard@0.3.0-beta.335(@xterm/xterm@6.1.0-beta.337)':
     dependencies:
