@@ -5,7 +5,6 @@
 
 import assert from 'assert';
 import { ensureNoDisposablesAreLeakedInTestSuite } from '../../../../base/test/common/utils.js';
-import { ArrayEdit, ArrayReplacement } from '../../../common/core/edits/arrayEdit.js';
 import { StringEdit, StringReplacement } from '../../../common/core/edits/stringEdit.js';
 import { OffsetRange } from '../../../common/core/ranges/offsetRange.js';
 import { Random } from './random.js';
@@ -209,44 +208,6 @@ suite('Edit', () => {
 			const result = ourEdit.rebaseSkipConflicting(baseEdit);
 			assert.strictEqual(result.replacements.length, 1);
 			assert.strictEqual(result.replacements[0].replaceRange.start, 100);
-		});
-	});
-
-	suite('ArrayEdit', () => {
-		test('basic', () => {
-			const arr = ['0', '1', '2', '3', '4', '5', '6', '7', '8', '9'];
-			const edit = ArrayEdit.replace(new OffsetRange(4, 6), ['x', 'y', 'z']);
-			const result = edit.apply(arr);
-			assert.deepStrictEqual(result, ['0', '1', '2', '3', 'x', 'y', 'z', '6', '7', '8', '9']);
-		});
-
-		suite('compose', () => {
-			for (let i = 0; i < 100; i++) {
-				test('case' + i, () => {
-					runTest(i);
-				});
-			}
-
-			function runTest(seed: number) {
-				const rng = Random.create(seed);
-
-				const s0 = 'abcde\nfghij\nklmno\npqrst\n';
-
-				const e1 = getRandomEdit(s0, rng.nextIntRange(1, 4), rng);
-				const s1 = e1.apply(s0);
-
-				const e2 = getRandomEdit(s1, rng.nextIntRange(1, 4), rng);
-
-				const ae1 = ArrayEdit.create(e1.replacements.map(r => new ArrayReplacement(r.replaceRange, [...r.newText])));
-				const ae2 = ArrayEdit.create(e2.replacements.map(r => new ArrayReplacement(r.replaceRange, [...r.newText])));
-				const as0 = [...s0];
-				const as1 = ae1.apply(as0);
-				const as2 = ae2.apply(as1);
-				const aCombinedEdits = ae1.compose(ae2);
-
-				const as2C = aCombinedEdits.apply(as0);
-				assert.deepStrictEqual(as2, as2C);
-			}
 		});
 	});
 

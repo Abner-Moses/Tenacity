@@ -324,8 +324,6 @@ src/vs/workbench/services/telemetry/test/node/commonProperties.test.ts
 # Remote, tunnels, networking, and authentication (11 files)
 src/vs/platform/github/common/githubTransport.ts
 src/vs/platform/request/node/requestService.ts
-src/vs/platform/tunnel/node/tunnelProxy.ts
-src/vs/platform/tunnel/test/node/tunnelProxy.test.ts
 src/vs/platform/webContentExtractor/electron-main/webPageLoader.ts
 src/vs/platform/webContentExtractor/test/electron-main/webPageLoader.test.ts
 src/vs/workbench/contrib/remote/browser/remoteStartEntry.ts

@@ -70,7 +70,6 @@ export const unicodeFilter = Object.freeze<string[]>([
 	'!src/vs/workbench/contrib/terminal/common/scripts/psreadline/**',
 
 	// Files with licences
-	'!src/vs/platform/endpoint/common/licenseAgreement.ts',
 ]);
 
 export const indentationFilter = Object.freeze<string[]>([
@@ -98,7 +97,6 @@ export const indentationFilter = Object.freeze<string[]>([
 	'!build/npm/patches/*.patch',
 	'!scripts/agent-host-protocol.patch',
 	'!product.overrides.json',
-	'!src/vs/platform/endpoint/common/licenseAgreement.ts',
 
 	// except specific folders
 	'!test/monaco/out/**',
