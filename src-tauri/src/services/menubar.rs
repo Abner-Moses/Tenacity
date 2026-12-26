@@ -11,7 +11,7 @@ use futures::future::{BoxFuture, FutureExt, ready};
 use serde_json::Value as Json;
 use tauri::menu::{CheckMenuItemBuilder, Menu, MenuItemBuilder, PredefinedMenuItem, Submenu};
 use tauri::{AppHandle, Manager, Wry};
-use vscode_ipc::{CallError, EventStream, ServerChannel, Value};
+use vscode_ipc::{CallError, ServerChannel, Value};
 
 /// Prefix of our menu item ids, so clicks on predefined items (About, Quit, ...) are ignored.
 const ID_PREFIX: &str = "cmd:";
@@ -279,10 +279,6 @@ impl ServerChannel for Channel {
 			_ => Err(CallError::message(format!("Call not found: {command}"))),
 		};
 		ready(result).boxed()
-	}
-
-	fn listen(&self, _ctx: &str, event: &str, _arg: Value) -> Result<EventStream, CallError> {
-		Err(CallError::message(format!("Event not found: {event}")))
 	}
 }
 

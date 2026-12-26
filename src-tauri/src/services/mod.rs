@@ -10,7 +10,6 @@ pub mod files;
 pub mod keyboard_layout;
 pub mod lifecycle;
 pub mod logger;
-pub mod webview;
 pub mod menubar;
 pub mod message_port;
 pub mod native_host;
@@ -22,11 +21,22 @@ pub mod shared_process;
 pub mod storage;
 pub mod update;
 pub mod url;
+pub mod webview;
 pub mod workspaces;
 
 use std::path::PathBuf;
 
 use vscode_ipc::CallError;
+
+/// Any error as a plain `Error` for the workbench.
+fn failed(e: impl std::fmt::Display) -> CallError {
+	CallError::message(e.to_string())
+}
+
+/// Runs blocking work off the main thread, which `vscode_message` runs on.
+async fn blocking<T: Send + 'static>(work: impl FnOnce() -> Result<T, CallError> + Send + 'static) -> Result<T, CallError> {
+	tauri::async_runtime::spawn_blocking(work).await.map_err(failed)?
+}
 
 /// The file system path of a `file:` `UriComponents`. The local window's URI transformer is the
 /// identity (upstream `DefaultURITransformer`), so `path` is the path.

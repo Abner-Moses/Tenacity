@@ -550,12 +550,7 @@ impl ServerChannel for Channel {
 			}
 			_ => {
 				let (command, handles, next_handle) = (command.to_owned(), self.handles.clone(), self.next_handle.clone());
-				async move {
-					tauri::async_runtime::spawn_blocking(move || run(&command, &args, &handles, &next_handle))
-						.await
-						.map_err(|e| CallError::message(e.to_string()))?
-				}
-				.boxed()
+				super::blocking(move || run(&command, &args, &handles, &next_handle)).boxed()
 			}
 		}
 	}

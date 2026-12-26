@@ -18,6 +18,8 @@ use tauri::{AppHandle, Manager, WebviewWindow, WindowEvent};
 use tauri_plugin_dialog::{DialogExt, FileDialogBuilder, MessageDialogButtons, MessageDialogKind, MessageDialogResult};
 use vscode_ipc::{CallError, EventStream, ServerChannel, Value};
 
+use super::failed;
+
 /// Every event of `INativeHostService`. The window-related ones fire from Tauri window events
 /// (`on_window_event`); the rest (power, display, OS) never fire yet.
 const EVENTS: &[&str] = &[
@@ -190,7 +192,7 @@ impl NativeHost {
 		if folders || extension.is_some() {
 			let folder = paths.into_iter().next().unwrap();
 			let reuse = options["forceNewWindow"].as_bool() != Some(true);
-			self.open_in(window.label(), folder, reuse).map_err(|e| CallError::message(e.to_string()))?;
+			self.open_in(window.label(), folder, reuse).map_err(failed)?;
 		} else {
 			self.app.state::<crate::ipc::Windows>().send_to(window.label(), &open_files_event(&paths));
 		}
@@ -222,10 +224,9 @@ impl NativeHost {
 	fn open_window(&self, window: &WebviewWindow, args: &[Json]) -> Result<(), CallError> {
 		// Upstream opens nothing for an empty `toOpen` list.
 		let Some(request) = open_request(args) else { return Ok(()) };
-		let err = |e: tauri::Error| CallError::message(e.to_string());
 		if request.workspaces.is_empty() && request.files.is_empty() {
 			if request.new_window {
-				crate::open_window(&self.app, None).map_err(err)?;
+				crate::open_window(&self.app, None).map_err(failed)?;
 			} else {
 				self.open_workspace(window.label(), None);
 			}
@@ -233,7 +234,7 @@ impl NativeHost {
 		// Folders already open are focused; the first other one may reuse this window, the rest open new ones.
 		let mut reuse = !request.new_window;
 		for folder in request.workspaces {
-			if !matches!(self.open_in(window.label(), folder, reuse).map_err(err)?, Open::Focus(_)) {
+			if !matches!(self.open_in(window.label(), folder, reuse).map_err(failed)?, Open::Focus(_)) {
 				reuse = false;
 			}
 		}
@@ -245,7 +246,6 @@ impl NativeHost {
 	}
 
 	fn handle(&self, command: &str, args: &[Json]) -> Result<Json, CallError> {
-		let err = |e: tauri::Error| CallError::message(e.to_string());
 		// `args[0]` is the window id (ProxyChannel context); method arguments start at 1.
 		let arg = |i: usize| args.get(i).cloned().unwrap_or(Json::Null);
 		let str_arg = |i: usize| arg(i).as_str().unwrap_or_default().to_owned();
@@ -259,22 +259,22 @@ impl NativeHost {
 			"getWindows" => Json::Array(open().map(|(id, w)| json!({ "id": id, "workspace": windows.folder(w.label()).and_then(|f| crate::window_config::workspace(&f)), "title": w.title().unwrap_or_default(), "dirty": false })).collect()),
 			"getActiveWindowId" => open().find(|(_, w)| w.is_focused().unwrap_or(false)).map_or(Json::Null, |(id, _)| json!(id)),
 			"openWindow" => none(self.open_window(&window()?, args)?),
-			"isFullScreen" => json!(window()?.is_fullscreen().map_err(err)?),
+			"isFullScreen" => json!(window()?.is_fullscreen().map_err(failed)?),
 			"toggleFullScreen" => {
 				let w = window()?;
-				w.set_fullscreen(!w.is_fullscreen().map_err(err)?).map_err(err)?;
+				w.set_fullscreen(!w.is_fullscreen().map_err(failed)?).map_err(failed)?;
 				Json::Null
 			}
-			"isMaximized" => json!(window()?.is_maximized().map_err(err)?),
-			"maximizeWindow" => none(window()?.maximize().map_err(err)?),
-			"unmaximizeWindow" => none(window()?.unmaximize().map_err(err)?),
-			"minimizeWindow" => none(window()?.minimize().map_err(err)?),
-			"focusWindow" | "moveWindowTop" => none(window()?.set_focus().map_err(err)?),
-			"isWindowAlwaysOnTop" => json!(window()?.is_always_on_top().map_err(err)?),
+			"isMaximized" => json!(window()?.is_maximized().map_err(failed)?),
+			"maximizeWindow" => none(window()?.maximize().map_err(failed)?),
+			"unmaximizeWindow" => none(window()?.unmaximize().map_err(failed)?),
+			"minimizeWindow" => none(window()?.minimize().map_err(failed)?),
+			"focusWindow" | "moveWindowTop" => none(window()?.set_focus().map_err(failed)?),
+			"isWindowAlwaysOnTop" => json!(window()?.is_always_on_top().map_err(failed)?),
 			"toggleWindowAlwaysOnTop" | "setWindowAlwaysOnTop" => {
 				let w = window()?;
-				let on = if command == "toggleWindowAlwaysOnTop" { !w.is_always_on_top().map_err(err)? } else { arg(1).as_bool().unwrap_or(false) };
-				w.set_always_on_top(on).map_err(err)?;
+				let on = if command == "toggleWindowAlwaysOnTop" { !w.is_always_on_top().map_err(failed)? } else { arg(1).as_bool().unwrap_or(false) };
+				w.set_always_on_top(on).map_err(failed)?;
 				self.fire("onDidChangeWindowAlwaysOnTop", json!({ "windowId": arg(0), "alwaysOnTop": on }));
 				Json::Null
 			}
@@ -283,19 +283,19 @@ impl NativeHost {
 					(Some(w), Some(h)) => Some(tauri::LogicalSize::new(w, h)),
 					_ => None,
 				};
-				none(window()?.set_min_size(size).map_err(err)?)
+				none(window()?.set_min_size(size).map_err(failed)?)
 			}
 			"getCursorScreenPoint" => {
 				let w = window()?;
-				let scale = w.scale_factor().map_err(err)?;
-				let p = w.cursor_position().map_err(err)?.to_logical::<f64>(scale);
-				let display = w.current_monitor().map_err(err)?.map(|m| {
+				let scale = w.scale_factor().map_err(failed)?;
+				let p = w.cursor_position().map_err(failed)?.to_logical::<f64>(scale);
+				let display = w.current_monitor().map_err(failed)?.map(|m| {
 					let (pos, size) = (m.position().to_logical::<f64>(scale), m.size().to_logical::<f64>(scale));
 					json!({ "x": pos.x, "y": pos.y, "width": size.width, "height": size.height })
 				});
 				json!({ "point": { "x": p.x, "y": p.y }, "display": display, "workArea": display })
 			}
-			"closeWindow" => none(window()?.close().map_err(err)?),
+			"closeWindow" => none(window()?.close().map_err(failed)?),
 			"reload" => {
 				let label = window()?.label().to_owned();
 				super::lifecycle::start(&self.app, super::lifecycle::Reason::Reload, Some(label.clone()), move |app| super::lifecycle::reload_window(app, &label));
@@ -352,7 +352,7 @@ impl NativeHost {
 			// shortcut: only diagnostics / issue reporting read these, and both are stripped.
 			"getOSStatistics" => json!({ "totalmem": 0, "freemem": 0, "loadavg": [0, 0, 0] }),
 			"getOSVirtualMachineHint" => json!(0),
-			"getOSColorScheme" => color_scheme(window()?.theme().map_err(err)?),
+			"getOSColorScheme" => color_scheme(window()?.theme().map_err(failed)?),
 			"isAdmin" | "isRunningUnderARM64Translation" | "isOnBatteryPower" | "isPowerSaveBlockerStarted" => json!(false),
 			"getSystemIdleState" => json!("unknown"),
 			"getSystemIdleTime" => json!(0),
@@ -380,7 +380,7 @@ impl NativeHost {
 			// Shell (macOS `open`)
 			// Like Electron's shell.openExternal, only a URL (with a scheme) opens; a parsed URL never starts with `-`.
 			"openExternal" => {
-				let url = tauri::Url::parse(&str_arg(1)).map_err(|e| CallError::message(e.to_string()))?;
+				let url = tauri::Url::parse(&str_arg(1)).map_err(failed)?;
 				json!(std::process::Command::new("open").arg("--").arg(url.as_str()).status().is_ok_and(|s| s.success()))
 			}
 			"showItemInFolder" => {
@@ -395,7 +395,7 @@ impl NativeHost {
 			// Clipboard: macOS pasteboard via pbcopy/pbpaste. shortcut: plain text only.
 			"readClipboardText" => json!(pbpaste()),
 			"writeClipboardText" => none(pbcopy(&str_arg(1))?),
-			"triggerPaste" => none(self.app.run_on_main_thread(trigger_paste).map_err(err)?),
+			"triggerPaste" => none(self.app.run_on_main_thread(trigger_paste).map_err(failed)?),
 			"readClipboardFindText" => json!(String::from_utf8_lossy(self.buffers.lock().unwrap().get(FIND).map_or(&[][..], |b| b))),
 			"writeClipboardFindText" => {
 				drop(self.buffers.lock().unwrap().insert(FIND.into(), str_arg(1).into_bytes()));
@@ -491,7 +491,7 @@ impl NativeHost {
 				let script = format!("mkdir -p /usr/local/bin && ln -sf '{}' '{}'", target.display(), source.display());
 				if run_as_admin(&script) { Ok(()) } else { Err(fail()) }
 			}
-			Err(e) => Err(CallError::message(e.to_string())),
+			Err(e) => Err(failed(e)),
 		}
 	}
 
@@ -507,7 +507,7 @@ impl NativeHost {
 				if run_as_admin(&format!("rm '{}'", source.display())) { Ok(()) } else { Err(fail()) }
 			}
 			Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(()),
-			Err(e) => Err(CallError::message(e.to_string())),
+			Err(e) => Err(failed(e)),
 			Ok(()) => Ok(()),
 		}
 	}
@@ -660,10 +660,7 @@ impl ServerChannel for Channel {
 			}
 			let args: Vec<Json> = items.into_iter().map(Value::into_json).collect();
 			// Window getters wait for the main thread, and `vscode_message` runs on it: stay off it.
-			tauri::async_runtime::spawn_blocking(move || host.handle(&command, &args))
-				.await
-				.map_err(|e| CallError::message(e.to_string()))?
-				.map(|json| if json.is_null() { Value::Undefined } else { Value::from_json(json) })
+			super::blocking(move || host.handle(&command, &args)).await.map(|json| if json.is_null() { Value::Undefined } else { Value::from_json(json) })
 		}
 		.boxed()
 	}
@@ -726,10 +723,9 @@ fn pbpaste() -> String {
 
 fn pbcopy(text: &str) -> Result<(), CallError> {
 	use std::io::Write;
-	let fail = |e: std::io::Error| CallError::message(e.to_string());
-	let mut child = std::process::Command::new("pbcopy").env("LANG", "en_US.UTF-8").stdin(std::process::Stdio::piped()).spawn().map_err(fail)?;
-	child.stdin.take().unwrap().write_all(text.as_bytes()).map_err(fail)?;
-	child.wait().map_err(fail)?;
+	let mut child = std::process::Command::new("pbcopy").env("LANG", "en_US.UTF-8").stdin(std::process::Stdio::piped()).spawn().map_err(failed)?;
+	child.stdin.take().unwrap().write_all(text.as_bytes()).map_err(failed)?;
+	child.wait().map_err(failed)?;
 	Ok(())
 }
 

@@ -111,12 +111,7 @@ impl ServerChannel for Channel {
 	fn call(&self, _ctx: &str, command: &str, arg: Value) -> BoxFuture<'static, Result<Value, CallError>> {
 		// shortcut: each call is its own spawn_blocking and the Mutex is not FIFO, so un-awaited calls (add then remove) may apply out of order; use one worker queue if the workbench ever relies on it.
 		let (inner, command) = (self.0.clone(), command.to_owned());
-		async move {
-			tauri::async_runtime::spawn_blocking(move || inner.handle(&command, arg.into_json()).map(Value::from_json))
-				.await
-				.map_err(|e| CallError::message(e.to_string()))?
-		}
-		.boxed()
+		super::blocking(move || inner.handle(&command, arg.into_json()).map(Value::from_json)).boxed()
 	}
 
 	fn listen(&self, _ctx: &str, event: &str, _arg: Value) -> Result<EventStream, CallError> {

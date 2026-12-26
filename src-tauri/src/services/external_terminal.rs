@@ -8,7 +8,7 @@ use std::process::Command;
 
 use futures::future::{BoxFuture, FutureExt};
 use serde_json::{Value as Json, json};
-use vscode_ipc::{CallError, EventStream, ServerChannel, Value};
+use vscode_ipc::{CallError, ServerChannel, Value};
 
 const DEFAULT_TERMINAL: &str = "Terminal.app";
 const TITLE: &str = "VS Code Console";
@@ -130,7 +130,7 @@ fn directory(path: &str) -> Result<PathBuf, CallError> {
 }
 
 fn run(mut cmd: Command, app: &str) -> Result<(), CallError> {
-	let out = cmd.output().map_err(|e| CallError::message(e.to_string()))?;
+	let out = cmd.output().map_err(super::failed)?;
 	if out.status.success() {
 		return Ok(());
 	}
@@ -148,18 +148,7 @@ impl ServerChannel for Channel {
 			Json::Array(a) => a,
 			other => vec![other],
 		};
-		async move {
-			// Spawning and waiting block; keep them off the main thread `vscode_message` runs on.
-			tauri::async_runtime::spawn_blocking(move || this.handle(&command, &args))
-				.await
-				.map_err(|e| CallError::message(e.to_string()))?
-				.map(|json| if json.is_null() { Value::Undefined } else { Value::from_json(json) })
-		}
-		.boxed()
-	}
-
-	fn listen(&self, _ctx: &str, event: &str, _arg: Value) -> Result<EventStream, CallError> {
-		Err(CallError::message(format!("Event not found: {event}")))
+		super::blocking(move || this.handle(&command, &args).map(|json| if json.is_null() { Value::Undefined } else { Value::from_json(json) })).boxed()
 	}
 }
 
