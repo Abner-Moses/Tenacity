@@ -1,8 +1,6 @@
 packages:
   - .eslint-plugin-local
   - .vscode/extensions/vscode-selfhost-import-aid
-  - .vscode/extensions/vscode-selfhost-test-provider
-  - .vscode/extensions/vscode-pr-pinger
   - extensions
   - extensions/configuration-editing
   - extensions/cpp
@@ -36,10 +34,7 @@ packages:
   - extensions/vscode-api-tests
   - extensions/vscode-colorize-perf-tests
   - extensions/vscode-colorize-tests
-  - scripts
   - test/componentFixtures/playwright
-  - test/integration/browser
-  - test/monaco
   - test/unit
 pnpmfile: .pnpmfile.mjs
 nodeLinker: isolated
