@@ -16,14 +16,10 @@ import minimatch from 'minimatch';
 import path from 'path';
 import type File from 'vinyl';
 import rename_ from 'gulp-rename';
-import plumber_ from 'gulp-plumber';
-import sourcemaps_ from 'gulp-sourcemaps';
 import jsonEditor_ from 'gulp-json-editor';
-import mergeJson_ from 'gulp-merge-json';
 import bom_ from 'gulp-bom';
 import buffer_ from 'gulp-buffer';
 import vinylZip_ from '@vscode/gulp-vinyl-zip';
-import sort_ from 'gulp-sort';
 import g from 'gulp';
 
 /**
@@ -56,14 +52,10 @@ function compileFilterPattern(pattern: string | readonly string[], options: mini
 
 export type { FileFunction } from 'gulp-filter';
 export const rename = rename_;
-export const plumber = plumber_;
-export const sourcemaps = sourcemaps_;
 export const jsonEditor = jsonEditor_;
-export const mergeJson = mergeJson_;
 export const bom = bom_;
 export const buffer = buffer_;
 export const vinylZip = vinylZip_;
-export const sort = sort_;
 
 export const gulp = {
 	// Import task, sequence and parallel from "../lib/task"!

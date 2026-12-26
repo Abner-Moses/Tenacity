@@ -116,72 +116,18 @@ function getNodeText(sourceFile: ts.SourceFile, node: { pos: number; end: number
 	return sourceFile.getFullText().substring(node.pos, node.end);
 }
 
-function hasModifier(modifiers: readonly ts.ModifierLike[] | undefined, kind: ts.SyntaxKind): boolean {
-	if (modifiers) {
-		for (let i = 0; i < modifiers.length; i++) {
-			const mod = modifiers[i];
-			if (mod.kind === kind) {
-				return true;
-			}
-		}
-	}
-	return false;
-}
-
-function isStatic(ts: typeof import('typescript'), member: ts.ClassElement | ts.TypeElement): boolean {
-	if (ts.canHaveModifiers(member)) {
-		return hasModifier(ts.getModifiers(member), ts.SyntaxKind.StaticKeyword);
-	}
-	return false;
-}
-
-function isDefaultExport(ts: typeof import('typescript'), declaration: ts.InterfaceDeclaration | ts.ClassDeclaration): boolean {
-	return (
-		hasModifier(declaration.modifiers, ts.SyntaxKind.DefaultKeyword)
-		&& hasModifier(declaration.modifiers, ts.SyntaxKind.ExportKeyword)
-	);
-}
-
-function getMassagedTopLevelDeclarationText(ts: typeof import('typescript'), sourceFile: ts.SourceFile, declaration: TSTopLevelDeclare, importName: string, usage: string[], enums: IEnumEntry[]): string {
+function getMassagedTopLevelDeclarationText(ts: typeof import('typescript'), sourceFile: ts.SourceFile, declaration: TSTopLevelDeclare, enums: IEnumEntry[]): string {
 	let result = getNodeText(sourceFile, declaration);
 	if (declaration.kind === ts.SyntaxKind.InterfaceDeclaration || declaration.kind === ts.SyntaxKind.ClassDeclaration) {
 		const interfaceDeclaration = declaration as ts.InterfaceDeclaration | ts.ClassDeclaration;
 
-		const staticTypeName = (
-			isDefaultExport(ts, interfaceDeclaration)
-				? `${importName}.default`
-				: `${importName}.${declaration.name!.text}`
-		);
-
-		let instanceTypeName = staticTypeName;
-		const typeParametersCnt = (interfaceDeclaration.typeParameters ? interfaceDeclaration.typeParameters.length : 0);
-		if (typeParametersCnt > 0) {
-			const arr: string[] = [];
-			for (let i = 0; i < typeParametersCnt; i++) {
-				arr.push('any');
-			}
-			instanceTypeName = `${instanceTypeName}<${arr.join(',')}>`;
-		}
-
 		const members: ts.NodeArray<ts.ClassElement | ts.TypeElement> = interfaceDeclaration.members;
-		members.forEach((member) => {
-			try {
-				const memberText = getNodeText(sourceFile, member);
-				if (memberText.indexOf('@internal') >= 0 || memberText.indexOf('private') >= 0) {
-					result = result.replace(memberText, '');
-				} else {
-					const memberName = (member.name as ts.Identifier | ts.StringLiteral).text;
-					const memberAccess = (memberName.indexOf('.') >= 0 ? `['${memberName}']` : `.${memberName}`);
-					if (isStatic(ts, member)) {
-						usage.push(`a = ${staticTypeName}${memberAccess};`);
-					} else {
-						usage.push(`a = (<${instanceTypeName}>b)${memberAccess};`);
-					}
-				}
-			} catch (err) {
-				// life..
+		for (const member of members) {
+			const memberText = getNodeText(sourceFile, member);
+			if (memberText.indexOf('@internal') >= 0 || memberText.indexOf('private') >= 0) {
+				result = result.replace(memberText, '');
 			}
-		});
+		}
 	}
 	result = result.replace(/export default /g, 'export ');
 	result = result.replace(/export declare /g, 'export ');
@@ -380,7 +326,6 @@ function createReplacer(data: string): (str: string) => string {
 
 interface ITempResult {
 	result: string;
-	usageContent: string;
 	enums: string;
 }
 
@@ -395,20 +340,7 @@ function generateDeclarationFile(ts: Typescript, recipe: string, sourceFileGette
 	const lines = recipe.split(endl);
 	const result: string[] = [];
 
-	let usageCounter = 0;
-	const usageImports: string[] = [];
-	const usage: string[] = [];
-
 	let failed = false;
-
-	usage.push(`var a: any;`);
-	usage.push(`var b: any;`);
-
-	const generateUsageImport = (moduleId: string) => {
-		const importName = 'm' + (++usageCounter);
-		usageImports.push(`import * as ${importName} from './${moduleId}';`);
-		return importName;
-	};
 
 	const enums: IEnumEntry[] = [];
 	let version: string | null = null;
@@ -435,8 +367,6 @@ function generateDeclarationFile(ts: Typescript, recipe: string, sourceFileGette
 				return;
 			}
 
-			const importName = generateUsageImport(moduleId);
-
 			const replacer = createReplacer(m1[2]);
 
 			const typeNames = m1[3].split(/,/);
@@ -452,7 +382,7 @@ function generateDeclarationFile(ts: Typescript, recipe: string, sourceFileGette
 					failed = true;
 					return;
 				}
-				result.push(replacer(getMassagedTopLevelDeclarationText(ts, sourceFile, declaration, importName, usage, enums)));
+				result.push(replacer(getMassagedTopLevelDeclarationText(ts, sourceFile, declaration, enums)));
 			});
 			return;
 		}
@@ -467,8 +397,6 @@ function generateDeclarationFile(ts: Typescript, recipe: string, sourceFileGette
 				failed = true;
 				return;
 			}
-
-			const importName = generateUsageImport(moduleId);
 
 			const replacer = createReplacer(m2[2]);
 
@@ -498,7 +426,7 @@ function generateDeclarationFile(ts: Typescript, recipe: string, sourceFileGette
 						}
 					}
 				}
-				result.push(replacer(getMassagedTopLevelDeclarationText(ts, sourceFile, declaration, importName, usage, enums)));
+				result.push(replacer(getMassagedTopLevelDeclarationText(ts, sourceFile, declaration, enums)));
 			});
 			return;
 		}
@@ -551,14 +479,12 @@ function generateDeclarationFile(ts: Typescript, recipe: string, sourceFileGette
 
 	return {
 		result: resultTxt,
-		usageContent: `${usageImports.join('\n')}\n\n${usage.join('\n')}`,
 		enums: resultEnums
 	};
 }
 
 export interface IMonacoDeclarationResult {
 	content: string;
-	usageContent: string;
 	enums: string;
 	filePath: string;
 	isTheSame: boolean;
@@ -572,7 +498,6 @@ function _run(ts: Typescript, sourceFileGetter: SourceFileGetter): IMonacoDeclar
 	}
 
 	const result = t.result;
-	const usageContent = t.usageContent;
 	const enums = t.enums;
 
 	const currentContent = fs.readFileSync(DECLARATION_PATH).toString();
@@ -582,7 +507,6 @@ function _run(ts: Typescript, sourceFileGetter: SourceFileGetter): IMonacoDeclar
 
 	return {
 		content: result,
-		usageContent: usageContent,
 		enums: enums,
 		filePath: DECLARATION_PATH,
 		isTheSame

@@ -19,7 +19,6 @@ import { getBootstrapEntryPointsForTarget, type BuildTarget } from '../lib/esbui
 import product from '../../product.json' with { type: 'json' };
 import packageJson from '../../package.json' with { type: 'json' };
 import { isWebExtension, type IScannedBuiltinExtension } from '../lib/extensions.ts';
-import { runBuildFast } from './build-fast.ts';
 import { copyFile, mapWithConcurrency, MAX_CONCURRENT_FILE_OPERATIONS, transpileFile } from './transpile.ts';
 import { copyResources } from './resources.ts';
 import { optimizeSvgFiles } from './svg.ts';
@@ -36,7 +35,7 @@ const commit = getVersion(REPO_ROOT);
 const quality = (product as { quality?: string }).quality;
 const version = (quality && quality !== 'stable') ? `${packageJson.version}-${quality}` : packageJson.version;
 
-// CLI: build-fast [--force] [--client-only] | transpile [--watch] | bundle [--minify] [--nls] [--out <dir>]
+// CLI: transpile [--watch] | bundle [--minify] [--nls] [--out <dir>]
 const command = process.argv[2];
 
 function getArgValue(name: string): string | undefined {
@@ -53,8 +52,6 @@ const options = {
 	nls: process.argv.includes('--nls'),
 	manglePrivates: process.argv.includes('--mangle-privates'),
 	excludeTests: process.argv.includes('--exclude-tests'),
-	force: process.argv.includes('--force'),
-	clientOnly: process.argv.includes('--client-only'),
 	out: getArgValue('--out'),
 	target: getArgValue('--target') ?? 'desktop', // 'desktop' | 'server' | 'server-web' | 'web'
 	sourceMapBaseUrl: getArgValue('--source-map-base-url'),
@@ -779,13 +776,8 @@ function printUsage(): void {
 	console.log(`Usage: npx tsx build/next/index.ts <command> [options]
 
 Commands:
-	build-fast         Incrementally build changed development outputs
 	transpile          Transpile TypeScript to JavaScript (single-file, fast)
 	bundle             Bundle entry points into optimized bundles
-
-Options for 'build-fast':
-	--force            Ignore incremental state and rebuild selected lanes
-	--client-only      Only refresh client output; skip extensions and Copilot
 
 Options for 'transpile':
 	--watch            Watch for changes and rebuild incrementally
@@ -801,9 +793,6 @@ Options for 'bundle':
 	--source-map-base-url <url>  Rewrite sourceMappingURL to CDN URL
 
 Examples:
-	npx tsx build/next/index.ts build-fast
-	npx tsx build/next/index.ts build-fast --client-only
-	npx tsx build/next/index.ts build-fast --force
 	npx tsx build/next/index.ts transpile
 	npx tsx build/next/index.ts transpile --watch
 	npx tsx build/next/index.ts transpile --out out-build
@@ -821,9 +810,6 @@ async function main(): Promise<void> {
 
 	try {
 		switch (command) {
-			case 'build-fast':
-				await runBuildFast(REPO_ROOT, options.force, options.clientOnly);
-				break;
 			case 'transpile':
 				if (options.watch) {
 					await watch();
