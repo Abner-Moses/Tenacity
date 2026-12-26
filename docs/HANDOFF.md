@@ -12,6 +12,8 @@ each). The plan itself lives in `docs/ROADMAP.md`; don't duplicate it here.
 - Current item: none. The GUI checks in `docs/HAND-CHECKS.md` are done; only the `OWNER` lines are left. No code is left half-done.
 - Skills to load first: `ponytail:ponytail`; `computer-use` (the checks); `superpowers:systematic-debugging` for anything that fails; `superpowers:verification-before-completion` before calling anything done. Screen control needs the owner's approval in a new chat: ask for "Tenacity" (`com.continuum.tenacity`), the renamed app.
 - Done this round:
+  - The launch no longer flashes white or blue (W81): checked frame by frame in a debug build, first and second launch.
+  - `bootstrapESM.test.ts` deleted: Electron only, and its `asar` import stopped the whole unit suite on a clean install.
   - Webviews render: Markdown preview and extension README checked in a copy of the built app (W78). To debug a webview, copy the .app to a scratch folder, remove the CSP line from its `pre/index.html`, and `fetch` log lines to a small server on `http://log.localhost:<port>`.
   - Cancel in 3-button dialogs: not reproduced. Two Cancel clicks kept the edit and left the file alone; Don't Save discarded the edit. No code changed.
   - Product renamed from Tenacity OSS to Tenacity, internal names included (DECISIONS 2026-12-26). Old data folders are left in place and unused.
@@ -23,7 +25,7 @@ each). The plan itself lives in `docs/ROADMAP.md`; don't duplicate it here.
   1. Owner: the `OWNER` lines in HAND-CHECKS, and turn on private vulnerability reporting (repository Settings > Security): `SECURITY.md` sends people there and it is off.
   2. The release list in `docs/PLAN.md` "Before a release".
 - Small things seen, not looked into: `out/cli.js` can't find `cliProcessMain.js` in the unbundled app (`src/vs/code/node/cli.ts` line 122-131 picks the bundled path unless `VSCODE_DEV` is set), so CLI commands such as `--install-extension` fail there; the log line `Unexpected response MIME type. Expected 'application/wasm'` (highlighting works); the Welcome page still shows "Connect to…"; the Extensions view says "Marketplace"; `vscode:disconnect` is logged as an unported channel on reload.
-- Gate results (2026-12-26, all fixes in): typecheck 0; layers OK; compile OK; test-node 10,280 / 0 (run with `--workers 4`, which takes seconds); Python extension tests 13 / 0; cargo test 122 + 16 / 0; clippy 0 warnings; the .app and .dmg build. CI on `c824fe50`: the `rust` and `dmg` jobs pass (run 51947170763).
+- Gate results (2026-12-26, all fixes in): typecheck 0; layers OK; compile OK; test-node 10,288 / 0 (run with `--workers 4`, which takes seconds); Python extension tests 13 / 0; cargo test 122 + 16 / 0; clippy 0 warnings; the .app and .dmg build. CI on `c824fe50`: the `rust` and `dmg` jobs pass (run 51947170763).
 - Known and accepted:
   - `pnpm audit`: 2 high in `domutils` (through `node-html-parser`). Not reachable: it passes its own adapter to `css-select`, and the fixed version is an ES-module major.
   - `capabilities/workbench.json` still grants `core:default`; try dropping it with a check of the app.

@@ -122,5 +122,7 @@ The app isn't signed or notarized yet. CI builds the `.dmg` when the macOS workf
 - **RPC integers are 32-bit**, encoded as upstream does it (a negative number takes 5 bytes). Tests pin the exact bytes.
 - **The debug user data folder's name is in two places**, `src-tauri/src/window_config.rs` and
   `src/vs/platform/environment/node/userDataPath.ts`. Keep them the same.
+- **`target/` only grows.** Cargo never deletes old builds, and each worktree has its own. `cargo clean --profile dev` frees
+  the space and keeps the packaged app; remove a worktree once its branch is merged.
 - **A new git worktree needs its own `pnpm install`.** `build/` and many extensions have their own `node_modules`.
 - **"Could not resolve host"** from `cargo` or `pnpm` is a passing DNS problem: try again.

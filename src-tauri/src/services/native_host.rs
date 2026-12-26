@@ -325,12 +325,16 @@ impl NativeHost {
 				Json::Null
 			}
 			// shortcut: no-ops until the feature behind them is ported (custom title bar controls,
-			// macOS proxy icon / edited dot, splash cache, background throttling).
+			// macOS proxy icon / edited dot, background throttling).
 			"notifyReady" => {
 				self.app.state::<super::lifecycle::Lifecycle>().set_ready(window()?.label(), true);
 				Json::Null
 			}
-			"setDocumentEdited" | "updateWindowControls" | "setRepresentedFilename" | "saveWindowSplash" | "setBackgroundThrottling" => Json::Null,
+			"setDocumentEdited" | "updateWindowControls" | "setRepresentedFilename" | "setBackgroundThrottling" => Json::Null,
+			"saveWindowSplash" => {
+				self.app.state::<crate::window_config::Main>().save_background(arg(1)["colorInfo"]["background"].as_str().unwrap_or_default());
+				Json::Null
+			}
 
 			// shortcut: macOS only, WKWebView always composites on the GPU.
 			"isGPUCompositingEnabled" => json!(true),

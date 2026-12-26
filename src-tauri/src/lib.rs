@@ -32,7 +32,7 @@ fn app_root() -> PathBuf {
 }
 
 /// What `window.vscode.process` reports before the window config arrives.
-fn boot_info(app_root: &std::path::Path) -> serde_json::Value {
+fn boot_info(app_root: &std::path::Path, tauri::window::Color(r, g, b, _): tauri::window::Color) -> serde_json::Value {
 	serde_json::json!({
 		"platform": "darwin", // shortcut: macOS only, map the other OS names when Windows starts
 		"arch": node_arch(),
@@ -44,6 +44,8 @@ fn boot_info(app_root: &std::path::Path) -> serde_json::Value {
 		"versions": { "tenacity": env!("CARGO_PKG_VERSION") },
 		// Tenacity-only: lets the preload forward renderer errors to stderr in debug builds (W28).
 		"dev": window_config::DEV,
+		// Tenacity-only: the page's color until the workbench draws.
+		"background": format!("rgb({r}, {g}, {b})"),
 	})
 }
 
@@ -69,7 +71,8 @@ pub fn open_window_with(app: &AppHandle, folder: Option<PathBuf>, files: Vec<ser
 	let webview_port = main.webview.0;
 	let pages = main.pages();
 	let url = format!("vscode-file://vscode-app{}", main.workbench_html().display()).parse().map_err(tauri::Error::InvalidUrl)?;
-	let preload = PRELOAD.replace("__TENACITY_BOOT__", &boot_info(&main.app_root).to_string());
+	let background = main.background();
+	let preload = PRELOAD.replace("__TENACITY_BOOT__", &boot_info(&main.app_root, background).to_string());
 	let (handle, l) = (app.clone(), label.clone());
 	// Runs inline when already on the main thread (setup), else queued on the event loop.
 	let queued = app.run_on_main_thread(move || {
@@ -77,6 +80,7 @@ pub fn open_window_with(app: &AppHandle, folder: Option<PathBuf>, files: Vec<ser
 			.title("Tenacity")
 			.inner_size(1200.0, 800.0)
 			.min_inner_size(400.0, 270.0)
+			.background_color(background)
 			.initialization_script(&preload)
 			// Upstream app.ts `will-navigate` / `setWindowOpenHandler`: the window never leaves the workbench,
 			// so no other page gets the preload (and with it the environment).

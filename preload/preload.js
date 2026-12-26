@@ -11,6 +11,9 @@
 	const boot = __TENACITY_BOOT__;
 	const { invoke, Channel } = window.__TAURI__.core;
 
+	// WebKit paints an unstyled page white until the workbench draws.
+	document.documentElement.style.backgroundColor = boot.background;
+
 	// Debug builds: copy renderer errors to the terminal (`[renderer]` lines on stderr), because the
 	// WKWebView console is only visible in Safari's Web Inspector (docs/WORKAROUNDS.md W28).
 	if (boot.dev) {
