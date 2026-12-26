@@ -325,28 +325,6 @@
 			}
 		},
 		{
-			"label": "Component Explorer Server",
-			"type": "shell",
-			"command": "pnpm exec component-explorer serve -p ./test/componentFixtures/component-explorer.json -vv --kill-if-running",
-			"isBackground": true,
-			"inAgents": true,
-			"problemMatcher": {
-				"owner": "component-explorer",
-				"fileLocation": "absolute",
-				"pattern": {
-					"regexp": "^\\s*at\\s+(.+?):(\\d+):(\\d+)\\s*$",
-					"file": 1,
-					"line": 2,
-					"column": 3
-				},
-				"background": {
-					"activeOnStart": false,
-					"beginsPattern": ".*Setting up sessions.*",
-					"endsPattern": "  current: (?<componentExplorerUrl>.*) \\(current\\)"
-				}
-			}
-		},
-		{
 			"label": "Install & Watch",
 			"type": "shell",
 			"command": "pnpm install && pnpm run watch-transpile",
@@ -356,29 +334,6 @@
 			"presentation": {
 				"focus": false,
 				"reveal": "never"
-			}
-		},
-		{
-			"label": "Serve Out (rspack)",
-			"type": "shell",
-			"command": "pnpm run serve-out-rspack",
-			"isBackground": true,
-			"problemMatcher": {
-				"owner": "rspack",
-				"fileLocation": "absolute",
-				"pattern": {
-					"regexp": "^(.+?):(\\d+):(\\d+):\\s+(error|warning)\\s+(.*)$",
-					"file": 1,
-					"line": 2,
-					"column": 3,
-					"severity": 4,
-					"message": 5
-				},
-				"background": {
-					"activeOnStart": true,
-					"beginsPattern": ".*compiling.*",
-					"endsPattern": ".*compiled.*successfully.*"
-				}
 			}
 		}
 	]
