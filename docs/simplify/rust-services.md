@@ -154,5 +154,5 @@ Check: `cargo test -p tenacity`.
 ### Bugs seen on the way (not fixed)
 
 - `src-tauri/src/services/external_terminal.rs:14`: the window title is still "VS Code Console".
-- `src-tauri/src/services/native_host.rs:465`: the first line of the comment on `relaunch` describes
+- `src-tauri/src/services/native_host.rs:438`: the first line of the comment on `relaunch` describes
   `shell_command_target`, further down.

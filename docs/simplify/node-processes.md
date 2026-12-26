@@ -36,7 +36,7 @@ stranger's process after a pid is reused. Keep them.
 - **Check:** `pnpm run test-node`, then `ELECTRON_RUN_AS_NODE=1` in front of the app's start command: the Extensions
   view and a terminal must work.
 
-### NODE-2: The VS Code command line program, which we don't ship
+### NODE-2: The VS Code command line program, which we don't ship (owner decision)
 
 `src/cli.ts`, `src/bootstrap-cli.ts`, `src/vs/code/node/cli.ts` (585 lines), `src/vs/code/node/cliArgs.ts`,
 `src/vs/code/node/cliProcessMain.ts` (290), `src/vs/platform/environment/node/stdin.ts`, `wait.ts`,
@@ -50,9 +50,11 @@ stranger's process after a pid is reused. Keep them.
   The files only import each other.
 - **Simpler:** delete them, their tests (`src/vs/code/test/node/cliArgs.test.ts`) and the entry
   `vs/code/node/cliProcessMain` in `build/next/index.ts:109`.
+- **Owner decision needed:** this is the only implementation of `--install-extension`. Our command does not reach it
+  today, so users lose nothing, but deleting it means giving that option up or writing it again. If it is wanted, the
+  other way is to connect the script to `cliProcessMain.ts` and delete only `cli.ts` and its helpers.
 - **Callers and risk:** `terminalEncoding.ts` is also used by one encoding test, and `src/vs/platform/state` has its own
-  tests; delete those parts too. If `tenacity --install-extension` is wanted later, `cliProcessMain.ts` is the file to
-  bring back from git.
+  tests; delete those parts too.
 - **Worth it although inherited?** Yes. Deleted files merge easily: upstream changes to them are just dropped.
 - **Check:** `pnpm run typecheck-client`, `pnpm run test-node`.
 
