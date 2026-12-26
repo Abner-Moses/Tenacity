@@ -235,8 +235,6 @@ export default [
 			'src/vs/base/common/observableInternal/logging/debugger/devToolsLogger.ts',
 			'src/vs/base/test/common/snapshot.ts',
 			'src/vs/base/test/common/timeTravelScheduler.ts',
-			'src/vs/editor/browser/gpu/gpuUtils.ts',
-			'src/vs/editor/browser/gpu/taskQueue.ts',
 			'src/vs/editor/browser/view.ts',
 			'src/vs/editor/browser/widget/diffEditor/diffEditorWidget.ts',
 			'src/vs/editor/browser/widget/diffEditor/utils.ts',

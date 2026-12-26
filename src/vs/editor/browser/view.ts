@@ -9,7 +9,7 @@ import { IMouseWheelEvent } from '../../base/browser/mouseEvent.js';
 import { inputLatency } from '../../base/browser/performance.js';
 import { CodeWindow } from '../../base/browser/window.js';
 import { BugIndicatingError, onUnexpectedError } from '../../base/common/errors.js';
-import { Disposable, DisposableStore, IDisposable, toDisposable } from '../../base/common/lifecycle.js';
+import { Disposable, DisposableStore, IDisposable } from '../../base/common/lifecycle.js';
 import { IPointerHandlerHelper } from './controller/mouseHandler.js';
 import { PointerHandlerLastRenderData } from './controller/mouseTarget.js';
 import { PointerHandler } from './controller/pointerHandler.js';
@@ -48,7 +48,6 @@ import { EditorOption } from '../common/config/editorOptions.js';
 import { Position } from '../common/core/position.js';
 import { Range } from '../common/core/range.js';
 import { Selection } from '../common/core/selection.js';
-import { CursorChangeReason } from '../common/cursorEvents.js';
 import { ScrollType } from '../common/editorCommon.js';
 import { GlyphMarginLane, IGlyphMarginLanesModel } from '../common/model.js';
 import { ViewEventHandler } from '../common/viewEventHandler.js';
@@ -58,14 +57,10 @@ import { IViewModel } from '../common/viewModel.js';
 import { ViewContext } from '../common/viewModel/viewContext.js';
 import { IInstantiationService } from '../../platform/instantiation/common/instantiation.js';
 import { IColorTheme, getThemeTypeSelector } from '../../platform/theme/common/themeService.js';
-import { ViewGpuContext } from './gpu/viewGpuContext.js';
-import { ViewLinesGpu } from './viewParts/viewLinesGpu/viewLinesGpu.js';
 import { AbstractEditContext } from './controller/editContext/editContext.js';
 import { IClipboardCopyEvent, IClipboardPasteEvent } from './controller/editContext/clipboardUtils.js';
 import { IVisibleRangeProvider, TextAreaEditContext } from './controller/editContext/textArea/textAreaEditContext.js';
 import { NativeEditContext } from './controller/editContext/native/nativeEditContext.js';
-import { RulersGpu } from './viewParts/rulersGpu/rulersGpu.js';
-import { GpuMarkOverlay } from './viewParts/gpuMark/gpuMark.js';
 import { AccessibilitySupport } from '../../platform/accessibility/common/accessibility.js';
 import { Event, Emitter } from '../../base/common/event.js';
 import { IUserInteractionService } from '../../platform/userInteraction/browser/userInteractionService.js';
@@ -92,12 +87,10 @@ export class View extends ViewEventHandler {
 
 	private readonly _scrollbar: EditorScrollbar;
 	private readonly _context: ViewContext;
-	private _viewGpuContext?: ViewGpuContext;
 	private _selections: Selection[];
 
 	// The view lines
 	private readonly _viewLines: ViewLines;
-	private _viewLinesGpu?: ViewLinesGpu;
 
 	// These are parts, but we must do some API related calls on them, so we keep a reference
 	private readonly _viewZones: ViewZones;
@@ -108,18 +101,6 @@ export class View extends ViewEventHandler {
 	private _viewCursors!: ViewCursors;
 	private readonly _viewParts: ViewPart[];
 	private readonly _viewController: ViewController;
-
-	/**
-	 * The parts that depend on `editor.experimentalGpuAcceleration`: the GPU
-	 * renderer and the view parts that paint the text and what is drawn with it.
-	 * The view replaces them when the option changes, and keeps everything else,
-	 * such as view zones and widgets.
-	 */
-	private readonly _renderer = new DisposableStore();
-	private _rendererParts: ViewPart[] = [];
-	/** The renderer's view parts and everything else in it that handles view events. */
-	private _rendererEventHandlers: ViewEventHandler[] = [];
-	private _rendererChanged = false;
 
 	private _editContextEnabled: boolean;
 	private _accessibilitySupport: AccessibilitySupport;
@@ -257,19 +238,8 @@ export class View extends ViewEventHandler {
 		this._pointerHandler = this._register(new PointerHandler(this._context, this._viewController, this._createPointerHandlerHelper(this._margin.getDomNode().domNode)));
 	}
 
-	/**
-	 * Create the parts that depend on `editor.experimentalGpuAcceleration` (see
-	 * {@link _renderer}), and mount their DOM nodes where a new view has them.
-	 */
+	/** Create the parts that paint the text and what is drawn with it, and mount their DOM nodes. */
 	private _createRenderer(): void {
-		const gpuAcceleration = this._context.configuration.options.get(EditorOption.experimentalGpuAcceleration);
-		this._viewGpuContext = undefined;
-		this._viewLinesGpu = undefined;
-		if (gpuAcceleration === 'on') {
-			this._viewGpuContext = this._renderer.add(this._instantiationService.createInstance(ViewGpuContext, this._context));
-			this._viewLinesGpu = this._renderer.add(this._instantiationService.createInstance(ViewLinesGpu, this._context, this._viewGpuContext));
-		}
-		this._viewLines.setViewGpuContext(this._viewGpuContext);
 		// Decorations overview ruler
 		const decorationsOverviewRuler = new DecorationsOverviewRuler(this._context);
 
@@ -292,9 +262,6 @@ export class View extends ViewEventHandler {
 		marginOverlays.push(new MarginViewLineDecorationsOverlay(this._context));
 		marginOverlays.push(new LinesDecorationsOverlay(this._context));
 		marginOverlays.push(new LineNumbersOverlay(this._context));
-		if (this._viewGpuContext) {
-			marginOverlays.push(new GpuMarkOverlay(this._context, this._viewGpuContext));
-		}
 		const marginViewOverlays = new MarginViewOverlays(this._context);
 		for (const overlay of marginOverlays) {
 			marginViewOverlays.addDynamicOverlay(overlay);
@@ -302,74 +269,31 @@ export class View extends ViewEventHandler {
 
 		this._viewCursors = new ViewCursors(this._context);
 
-		const rulers = this._viewGpuContext
-			? new RulersGpu(this._context, this._viewGpuContext)
-			: new Rulers(this._context);
+		const rulers = new Rulers(this._context);
 
 		const blockOutline = new BlockDecorations(this._context);
 
 		const minimap = new Minimap(this._context);
 
-		this._rendererParts = [decorationsOverviewRuler, scrollDecoration, contentViewOverlays, marginViewOverlays, this._viewCursors, rulers, blockOutline, minimap];
-		this._viewParts.push(...this._rendererParts);
-		this._rendererEventHandlers = [...this._rendererParts, ...contentOverlays, ...marginOverlays];
-		if (this._viewLinesGpu) {
-			this._rendererEventHandlers.push(this._viewLinesGpu);
-		}
+		this._viewParts.push(decorationsOverviewRuler, scrollDecoration, contentViewOverlays, marginViewOverlays, this._viewCursors, rulers, blockOutline, minimap);
 
-		// -------------- Wire dom nodes up, among those that stay
+		// -------------- Wire dom nodes up, among those already there
 
 		const overviewRulerData = this._scrollbar.getOverviewRulerLayoutInfo();
-		this._mountRendererNode(overviewRulerData.parent, decorationsOverviewRuler.getDomNode(), overviewRulerData.insertBefore);
+		overviewRulerData.parent.insertBefore(decorationsOverviewRuler.getDomNode(), overviewRulerData.insertBefore);
 
 		const linesContent = this._linesContent.domNode;
-		this._mountRendererNode(linesContent, contentViewOverlays.getDomNode().domNode, this._viewZones.domNode.domNode);
-		if ('domNode' in rulers) {
-			this._mountRendererNode(linesContent, rulers.domNode.domNode, this._viewZones.domNode.domNode);
-		}
-		this._mountRendererNode(linesContent, this._viewCursors.getDomNode().domNode, this._contentWidgets.domNode.domNode.nextSibling);
+		linesContent.insertBefore(contentViewOverlays.getDomNode().domNode, this._viewZones.domNode.domNode);
+		linesContent.insertBefore(rulers.domNode.domNode, this._viewZones.domNode.domNode);
+		linesContent.insertBefore(this._viewCursors.getDomNode().domNode, this._contentWidgets.domNode.domNode.nextSibling);
 
-		this._mountRendererNode(this._margin.getDomNode().domNode, marginViewOverlays.getDomNode().domNode, this._glyphMarginWidgets.domNode.domNode);
+		this._margin.getDomNode().domNode.insertBefore(marginViewOverlays.getDomNode().domNode, this._glyphMarginWidgets.domNode.domNode);
 
 		const overflowGuard = this._overflowGuardContainer.domNode;
 		const overlayWidgets = this._overlayWidgets.getDomNode().domNode;
-		if (this._viewGpuContext) {
-			this._mountRendererNode(overflowGuard, this._viewGpuContext.canvas.domNode, overlayWidgets);
-		}
-		this._mountRendererNode(overflowGuard, scrollDecoration.getDomNode().domNode, overlayWidgets);
-		this._mountRendererNode(overflowGuard, blockOutline.domNode.domNode, overlayWidgets.nextSibling);
-		this._mountRendererNode(overflowGuard, minimap.getDomNode().domNode, overlayWidgets.nextSibling);
-	}
-
-	/** Insert a node of the renderer into `parent`; it is removed with the renderer. */
-	private _mountRendererNode(parent: HTMLElement, node: HTMLElement, before: Node | null): void {
-		parent.insertBefore(node, before);
-		this._renderer.add(toDisposable(() => node.remove()));
-	}
-
-	/**
-	 * Replace the renderer after `editor.experimentalGpuAcceleration` changed.
-	 * This runs before a render rather than while handling the change: parts
-	 * disposed while view events are dispatched would still receive them.
-	 */
-	private _replaceRenderer(): void {
-		for (const part of this._rendererParts) {
-			this._viewParts.splice(this._viewParts.indexOf(part), 1);
-			part.dispose();
-		}
-		this._renderer.clear();
-		this._createRenderer();
-
-		// The new parts learn the selections and focus, which the replaced ones learned from events.
-		const cursorStates = this._context.viewModel.getCursorStates();
-		const events: viewEvents.ViewEvent[] = [
-			new viewEvents.ViewCursorStateChangedEvent(cursorStates.map(state => state.viewState.selection), cursorStates.map(state => state.modelState.selection), CursorChangeReason.NotSet),
-			new viewEvents.ViewFocusChangedEvent(this._editContext.isFocused()),
-		];
-		for (const handler of this._rendererEventHandlers) {
-			handler.handleEvents(events);
-		}
-		this.domNode.setClassName(this._getEditorClassName());
+		overflowGuard.insertBefore(scrollDecoration.getDomNode().domNode, overlayWidgets);
+		overflowGuard.insertBefore(blockOutline.domNode.domNode, overlayWidgets.nextSibling);
+		overflowGuard.insertBefore(minimap.getDomNode().domNode, overlayWidgets.nextSibling);
 	}
 
 	private _instantiateEditContext(): AbstractEditContext {
@@ -445,16 +369,11 @@ export class View extends ViewEventHandler {
 	}
 
 	private _createPointerHandlerHelper(marginDomNode: HTMLElement): IPointerHandlerHelper {
-		// Read when hit testing: the renderer can change.
-		const getViewLineHitTestProvider = () => this._viewLinesGpu;
 		return {
 			viewDomNode: this.domNode.domNode,
 			marginDomNode,
 			linesContentDomNode: this._linesContent.domNode,
 			viewLinesDomNode: this._viewLines.getDomNode().domNode,
-			get viewLineHitTestProvider() {
-				return getViewLineHitTestProvider();
-			},
 
 			focusTextArea: () => {
 				this.focus();
@@ -486,17 +405,11 @@ export class View extends ViewEventHandler {
 			visibleRangeForPosition: (lineNumber: number, column: number) => {
 				this._flushAccumulatedAndRenderNow();
 				const position = new Position(lineNumber, column);
-				return this._viewLines.visibleRangeForPosition(position) ?? this._viewLinesGpu?.visibleRangeForPosition(position) ?? null;
+				return this._viewLines.visibleRangeForPosition(position);
 			},
 
 			getLineWidth: (lineNumber: number) => {
 				this._flushAccumulatedAndRenderNow();
-				if (this._viewLinesGpu) {
-					const result = this._viewLinesGpu.getLineWidth(lineNumber);
-					if (result !== undefined) {
-						return result;
-					}
-				}
 				return this._viewLines.getLineWidth(lineNumber);
 			}
 		};
@@ -544,9 +457,6 @@ export class View extends ViewEventHandler {
 		this.domNode.setClassName(this._getEditorClassName());
 		this._updateEditContext();
 		this._applyLayout();
-		if (e.hasChanged(EditorOption.experimentalGpuAcceleration)) {
-			this._rendererChanged = true;
-		}
 		return false;
 	}
 	public override onCursorStateChanged(e: viewEvents.ViewCursorStateChangedEvent): boolean {
@@ -584,7 +494,6 @@ export class View extends ViewEventHandler {
 		this._overlayWidgets.overflowingOverlayWidgetsDomNode.domNode.remove();
 
 		this._context.removeEventHandler(this);
-		this._renderer.dispose();
 
 		this._viewLines.dispose();
 
@@ -669,10 +578,6 @@ export class View extends ViewEventHandler {
 	private _createCoordinatedRendering() {
 		return {
 			prepareRenderText: () => {
-				if (this._rendererChanged) {
-					this._rendererChanged = false;
-					this._replaceRenderer();
-				}
 				if (this._shouldRecomputeGlyphMarginLanes) {
 					this._shouldRecomputeGlyphMarginLanes = false;
 					const model = this._computeGlyphMarginLanes();
@@ -716,15 +621,10 @@ export class View extends ViewEventHandler {
 					this._viewLines.onDidRender();
 				}
 
-				if (this._viewLinesGpu?.shouldRender()) {
-					this._viewLinesGpu.renderText(viewportData);
-					this._viewLinesGpu.onDidRender();
-				}
-
 				// Rendering of viewLines might cause scroll events to occur, so collect view parts to render again
 				const viewPartsToRender = this._getViewPartsToRender();
 
-				return [viewPartsToRender, new RenderingContext(this._context.viewLayout, viewportData, this._viewLines, this._viewLinesGpu)];
+				return [viewPartsToRender, new RenderingContext(this._context.viewLayout, viewportData, this._viewLines)];
 			},
 			prepareRender: (viewPartsToRender: ViewPart[], ctx: RenderingContext) => {
 				for (const viewPart of viewPartsToRender) {

@@ -11,7 +11,6 @@
 		"skipLibCheck": true,
 		"outDir": "../out/vs",
 		"types": [
-			"@webgpu/types",
 			"mocha",
 			"semver",
 			"sinon",

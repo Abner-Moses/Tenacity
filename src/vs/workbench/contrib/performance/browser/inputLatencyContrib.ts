@@ -57,14 +57,12 @@ export class InputLatencyContrib extends Disposable implements IWorkbenchContrib
 			render: InputLatencyStatisticFragment;
 			total: InputLatencyStatisticFragment;
 			sampleCount: { classification: 'SystemMetaData'; purpose: 'PerformanceAndHealth'; comment: 'The number of samples measured.' };
-			gpuAcceleration: { classification: 'SystemMetaData'; purpose: 'PerformanceAndHealth'; comment: 'Whether GPU acceleration was enabled at the time the event was reported.' };
 			usedJSHeapSize: { classification: 'SystemMetaData'; purpose: 'PerformanceAndHealth'; comment: 'The JS heap size in bytes at the time of reporting, or -1 if unavailable.' };
 			jsHeapSizeLimit: { classification: 'SystemMetaData'; purpose: 'PerformanceAndHealth'; comment: 'The JS heap size limit in bytes, or -1 if unavailable.' };
 			jsHeapUsagePercentage: { classification: 'SystemMetaData'; purpose: 'PerformanceAndHealth'; comment: 'The JS heap usage as a percentage (0-100), or -1 if unavailable.' };
 		};
 
 		type PerformanceInputLatencyEvent = inputLatency.IInputLatencyMeasurements & {
-			gpuAcceleration: boolean;
 			usedJSHeapSize: number;
 			jsHeapSizeLimit: number;
 			jsHeapUsagePercentage: number;
@@ -83,7 +81,6 @@ export class InputLatencyContrib extends Disposable implements IWorkbenchContrib
 			render: measurements.render,
 			total: measurements.total,
 			sampleCount: measurements.sampleCount,
-			gpuAcceleration: this._configurationService.getValue('editor.experimentalGpuAcceleration') === 'on',
 			usedJSHeapSize,
 			jsHeapSizeLimit,
 			jsHeapUsagePercentage,

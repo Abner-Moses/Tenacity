@@ -25,17 +25,11 @@ import { TopBottomDragScrolling, LeftRightDragScrolling } from './dragScrolling.
 import { TextDirection } from '../../common/model.js';
 import { MOUSE_CURSOR_TEXT_CSS_CLASS_NAME } from '../../../base/browser/ui/mouseCursor/mouseCursor.js';
 
-export interface IViewLineHitTestProvider {
-	getLineWidth(lineNumber: number): number | undefined;
-	getPositionAtCoordinate(lineNumber: number, mouseContentHorizontalOffset: number): Position | undefined;
-}
-
 export interface IPointerHandlerHelper {
 	viewDomNode: HTMLElement;
 	marginDomNode: HTMLElement;
 	linesContentDomNode: HTMLElement;
 	viewLinesDomNode: HTMLElement;
-	viewLineHitTestProvider: IViewLineHitTestProvider | undefined;
 
 	focusTextArea(): void;
 	dispatchTextAreaEvent(event: CustomEvent): void;
