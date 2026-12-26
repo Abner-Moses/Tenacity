@@ -19,10 +19,9 @@ each). The plan itself lives in `docs/ROADMAP.md`; don't duplicate it here.
   - Found with full-screen control, fixed and seen working: the title bar could not move or zoom the window (W80); WebKit's "Reload" menu covered ours (W79); a folder opened by macOS (Finder, Dock, `open`) kept a trailing slash and so missed its unsaved edits, tabs and trust; File > New Window did nothing with no window open.
 - Next task, in this order:
   1. Owner: the `OWNER` lines in HAND-CHECKS.
-  2. The CI `dmg` job has never run: on `51e31315` GitHub gave it no macOS runner within 15 minutes. Start `macos.yml` by hand again.
-  3. Ask the owner about the merge into the main line, then prune merged branches and worktrees.
+  2. Ask the owner about the merge into the main line, then prune merged branches and worktrees.
 - Small things seen, not looked into: `out/cli.js` can't find `cliProcessMain.js` in the unbundled app (`src/vs/code/node/cli.ts` line 122-131 picks the bundled path unless `VSCODE_DEV` is set), so CLI commands such as `--install-extension` fail there; the log line `Unexpected response MIME type. Expected 'application/wasm'` (highlighting works); the Welcome page still shows "Connect to…"; the Extensions view says "Marketplace"; `vscode:disconnect` is logged as an unported channel on reload.
-- Gate results (2026-12-26, all fixes in): typecheck 0; layers OK; compile OK; test-node 10,280 / 0 (run with `--workers 4`, which takes seconds); Python extension tests 13 / 0; cargo test 122 + 16 / 0; clippy 0 warnings; the .app and .dmg build.
+- Gate results (2026-12-26, all fixes in): typecheck 0; layers OK; compile OK; test-node 10,280 / 0 (run with `--workers 4`, which takes seconds); Python extension tests 13 / 0; cargo test 122 + 16 / 0; clippy 0 warnings; the .app and .dmg build. CI on `c824fe50`: the `rust` and `dmg` jobs pass (run 51947170763).
 - Known and accepted:
   - `pnpm audit`: 2 high in `domutils` (through `node-html-parser`). Not reachable: it passes its own adapter to `css-select`, and the fixed version is an ES-module major.
   - `capabilities/workbench.json` still grants `core:default`; try dropping it with a check of the app.
