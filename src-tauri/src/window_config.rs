@@ -180,68 +180,6 @@ impl Main {
 	}
 }
 
-/// What the command line asks for: a folder or `.code-workspace` file, and files to open in it.
-#[derive(Debug, Default, PartialEq)]
-pub struct Launch {
-	pub folder: Option<PathBuf>,
-	pub files: Vec<FileArg>,
-}
-
-/// A file from the command line with its `--goto` (line, column).
-#[derive(Debug, PartialEq)]
-pub struct FileArg {
-	pub path: PathBuf,
-	pub selection: Option<(u32, u32)>,
-}
-
-impl Launch {
-	pub fn ipaths(&self) -> Vec<Value> {
-		self.files.iter().map(|f| path_to_open(&f.path, f.selection)).collect()
-	}
-}
-
-/// `tenacity [--goto] [<folder|workspace>] [<file>...]`, like upstream's `windowsMainService`: an existing directory
-/// or a `.code-workspace` is the folder, any other path is a file (a missing one is opened to be created).
-/// Paths are normalized like upstream's `sanitizeFilePath`. With `--goto`, `file:line[:col]` sets the selection.
-/// shortcut: only the first folder is opened (upstream opens one window per folder), other flags are ignored.
-pub fn parse_args(args: impl IntoIterator<Item = String>) -> std::io::Result<Launch> {
-	let args: Vec<String> = args.into_iter().filter(|a| !a.is_empty()).collect();
-	let goto = args.iter().any(|a| a == "--goto" || a == "-g");
-	let mut launch = Launch::default();
-	for arg in args.iter().filter(|a| !a.starts_with('-')) {
-		let (path, selection) = split_goto(arg, goto);
-		let path = absolute_folder(path)?;
-		if path.is_dir() || path.is_file() && path.extension().is_some_and(|e| e == "code-workspace") {
-			launch.folder.get_or_insert(path);
-		} else {
-			launch.files.push(FileArg { path, selection });
-		}
-	}
-	Ok(launch)
-}
-
-/// `file:12:3` -> (`file`, line 12, column 3), unless the whole argument exists or `--goto` is off.
-fn split_goto(arg: &str, goto: bool) -> (&str, Option<(u32, u32)>) {
-	if !goto || Path::new(arg).exists() {
-		return (arg, None);
-	}
-	let (mut path, mut nums) = (arg, Vec::new());
-	while nums.len() < 2
-		&& let Some((head, n)) = path.rsplit_once(':')
-		&& !head.is_empty()
-		&& let Ok(n) = n.parse::<u32>()
-	{
-		nums.push(n);
-		path = head;
-	}
-	match nums[..] {
-		[] => (arg, None),
-		[line] => (path, Some((line, 1))),
-		[column, line] => (path, Some((line, column))),
-		_ => unreachable!(),
-	}
-}
-
 /// `IPath` of a file to open: `{ fileUri, options?: { selection } }` (`pathsToEditors` reads only `options`).
 pub fn path_to_open(path: &Path, selection: Option<(u32, u32)>) -> Value {
 	let mut ipath = json!({ "fileUri": file_uri(path) });
@@ -249,10 +187,6 @@ pub fn path_to_open(path: &Path, selection: Option<(u32, u32)>) -> Value {
 		ipath["options"] = json!({ "selection": { "startLineNumber": line, "startColumn": column.max(1) } });
 	}
 	ipath
-}
-
-fn absolute_folder(arg: &str) -> std::io::Result<PathBuf> {
-	std::path::absolute(arg).map(|p| crate::protocol::normalize(&p))
 }
 
 /// `UriComponents` of a `file:` URI.
@@ -372,15 +306,6 @@ mod tests {
 	use super::*;
 
 	#[test]
-	fn startup_folder_is_normalized() {
-		let cwd = std::env::current_dir().unwrap();
-		let expected = cwd.parent().unwrap().join("proj");
-		assert_eq!(absolute_folder("../proj").unwrap(), expected);
-		assert_eq!(absolute_folder("../x/./../proj/").unwrap(), expected);
-		assert_eq!(absolute_folder(expected.to_str().unwrap()).unwrap(), expected);
-	}
-
-	#[test]
 	fn session_and_background_survive_a_restart() {
 		let dir = std::env::temp_dir().join(format!("tenacity-session-{}", std::process::id()));
 		std::fs::create_dir_all(&dir).unwrap();
@@ -397,39 +322,6 @@ mod tests {
 		main.save_background("#fafafd");
 		assert_eq!(main.background(), Color(0xfa, 0xfa, 0xfd, 0xff));
 		std::fs::remove_dir_all(&dir).unwrap();
-	}
-
-	#[test]
-	fn args_split_into_folder_and_files() {
-		let dir = std::env::temp_dir().join(format!("tenacity-args-{}", std::process::id()));
-		std::fs::create_dir_all(&dir).unwrap();
-		let (file, d) = (dir.join("a.ts"), dir.to_str().unwrap().to_owned());
-		std::fs::write(&file, "").unwrap();
-		let args = |a: &[&str]| parse_args(a.iter().map(|s| s.to_string())).unwrap();
-		let f = file.to_str().unwrap();
-		let missing = dir.join("new.txt");
-		let got = args(&["-n", "", &d, f, missing.to_str().unwrap(), "/x/w.code-workspace"]);
-		assert_eq!(got.folder, Some(dir.clone()));
-		assert_eq!(got.ipaths(), vec![path_to_open(&file, None), path_to_open(&missing, None), path_to_open(Path::new("/x/w.code-workspace"), None)]);
-		let ws = dir.join("w.code-workspace");
-		std::fs::write(&ws, "").unwrap();
-		assert_eq!(args(&[ws.to_str().unwrap(), &d]).folder, Some(ws));
-		assert_eq!(args(&[f]).folder, None);
-		assert_eq!(args(&["/x/w.code-workspace"]).folder, None);
-		assert_eq!(args(&[]), Launch::default());
-		std::fs::remove_dir_all(dir).unwrap();
-	}
-
-	#[test]
-	fn goto_sets_the_selection() {
-		assert_eq!(split_goto("/x/a.ts:12:3", true), ("/x/a.ts", Some((12, 3))));
-		assert_eq!(split_goto("/x/a.ts:12", true), ("/x/a.ts", Some((12, 1))));
-		assert_eq!(split_goto("/x/a.ts:12:3", false), ("/x/a.ts:12:3", None));
-		assert_eq!(split_goto("/x/a.ts", true), ("/x/a.ts", None));
-		assert_eq!(split_goto("/x/a.ts:b", true), ("/x/a.ts:b", None));
-		let sel = path_to_open(Path::new("/x/a.ts"), Some((12, 3)))["options"]["selection"].clone();
-		assert_eq!(sel, json!({ "startLineNumber": 12, "startColumn": 3 }));
-		assert!(path_to_open(Path::new("/x/a.ts"), Some((0, 3))).get("options").is_none());
 	}
 
 	#[test]

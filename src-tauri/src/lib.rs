@@ -109,12 +109,12 @@ pub fn open_window_with(app: &AppHandle, folder: Option<PathBuf>, files: Vec<ser
 
 /// Like upstream: a folder already open in a window focuses that window, else it opens in a new one.
 pub fn open_folder(app: &AppHandle, folder: PathBuf) -> tauri::Result<()> {
-	open_launch(app, window_config::Launch { folder: Some(folder), files: Vec::new() })
+	open_launch(app, launch::Launch { folder: Some(folder), files: Vec::new() })
 }
 
 /// A command line from this or a second launch: the folder as in `open_folder`, its files in that window; without a
 /// folder, files open in the focused window.
-fn open_launch(app: &AppHandle, launch: window_config::Launch) -> tauri::Result<()> {
+fn open_launch(app: &AppHandle, launch: launch::Launch) -> tauri::Result<()> {
 	let windows = app.state::<ipc::Windows>();
 	let files = launch.ipaths();
 	let Some(folder) = launch.folder else {
@@ -159,7 +159,7 @@ pub fn run() {
 	ignore_saved_windows();
 	let root = app_root();
 	let main = window_config::Main::new(root.clone()).expect("user data folder is writable");
-	let launch = window_config::parse_args(std::env::args().skip(1)).expect("current folder is readable");
+	let launch = launch::parse_args(std::env::args().skip(1)).expect("current folder is readable");
 	// shortcut: macOS only (Unix socket). A second launch hands its folder to the running app.
 	let socket = main.user_data_dir.join("tenacity.sock");
 	// If the socket can't be bound (e.g. path over the 104-byte sun_path limit), run without single-instance.
