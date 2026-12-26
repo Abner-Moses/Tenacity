@@ -17,7 +17,7 @@ each). The plan itself lives in `docs/ROADMAP.md`; don't duplicate it here.
   2. Remove the merged `claude/10.*` branches, local and remote.
   3. The `NOT RUN` checks in HAND-CHECKS "Second round".
   4. Owner: the `OWNER` lines in HAND-CHECKS, private vulnerability reporting (repository Settings > Security; `SECURITY.md` sends people there), then the release list in `docs/PLAN.md` "Before a release".
-- Small things seen, not looked into: `out/cli.js` can't find `cliProcessMain.js` in the unbundled app, so CLI commands such as `--install-extension` fail; the Extensions view says "Marketplace"; `vscode:disconnect` is logged as an unported channel on reload; the hygiene check fails (1,369 lines, mostly fonts read as text and headers on our own files); some browser tests fail in Chrome (settings editor, tabs, account menu, startup page, and others; the same ones before and after this round; no gate runs them).
+- Small things seen, not looked into: the Extensions view says "Marketplace"; `vscode:disconnect` is logged as an unported channel on reload; the hygiene check fails (1,369 lines, mostly fonts read as text and headers on our own files); some browser tests fail in Chrome (settings editor, tabs, account menu, startup page, and others; the same ones before and after this round; no gate runs them).
 - Gate results (2026-12-26, `claude/10-integration`): typecheck 0; layers OK; compile OK; test-node 9,784 / 0 (fewer than before: tests of removed code went with it); build tests 834 / 0; the .app and .dmg build. Browser tests in Chrome: no failure that the old tree doesn't have. `cargo test` 137 / 0. Clippy was not run again (Rust is unchanged).
 - Known and accepted:
   - `pnpm audit`: 2 high in `domutils` (through `node-html-parser`). Not reachable: it passes its own adapter to `css-select`, and the fixed version is an ES-module major.
@@ -26,8 +26,6 @@ each). The plan itself lives in `docs/ROADMAP.md`; don't duplicate it here.
   - Running a release app from a new location refuses the old cached `seti.woff` path once at startup.
 - Unreviewed [codex] commits: none.
 - Open questions (owner):
-  - Delete the second experimental renderer too (`editor.experimentalGpuAcceleration: on`, about 5,200 lines, off by default)? Recommended: yes, unless someone will test it in WebKit.
-  - Delete the unfinished command line (about 1,900 lines), the component explorer (11,400) and the GitHub client (20,900 plus tests; only the "Performance Issue" search uses it)? Recommended: yes to all.
   - `LICENSE.txt` line 3 still says "Continuum (Tenacity OSS)"; agents may not edit that file.
   - Is the name Tenacity free to use? An audio editor may already have it (not checked).
   - Is the public repository intended now? Turn on private vulnerability reporting in the GitHub settings, which `SECURITY.md` relies on.
@@ -37,8 +35,7 @@ Still open from earlier rounds:
 - The `security-audit` skill was never run to the end; the 2026-12-06 review (`docs/reviews/`) covered its checklist by hand.
 - The unit tests can't run in WebKit: the bundled Playwright WebKit is the wrong version. In Chrome they do:
   `node test/unit/browser/index.js --runList <files> --browser chromium-chrome`.
-- Some dependency overrides in `pnpm-workspace.yaml` cross a major version (glob 14, diff 8, katex 0.18, minimatch 11). The
-  component explorer, which the gates don't run, was not checked with them.
+- Some dependency overrides in `pnpm-workspace.yaml` cross a major version (glob 14, diff 8, katex 0.18, minimatch 11).
 - Unit tests and reviews missed two language-client bugs that only the real servers showed: include a check in the running
   app with every language change.
 

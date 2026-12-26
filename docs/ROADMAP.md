@@ -250,13 +250,13 @@ packaged app for anything marked medium risk.
 - [x] 10.3 (done 2026-12-26) Reduce the diagnostics service to its one used method (row 9, PLAT-2).
 - [x] 10.4 (done 2026-12-26) Remove the unused OAuth sign-in client (row 2, API-1).
 - [x] 10.5 (done 2026-12-26) Delete Monaco as a product (row 8, EDIT-2 and BUILD-7).
-- [x] 10.6 (done 2026-12-26) Delete the graphics-card renderer that needs a private package (row 10, EDIT-1). The other one (`on`) stays until the owner decides.
+- [x] 10.6 (done 2026-12-26) Delete the graphics-card renderer that needs a private package (row 10, EDIT-1). The other one went in 10.8.
 - [x] 10.7 (done 2026-12-26) Fix the small bugs under "Bugs found on the way" that are still open.
 - [x] 10.9 (done 2026-12-27) Gate: the third round in `docs/HAND-CHECKS.md` on the built app, then merge `claude/10-integration` into the main line.
 - [x] 10.10 (done 2026-12-27) Bug: the language of an untitled file was never detected. `@vscode/vscode-languagedetection` 1.0.23
   loads a second file through Node's `require`, which a web worker doesn't have; 1.0.22 is one file. Before a newer version is
   taken: `dist/lib` must have no numbered `.js` file, and the check in HAND-CHECKS "Third round" 5 must pass.
-- [ ] 10.8 Waits for the owner: the command line program, the component explorer, the GitHub client, the `on` renderer (HANDOFF "Open questions").
+- [x] 10.8 (done 2026-12-27, approved by the owner) Delete the command line program, the component explorer, the GitHub client and the second experimental renderer (`editor.experimentalGpuAcceleration`): about 65,000 lines with tests.
 
 ## Rules that are never optional
 

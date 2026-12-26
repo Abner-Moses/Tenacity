@@ -124,7 +124,7 @@ files), `resources/darwin/bin/code.sh` · inherited · about -100 files, 9 MB to
   the `monaco-typecheck` step inside every `compile`) goes too is decided in [EDIT-2](base-and-editor.md): yes.
 - **Check:** `pnpm run compile`.
 
-### BUILD-8: The screenshot fixture system
+### BUILD-8: The screenshot fixture system (deleted 2026-12-27)
 
 `src/vs/workbench/test/browser/componentFixtures/` (43 files with its desktop twin, 11,300 lines), `test/componentFixtures/`,
 `.vscode/tasks.json:527` · inherited · about -14,000 lines · risk: low
