@@ -26,16 +26,9 @@ use crate::window_config::Main;
 
 const IPC_READY: &str = "vscode:shared-process->electron-main=ipc-ready";
 const INIT_DONE: &str = "vscode:shared-process->electron-main=init-done";
-/// Upstream `SharedProcessChannelConnection` / `SharedProcessRawConnection`: request -> response.
-const CONNECTIONS: [(&str, &str); 2] = [
-	("vscode:createSharedProcessChannelConnection", "vscode:createSharedProcessChannelConnectionResult"),
-	("vscode:createSharedProcessRawConnection", "vscode:createSharedProcessRawConnectionResult"),
-];
-
-/// The response channel for a window's request channel; `None` for anything else.
-pub fn response_channel(request: &str) -> Option<&'static str> {
-	CONNECTIONS.iter().find(|(req, _)| *req == request).map(|(_, res)| *res)
-}
+/// Upstream `SharedProcessChannelConnection`: what a window sends, and what the shared process gets with the port.
+pub const CONNECT_REQUEST: &str = "vscode:createSharedProcessChannelConnection";
+const CONNECT_RESPONSE: &str = "vscode:createSharedProcessChannelConnectionResult";
 
 /// How long a window waits for `initDone`; a process that is alive but stuck would park it forever.
 const READY_TIMEOUT: Duration = Duration::from_secs(60);
@@ -135,10 +128,10 @@ impl SharedProcess {
 		Ok(r)
 	}
 
-	/// The window asked (`vscode:createSharedProcess...Connection`, `nonce`) for a port: starts the
+	/// The window asked (`CONNECT_REQUEST`, `nonce`) for a port: starts the
 	/// process if needed, waits until it is ready, then hands it the socket of the port the
-	/// window's preload opened (message_port.rs), with `response` as payload like upstream.
-	async fn connect_window(&self, app: &AppHandle, label: &str, nonce: &str, response: &str) -> Result<(), String> {
+	/// window's preload opened (message_port.rs), with `CONNECT_RESPONSE` as payload like upstream.
+	async fn connect_window(&self, app: &AppHandle, label: &str, nonce: &str) -> Result<(), String> {
 		let running = self.running(|| start(app))?;
 		// Claim first: an unclaimed port is dropped after 60 s, and starting can take longer.
 		let port = app.state::<Arc<Ports>>().claim(label, nonce).await.ok_or("the window never opened its port")?;
@@ -153,21 +146,21 @@ impl SharedProcess {
 			}
 			return Err(e);
 		}
-		running.parent.send(port_message(response.into(), &port)).map_err(|e| e.to_string())?;
-		eprintln!("Tenacity: shared process connected to {label} ({response})");
+		running.parent.send(port_message(CONNECT_RESPONSE.into(), &port)).map_err(|e| e.to_string())?;
+		eprintln!("Tenacity: shared process connected to {label}");
 		Ok(())
 	}
 }
 
-/// A window's `ipcRenderer.send(<request channel>, nonce)`; `response` is that channel's `response_channel`.
-pub fn request(app: &AppHandle, label: &str, response: &'static str, args: &[Value]) {
+/// A window's `ipcRenderer.send(CONNECT_REQUEST, nonce)`.
+pub fn request(app: &AppHandle, label: &str, args: &[Value]) {
 	// Trust boundary: the nonce only names the window's own port entry.
 	let Some(nonce) = args.first().and_then(Value::as_str).filter(|n| valid_nonce(n)) else {
-		return eprintln!("Tenacity: bad shared process request for '{response}' {args:?}");
+		return eprintln!("Tenacity: bad shared process request {args:?}");
 	};
 	let (app, label, nonce) = (app.clone(), label.to_owned(), nonce.to_owned());
 	tauri::async_runtime::spawn(async move {
-		if let Err(e) = app.state::<SharedProcess>().connect_window(&app, &label, &nonce, response).await {
+		if let Err(e) = app.state::<SharedProcess>().connect_window(&app, &label, &nonce).await {
 			eprintln!("Tenacity: shared process connection for {label} failed: {e}");
 		}
 	});
@@ -255,13 +248,6 @@ fn serve_main(app: &AppHandle, running: &Running) -> Result<(), String> {
 #[cfg(test)]
 mod tests {
 	use super::*;
-
-	#[test]
-	fn only_the_two_connection_requests_have_a_response() {
-		assert_eq!(response_channel("vscode:createSharedProcessChannelConnection"), Some("vscode:createSharedProcessChannelConnectionResult"));
-		assert_eq!(response_channel("vscode:createSharedProcessRawConnection"), Some("vscode:createSharedProcessRawConnectionResult"));
-		assert_eq!(response_channel("vscode:other"), None);
-	}
 
 	#[test]
 	fn lifecycle_messages_map_to_stages() {

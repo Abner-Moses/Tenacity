@@ -100,9 +100,7 @@ pub fn vscode_send(app: tauri::AppHandle, window: WebviewWindow, channel: String
 		c if c.starts_with("vscode:ok") || c.starts_with("vscode:cancel") || c.starts_with("vscode:reply") => app.state::<crate::services::lifecycle::Lifecycle>().resolve(c),
 		// Debug builds only: the preload forwards console errors here (W28).
 		"vscode:rendererLog" => eprintln!("[renderer] {}", args.iter().map(|a| a.as_str().map_or_else(|| a.to_string(), str::to_owned)).collect::<Vec<_>>().join(" ")),
-		c => match crate::services::shared_process::response_channel(c) {
-			Some(response) => crate::services::shared_process::request(&app, window.label(), response, &args),
-			None => eprintln!("Tenacity: ignoring IPC message on unported channel '{c}' {args:?}"),
-		},
+		crate::services::shared_process::CONNECT_REQUEST => crate::services::shared_process::request(&app, window.label(), &args),
+		_ => eprintln!("Tenacity: ignoring IPC message on unported channel '{channel}' {args:?}"),
 	}
 }

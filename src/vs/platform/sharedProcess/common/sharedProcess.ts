@@ -13,8 +13,3 @@ export const SharedProcessChannelConnection = {
 	request: 'vscode:createSharedProcessChannelConnection',
 	response: 'vscode:createSharedProcessChannelConnectionResult'
 };
-
-export const SharedProcessRawConnection = {
-	request: 'vscode:createSharedProcessRawConnection',
-	response: 'vscode:createSharedProcessRawConnectionResult'
-};
