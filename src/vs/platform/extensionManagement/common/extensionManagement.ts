@@ -411,8 +411,6 @@ export interface IExtensionQueryOptions {
 	productVersion?: IProductVersion;
 	compatible?: boolean;
 	queryAllVersions?: boolean;
-	/** Include a blocked version only when it is requested by exact version. */
-	includeBlockedVersions?: boolean;
 	source?: string;
 }
 

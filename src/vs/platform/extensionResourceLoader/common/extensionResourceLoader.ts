@@ -90,7 +90,6 @@ export abstract class AbstractExtensionResourceLoaderService extends Disposable 
 		try {
 			const manifest = await this._extensionGalleryManifestService.getExtensionGalleryManifest();
 			this.resolve(manifest);
-			this._register(this._extensionGalleryManifestService.onDidChangeExtensionGalleryManifest(() => this.resolve(manifest)));
 		} catch (error) {
 			this._logService.error(error);
 		}
@@ -142,10 +141,6 @@ export abstract class AbstractExtensionResourceLoaderService extends Disposable 
 		}
 		if (this._productService.commit) {
 			headers['X-Client-Commit'] = this._productService.commit;
-		}
-		const accessToken = await this._extensionGalleryManifestService.getAccessToken(resource.toString(true));
-		if (accessToken) {
-			headers.Authorization = `Bearer ${accessToken}`;
 		}
 		return headers;
 	}

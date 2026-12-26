@@ -61,7 +61,7 @@ import { UserDataProfileService } from '../../../../services/userDataProfile/com
 import { IUserDataProfileService } from '../../../../services/userDataProfile/common/userDataProfile.js';
 import { toUserDataProfile } from '../../../../../platform/userDataProfile/common/userDataProfile.js';
 import { IDialogService } from '../../../../../platform/dialogs/common/dialogs.js';
-import { ExtensionGalleryManifestStatus, ExtensionGalleryServiceUrlConfigKey, IExtensionGalleryManifestService } from '../../../../../platform/extensionManagement/common/extensionGalleryManifest.js';
+import { ExtensionGalleryManifestStatus, IExtensionGalleryManifestService } from '../../../../../platform/extensionManagement/common/extensionGalleryManifest.js';
 import { CommandsRegistry } from '../../../../../platform/commands/common/commands.js';
 import { IEditorService } from '../../../../services/editor/common/editorService.js';
 import { ExtensionsInput } from '../../common/extensionsInput.js';
@@ -94,8 +94,6 @@ suite('ExtensionsWorkbenchServiceTest', () => {
 
 		instantiationService.stub(IExtensionGalleryService, ExtensionGalleryService);
 		instantiationService.stub(IExtensionGalleryManifestService, {
-			onDidChangeExtensionGalleryManifest: Event.None,
-			onDidChangeExtensionGalleryManifestStatus: Event.None,
 			extensionGalleryManifestStatus: ExtensionGalleryManifestStatus.Unavailable,
 			async getExtensionGalleryManifest() { return null; }
 		});
@@ -753,35 +751,6 @@ suite('ExtensionsWorkbenchServiceTest', () => {
 		assert.deepStrictEqual(states, [migration, migration, migration]);
 	});
 
-	test('deprecation and installed-version blocking changes emit one combined refresh', async () => {
-		const identifier = { id: 'pub.deprecated', uuid: 'deprecated-uuid' };
-		const local = aLocalExtension('deprecated', {}, { identifier });
-		let gallery = aGalleryExtension(local.manifest.name, { version: '2.0.0', identifier });
-		let installedGallery = aGalleryExtension(local.manifest.name, { identifier });
-		await instantiationService.get(IConfigurationService).updateValue(ExtensionGalleryServiceUrlConfigKey, 'https://marketplace.example.com');
-		instantiationService.stubPromise(IExtensionManagementService, 'getInstalled', [local]);
-		instantiationService.stubPromise(IExtensionGalleryService, 'isExtensionCompatible', true);
-		instantiationService.stub(IExtensionGalleryService, 'getExtensions', async (_infos: IExtensionInfo[], options: IExtensionQueryOptions) =>
-			options.includeBlockedVersions ? [installedGallery] : [gallery]);
-		testObject = await aWorkbenchService();
-		await testObject.checkForUpdates();
-		const marketplace: IDeprecationInfo = { source: 'marketplace', additionalInfo: 'Retired' };
-		const installedBlockingInfo = { origin: ExtensionBlockingOrigin.Policy, scope: ExtensionBlockingScope.Version };
-		const galleryIdentifier = gallery.identifier;
-		gallery = aGalleryExtension(local.manifest.name, { version: '2.0.0', deprecationInfo: marketplace });
-		gallery.identifier = galleryIdentifier;
-		installedGallery = aGalleryExtension(local.manifest.name, { blockingInfo: installedBlockingInfo });
-		installedGallery.identifier = galleryIdentifier;
-		let changes = 0;
-		disposableStore.add(testObject.onChange(e => { if (e === testObject.local[0]) { changes++; } }));
-		await testObject.checkForUpdates();
-		assert.deepStrictEqual({
-			deprecation: testObject.local[0].deprecationInfo,
-			installedBlockingInfo: testObject.local[0].installedBlockingInfo,
-			changes
-		}, { deprecation: marketplace, installedBlockingInfo, changes: 1 });
-	});
-
 	test('test same-version blocking metadata refresh preserves the server gallery and fires a change', async () => {
 		const local = aLocalExtension('blocked', { version: '1.0.0' });
 		const targetPlatform = getTargetPlatform(platform, arch);
@@ -831,146 +800,6 @@ suite('ExtensionsWorkbenchServiceTest', () => {
 		compatibility.complete(true);
 		await timeout(0);
 		assert.strictEqual(testObject.local[0].gallery?.version, gallery.version);
-	});
-
-	test('test installed version blocking metadata is preserved when an older version is permitted', async () => {
-		const local = aLocalExtension('blocked', { version: '2.0.0' });
-		const gallery = aGalleryExtension(local.manifest.name, { version: '1.0.0' });
-		const installedGallery = aGalleryExtension(local.manifest.name, {
-			version: local.manifest.version,
-			blockingInfo: { origin: ExtensionBlockingOrigin.Policy, scope: ExtensionBlockingScope.Version }
-		});
-		await instantiationService.get(IConfigurationService).updateValue(ExtensionGalleryServiceUrlConfigKey, 'https://marketplace.example.com');
-		instantiationService.stubPromise(IExtensionManagementService, 'getInstalled', [local]);
-		instantiationService.stubPromise(IExtensionGalleryService, 'query', aPage(gallery));
-		instantiationService.stubPromise(IExtensionGalleryService, 'isExtensionCompatible', true);
-		instantiationService.stub(IExtensionGalleryService, 'getExtensions', async (_extensionInfos: ReadonlyArray<IExtensionInfo>, options: CancellationToken | IExtensionQueryOptions) =>
-			CancellationToken.isCancellationToken(options) ? [gallery] : options.includeBlockedVersions ? [installedGallery] : [gallery]);
-		testObject = await aWorkbenchService();
-
-		await testObject.checkForUpdates();
-		const extension = testObject.local[0];
-		(extension as Extension).local = aLocalExtension(local.manifest.name, { version: local.manifest.version }, { identifier: local.identifier, publisherDisplayName: 'Publisher' });
-
-		assert.deepStrictEqual({
-			version: extension.version,
-			blockingInfo: extension.blockingInfo,
-			installedBlockingInfo: extension.installedBlockingInfo,
-			autoUpdate: testObject.isAutoUpdateEnabledFor(extension)
-		}, {
-			version: '2.0.0',
-			blockingInfo: undefined,
-			installedBlockingInfo: { origin: ExtensionBlockingOrigin.Policy, scope: ExtensionBlockingScope.Version },
-			autoUpdate: true
-		});
-	});
-
-	test('test a blocked installed version does not block a permitted update', async () => {
-		const local = aLocalExtension('blocked', { version: '1.0.0' });
-		const gallery = aGalleryExtension(local.manifest.name, { version: '2.0.0' });
-		const installedGallery = aGalleryExtension(local.manifest.name, {
-			version: local.manifest.version,
-			blockingInfo: { origin: ExtensionBlockingOrigin.Policy, scope: ExtensionBlockingScope.Version }
-		});
-		await instantiationService.get(IConfigurationService).updateValue(ExtensionGalleryServiceUrlConfigKey, 'https://marketplace.example.com');
-		instantiationService.stubPromise(IExtensionManagementService, 'getInstalled', [local]);
-		instantiationService.stubPromise(IExtensionGalleryService, 'isExtensionCompatible', true);
-		instantiationService.stub(IExtensionGalleryService, 'getExtensions', async (_extensionInfos: ReadonlyArray<IExtensionInfo>, options: CancellationToken | IExtensionQueryOptions) =>
-			CancellationToken.isCancellationToken(options) ? [gallery] : options.includeBlockedVersions ? [installedGallery] : [gallery]);
-		testObject = await aWorkbenchService();
-
-		await testObject.checkForUpdates();
-		const extension = testObject.local[0];
-
-		assert.deepStrictEqual({
-			blockingInfo: extension.blockingInfo,
-			installedBlockingInfo: extension.installedBlockingInfo,
-			autoUpdate: testObject.isAutoUpdateEnabledFor(extension),
-			canInstall: await testObject.canInstall(extension)
-		}, {
-			blockingInfo: undefined,
-			installedBlockingInfo: { origin: ExtensionBlockingOrigin.Policy, scope: ExtensionBlockingScope.Version },
-			autoUpdate: true,
-			canInstall: true
-		});
-	});
-
-	test('test public gallery update checks do not request installed version blocking metadata', async () => {
-		const local = aLocalExtension('public', { version: '1.0.0' });
-		const gallery = aGalleryExtension(local.manifest.name, { version: '2.0.0' });
-		let exactVersionRequests = 0;
-		instantiationService.stubPromise(IExtensionManagementService, 'getInstalled', [local]);
-		instantiationService.stubPromise(IExtensionGalleryService, 'isExtensionCompatible', true);
-		instantiationService.stub(IExtensionGalleryService, 'getExtensions', async (_extensionInfos: ReadonlyArray<IExtensionInfo>, options: CancellationToken | IExtensionQueryOptions) => {
-			if (!CancellationToken.isCancellationToken(options) && options.includeBlockedVersions) {
-				exactVersionRequests++;
-			}
-			return [gallery];
-		});
-		testObject = await aWorkbenchService();
-
-		await testObject.checkForUpdates();
-
-		assert.deepStrictEqual({
-			galleryVersion: testObject.local[0].gallery?.version,
-			exactVersionRequests,
-		}, {
-			galleryVersion: '2.0.0',
-			exactVersionRequests: 0,
-		});
-	});
-
-	test('test missing installed version blocking metadata preserves the known state', async () => {
-		const local = aLocalExtension('blocked', { version: '1.0.0' });
-		const gallery = aGalleryExtension(local.manifest.name, { version: '2.0.0' });
-		let exactVersionRequestCount = 0;
-		await instantiationService.get(IConfigurationService).updateValue(ExtensionGalleryServiceUrlConfigKey, 'https://marketplace.example.com');
-		instantiationService.stubPromise(IExtensionManagementService, 'getInstalled', [local]);
-		instantiationService.stubPromise(IExtensionGalleryService, 'isExtensionCompatible', true);
-		instantiationService.stub(IExtensionGalleryService, 'getExtensions', async (_extensionInfos: ReadonlyArray<IExtensionInfo>, options: CancellationToken | IExtensionQueryOptions) => {
-			if (!CancellationToken.isCancellationToken(options) && options.includeBlockedVersions) {
-				exactVersionRequestCount++;
-				if (exactVersionRequestCount === 1) {
-					return [];
-				}
-				throw new Error('Unavailable');
-			}
-			return [gallery];
-		});
-		testObject = await aWorkbenchService();
-		const blockingInfo = { origin: ExtensionBlockingOrigin.Policy, scope: ExtensionBlockingScope.Version };
-		(testObject.local[0] as Extension).setInstalledBlockingInfo(blockingInfo);
-
-		await testObject.checkForUpdates();
-		const afterMissingResult = testObject.local[0].installedBlockingInfo;
-		await testObject.checkForUpdates();
-
-		assert.deepStrictEqual({
-			galleryVersion: testObject.local[0].gallery?.version,
-			afterMissingResult,
-			afterFailure: testObject.local[0].installedBlockingInfo
-		}, {
-			galleryVersion: '2.0.0',
-			afterMissingResult: blockingInfo,
-			afterFailure: blockingInfo
-		});
-	});
-
-	test('test returned installed version metadata can clear a known block', async () => {
-		const local = aLocalExtension('blocked', { version: '1.0.0' });
-		const gallery = aGalleryExtension(local.manifest.name, { version: '2.0.0' });
-		const installedGallery = aGalleryExtension(local.manifest.name, { version: local.manifest.version });
-		await instantiationService.get(IConfigurationService).updateValue(ExtensionGalleryServiceUrlConfigKey, 'https://marketplace.example.com');
-		instantiationService.stubPromise(IExtensionManagementService, 'getInstalled', [local]);
-		instantiationService.stubPromise(IExtensionGalleryService, 'isExtensionCompatible', true);
-		instantiationService.stub(IExtensionGalleryService, 'getExtensions', async (_extensionInfos: ReadonlyArray<IExtensionInfo>, options: CancellationToken | IExtensionQueryOptions) =>
-			CancellationToken.isCancellationToken(options) ? [gallery] : options.includeBlockedVersions ? [installedGallery] : [gallery]);
-		testObject = await aWorkbenchService();
-		(testObject.local[0] as Extension).setInstalledBlockingInfo({ origin: ExtensionBlockingOrigin.Policy, scope: ExtensionBlockingScope.Version });
-
-		await testObject.checkForUpdates();
-
-		assert.strictEqual(testObject.local[0].installedBlockingInfo, undefined);
 	});
 
 	test('test blocked extensions are not reported as outdated or auto updated', async () => {

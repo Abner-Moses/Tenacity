@@ -118,8 +118,6 @@ function setupTest(disposables: Pick<DisposableStore, 'add'>) {
 
 	instantiationService.stub(IExtensionGalleryService, ExtensionGalleryService);
 	instantiationService.stub(IExtensionGalleryManifestService, {
-		onDidChangeExtensionGalleryManifest: Event.None,
-		onDidChangeExtensionGalleryManifestStatus: Event.None,
 		extensionGalleryManifestStatus: ExtensionGalleryManifestStatus.Unavailable,
 		async getExtensionGalleryManifest() { return null; }
 	});

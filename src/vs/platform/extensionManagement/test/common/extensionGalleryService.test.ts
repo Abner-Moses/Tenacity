@@ -7,7 +7,6 @@ import assert from 'assert';
 import { VSBuffer, bufferToStream } from '../../../../base/common/buffer.js';
 import { CancellationToken } from '../../../../base/common/cancellation.js';
 import { Event } from '../../../../base/common/event.js';
-import { isWeb } from '../../../../base/common/platform.js';
 import { joinPath } from '../../../../base/common/resources.js';
 import { URI } from '../../../../base/common/uri.js';
 import { isUUID } from '../../../../base/common/uuid.js';
@@ -27,7 +26,7 @@ import { IProductService } from '../../../product/common/productService.js';
 import { AuthInfo, Credentials, IRequestService } from '../../../request/common/request.js';
 import { InMemoryStorageService, IStorageService } from '../../../storage/common/storage.js';
 import { TelemetryConfiguration, TELEMETRY_SETTING_ID } from '../../../telemetry/common/telemetry.js';
-import { ExtensionBlockingOrigin, ExtensionBlockingScope, IDeprecationInfo, InstallOperation, StatisticType, WEB_EXTENSION_TAG } from '../../common/extensionManagement.js';
+import { ExtensionBlockingOrigin, ExtensionBlockingScope, IDeprecationInfo, InstallOperation, WEB_EXTENSION_TAG } from '../../common/extensionManagement.js';
 import { NullTelemetryService } from '../../../telemetry/common/telemetryUtils.js';
 import { AllowedExtensionsService } from '../../common/allowedExtensionsService.js';
 import { ExtensionGalleryManifestStatus, ExtensionGalleryResourceType, IExtensionGalleryManifest, IExtensionGalleryManifestService } from '../../common/extensionGalleryManifest.js';
@@ -49,13 +48,11 @@ class RecordingRequestService implements IRequestService {
 	readonly _serviceBrand: undefined;
 	readonly onDidCompleteRequest = Event.None;
 	readonly requests: { readonly type: string | undefined; readonly url: string | undefined }[] = [];
-	readonly authorizationHeaders: (string | string[] | undefined)[] = [];
 
 	constructor(private readonly response: (options: IRequestOptions) => IRequestContext) { }
 
 	async request(options: IRequestOptions, _token: CancellationToken): Promise<IRequestContext> {
 		this.requests.push({ type: options.type, url: options.url });
-		this.authorizationHeaders.push(options.headers?.Authorization);
 		return this.response(options);
 	}
 
@@ -134,10 +131,6 @@ function rawLatestExtension(versions = [rawVersion('1.0.0')]) {
 class TestExtensionGalleryManifestService implements IExtensionGalleryManifestService {
 	declare readonly _serviceBrand: undefined;
 	readonly extensionGalleryManifestStatus = ExtensionGalleryManifestStatus.Available;
-	readonly onDidChangeExtensionGalleryManifestStatus = Event.None;
-	readonly onDidChangeExtensionGalleryManifest = Event.None;
-	private accessToken: string | undefined;
-	private serviceIndexUrl: string | undefined;
 
 	private readonly extensionGalleryManifest: IExtensionGalleryManifest = {
 		version: '1.0.0',
@@ -148,17 +141,6 @@ class TestExtensionGalleryManifestService implements IExtensionGalleryManifestSe
 		],
 		capabilities: { extensionQuery: {} }
 	};
-
-	setAuthorization(accessToken: string | undefined, serviceIndexUrl: string | undefined): void {
-		this.accessToken = accessToken;
-		this.serviceIndexUrl = serviceIndexUrl;
-	}
-
-	async getAccessToken(targetUrl: string): Promise<string | undefined> {
-		return this.accessToken && this.serviceIndexUrl && URI.parse(targetUrl).authority === URI.parse(this.serviceIndexUrl).authority
-			? this.accessToken
-			: undefined;
-	}
 
 	async getExtensionGalleryManifest(): Promise<IExtensionGalleryManifest> {
 		return this.extensionGalleryManifest;
@@ -276,43 +258,8 @@ suite('Extension Gallery Service', () => {
 		});
 	});
 
-	test('getExtensions authenticates a same-origin query API', async () => {
-		const requestService = new RecordingRequestService(options => options.type === 'POST' ? requestContext(200, galleryQueryResponse([])) : requestContext(404, {}));
-		const manifestService = new TestExtensionGalleryManifestService();
-		manifestService.setAuthorization('resource-token', 'https://marketplace.test');
-		const galleryService = createExtensionGalleryService(requestService, new NullLogService(), manifestService);
 
-		await galleryService.getExtensions([{ id: 'publisher.extension' }], CancellationToken.None);
-
-		assert.deepStrictEqual(requestService.authorizationHeaders, ['Bearer resource-token']);
-	});
-
-	for (const [primaryOrigin, fallbackOrigin, expectedHeaders] of [
-		['https://marketplace.test', 'https://public.test', ['Bearer resource-token', undefined]],
-		['https://public.test', 'https://marketplace.test', [undefined, 'Bearer resource-token']],
-	] as const) {
-		test(`asset fallback scopes authorization from ${primaryOrigin} to ${fallbackOrigin}`, async () => {
-			const requestService = new RecordingRequestService(options => {
-				if (options.url?.includes('/latest')) {
-					return requestContext(200, rawLatestExtension());
-				}
-				return requestContext(options.url === `${primaryOrigin}/readme` ? 500 : 200, {});
-			});
-			const manifestService = new TestExtensionGalleryManifestService();
-			manifestService.setAuthorization('resource-token', 'https://marketplace.test');
-			const galleryService = createExtensionGalleryService(requestService, new NullLogService(), manifestService);
-			const [extension] = await galleryService.getExtensions([{ id: 'publisher.extension', uuid: 'extension-uuid' }], CancellationToken.None);
-
-			await galleryService.getReadme({
-				...extension,
-				assets: { ...extension.assets, readme: { uri: `${primaryOrigin}/readme`, fallbackUri: `${fallbackOrigin}/readme` } },
-			}, CancellationToken.None);
-
-			assert.deepStrictEqual(requestService.authorizationHeaders, ['Bearer resource-token', ...expectedHeaders]);
-		});
-	}
-
-	test('VSIX fallback preserves request headers without forwarding the private token', async () => {
+	test('VSIX fallback preserves request headers', async () => {
 		const downloadHeaders: IRequestOptions['headers'][] = [];
 		const requestService = new RecordingRequestService(options => {
 			if (options.url?.includes('/latest')) {
@@ -321,9 +268,7 @@ suite('Extension Gallery Service', () => {
 			downloadHeaders.push(options.headers);
 			return requestContext(options.url?.startsWith('https://marketplace.test/') ? 500 : 200, {});
 		});
-		const manifestService = new TestExtensionGalleryManifestService();
-		manifestService.setAuthorization('resource-token', 'https://marketplace.test');
-		const galleryService = createExtensionGalleryService(requestService, new NullLogService(), manifestService);
+		const galleryService = createExtensionGalleryService(requestService);
 		const [extension] = await galleryService.getExtensions([{ id: 'publisher.extension', uuid: 'extension-uuid' }], CancellationToken.None);
 
 		await galleryService.download({
@@ -333,55 +278,15 @@ suite('Extension Gallery Service', () => {
 		}, joinPath(environmentService.serviceMachineIdResource, '..', 'extension.vsix'), InstallOperation.Install);
 
 		assert.deepStrictEqual(downloadHeaders.map(headers => ({
-			authorization: headers?.Authorization,
 			activityId: headers?.['X-Market-Search-Activity-Id'],
 			clientId: headers?.['X-Market-Client-Id'],
 		})), [
-			{ authorization: 'Bearer resource-token', activityId: 'activity-id', clientId: `VSCode ${productService.version}` },
-			{ authorization: undefined, activityId: 'activity-id', clientId: `VSCode ${productService.version}` },
+			{ activityId: 'activity-id', clientId: `VSCode ${productService.version}` },
+			{ activityId: 'activity-id', clientId: `VSCode ${productService.version}` },
 		]);
 	});
 
-	for (const [origin, expectedAuthorization] of [
-		['https://marketplace.test', 'Bearer resource-token'],
-		['https://public.test', undefined],
-	] as const) {
-		test(`control manifest scopes authorization to ${origin}`, async () => {
-			productService = {
-				...productService,
-				extensionsGallery: {
-					serviceUrl: 'https://marketplace.test',
-					controlUrl: `${origin}/control`,
-					extensionUrlTemplate: '',
-					resourceUrlTemplate: '',
-					nlsBaseUrl: '',
-				},
-			};
-			const requestService = new RecordingRequestService(() => requestContext(200, { malicious: [] }));
-			const manifestService = new TestExtensionGalleryManifestService();
-			manifestService.setAuthorization('resource-token', 'https://marketplace.test');
-			const galleryService = createExtensionGalleryService(requestService, new NullLogService(), manifestService);
 
-			await galleryService.getExtensionsControlManifest();
-
-			assert.deepStrictEqual(requestService.authorizationHeaders, [expectedAuthorization]);
-		});
-	}
-
-	if (!isWeb) {
-		test('statistics requests resolve authorization afresh for their target', async () => {
-			const requestService = new RecordingRequestService(() => requestContext(200, {}));
-			const manifestService = new TestExtensionGalleryManifestService();
-			manifestService.setAuthorization('resource-token', 'https://marketplace.test');
-			const galleryService = createExtensionGalleryService(requestService, new NullLogService(), manifestService);
-
-			await galleryService.reportStatistic('publisher', 'extension', '1.0.0', StatisticType.Install);
-			manifestService.setAuthorization('other-token', 'https://public.test');
-			await galleryService.reportStatistic('publisher', 'extension', '1.0.0', StatisticType.Install);
-
-			assert.deepStrictEqual(requestService.authorizationHeaders, ['Bearer resource-token', undefined]);
-		});
-	}
 
 	test('getExtensions uses latest resource API for extension info with uuid', async () => {
 		const requestService = new RecordingRequestService(options => options.type === 'GET' ? requestContext(200, rawLatestExtension()) : requestContext(200, galleryQueryResponse([])));
@@ -543,23 +448,6 @@ suite('Extension Gallery Service', () => {
 		);
 
 		assert.deepStrictEqual(extensions, []);
-	});
-
-	test('getExtensions can return blocking metadata for an explicitly requested version', async () => {
-		const rawExtension = rawLatestExtension([rawVersion('2.0.0', 'blocked'), rawVersion('1.0.0')]);
-		const requestService = new RecordingRequestService(() => requestContext(200, galleryQueryResponse([rawExtension])));
-		const galleryService = createExtensionGalleryService(requestService);
-
-		const extensions = await galleryService.getExtensions(
-			[{ id: 'publisher.extension', version: '2.0.0' }],
-			{ targetPlatform: TargetPlatform.UNIVERSAL, includeBlockedVersions: true },
-			CancellationToken.None
-		);
-
-		assert.deepStrictEqual(
-			extensions.map(extension => ({ version: extension.version, blockingInfo: extension.blockingInfo })),
-			[{ version: '2.0.0', blockingInfo: { origin: ExtensionBlockingOrigin.Service, scope: ExtensionBlockingScope.Version } }]
-		);
 	});
 
 	test('sorting single extension version without target platform', async () => {

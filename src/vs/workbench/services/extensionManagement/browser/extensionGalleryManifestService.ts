@@ -21,7 +21,6 @@ class WebExtensionGalleryManifestService extends ExtensionGalleryManifestService
 			const channel = remoteConnection.getChannel('extensionGalleryManifest');
 			this.getExtensionGalleryManifest().then(manifest => {
 				channel.call('setExtensionGalleryManifest', [manifest]);
-				this._register(this.onDidChangeExtensionGalleryManifest(manifest => channel.call('setExtensionGalleryManifest', [manifest])));
 			});
 		}
 	}
