@@ -5,6 +5,7 @@ packages:
   - .vscode/extensions/vscode-pr-pinger
   - extensions
   - extensions/configuration-editing
+  - extensions/cpp
   - extensions/css-language-features
   - extensions/css-language-features/server
   - extensions/debug-auto-launch
@@ -26,7 +27,9 @@ packages:
   - extensions/npm
   - extensions/pdf-preview
   - extensions/php-language-features
+  - extensions/python
   - extensions/references-view
+  - extensions/rust
   - extensions/search-result
   - extensions/terminal-suggest
   - extensions/typescript-language-features
@@ -34,13 +37,9 @@ packages:
   - extensions/vscode-colorize-perf-tests
   - extensions/vscode-colorize-tests
   - scripts
-  - test/automation
   - test/componentFixtures/playwright
   - test/integration/browser
   - test/monaco
-  - test/sanity
-  - test/scenario
-  - test/smoke
   - test/unit
 pnpmfile: .pnpmfile.mjs
 nodeLinker: isolated
@@ -59,7 +58,6 @@ minimumReleaseAgeExclude:
   - '@vscode/*'
   - '@xterm/*'
   - electron
-  - native-keymap
   - node-pty
   - playwright*
   - typescript
@@ -83,14 +81,10 @@ ignoredOptionalDependencies:
 allowBuilds:
   '@parcel/watcher@2.5.6': true
   '@playwright/browser-chromium@1.61.1': true
-  '@vscode/deviceid@0.1.5': true
   '@vscode/fs-copyfile@2.0.0': true
   '@vscode/native-watchdog@1.4.6': true
-  '@vscode/ripgrep@1.17.1': true
   '@vscode/spdlog@0.15.8': true
-  '@vscode/sqlite3@5.1.12-vscode': true
   '@vscode/windows-ca-certs@0.3.4': true
-  '@vscode/windows-mutex@0.5.3': true
   '@vscode/windows-process-tree@0.8.0': true
   '@vscode/windows-registry@1.3.0': true
   bufferutil@4.1.0: true
@@ -103,8 +97,6 @@ allowBuilds:
   fsevents@2.3.3: true
   kerberos@2.1.1: true
   koffi@3.2.1: false
-  native-is-elevated@0.9.0: true
-  native-keymap@3.4.0: true
   node-pty@1.2.0-beta.18: true
   protobufjs@7.6.5: false
   ssh2: false
@@ -118,6 +110,41 @@ overrides:
   yauzl: ^3.3.1
   vscode-css-languageservice>vscode-languageserver-types: 3.18.3
   lodash-es: 4.18.1
+  # audit: patched versions of transitive dependencies
+  '@types/jsdom>parse5': ^8.1.1
+  braces: ^3.0.3
+  postcss@<8.5.18: ^8.5.18
+  decode-uri-component: ^0.5.1
+  node-forge: ^1.4.1
+  vite@>=8.0.0 <8.1.6: ^8.1.6
+  proxy-addr: ^2.0.8
+  npm-run-all2>cross-spawn: ^7.1.1
+  '@malept/cross-spawn-promise>cross-spawn': ^7.1.1
+  body-parser@>=2.0.0 <2.4.0: ^2.4.0
+  '@modelcontextprotocol/sdk': ^1.32.0
+  ws@>=8.0.0 <8.23.0: ^8.23.0
+  micromatch@<4.0.8: ^4.0.8
+  '@octokit/request@<8.4.1': ^8.4.1
+  '@octokit/request-error@<5.1.1': ^5.1.1
+  hono: ^4.13.16
+  '@hono/node-server': ^2.1.3
+  ip-address@<10.7.4: ^10.7.4
+  fast-uri@<3.1.9: ^3.1.9
+  qs@<6.16.1: ^6.16.1
+  terser@<5.51.3: ^5.51.3
+  fast-xml-parser@<5.12.1: ^5.12.1
+  css-what@<8.1.0: ^8.1.0
+  katex@<0.18.2: ^0.18.2
+  diff@<8.0.3: ^8.0.3
+  serialize-javascript@<7.1.3: ^7.1.3
+  semver@>=7.0.0 <7.8.6: ^7.8.6
+  semver@>=6.0.0 <6.3.2: ^6.3.2
+  semver@<5.7.3: ^5.7.3
+  minimatch@>=7.0.0 <11.0.10: ^11.0.10
+  glob@>=9.0.0 <14.0.6: ^14.0.6
+  axios>follow-redirects: ^1.16.2
+  chrome-remote-interface>ws: ^7.5.14
+  '@vscode/sandbox-runtime>zod': ^4.6.6
   '@vscode/web-editors@0.0.2-150>@vscode/hubrpc': 0.0.2-54
   '@vscode/web-editors@0.0.2-104>@vscode/hubrpc': 0.0.2-54
   '@vscode/web-editors@0.0.2-41>@vscode/hubrpc': 0.0.2-15

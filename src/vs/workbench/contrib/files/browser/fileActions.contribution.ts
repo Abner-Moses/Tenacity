@@ -163,7 +163,7 @@ export const revealInSideBarCommand = {
 };
 
 /**
- * Appends the reveal command to a menu, labelled after the view it reveals in.
+ * Appends the reveal command to a menu.
  */
 function appendRevealInSideBarMenuItem(menuId: MenuId, group: string, order: number, when: ContextKeyExpression): void {
 	MenuRegistry.appendMenuItem(menuId, { group, order, command: revealInSideBarCommand, when: when });
@@ -280,14 +280,14 @@ appendToCommandPalette({
 	id: NEW_FILE_COMMAND_ID,
 	title: NEW_FILE_LABEL,
 	category: Categories.File
-}, ContextKeyExpr.and(WorkspaceFolderCountContext.notEqualsTo('0')));
+}, WorkspaceFolderCountContext.notEqualsTo('0'));
 
 appendToCommandPalette({
 	id: NEW_FOLDER_COMMAND_ID,
 	title: NEW_FOLDER_LABEL,
 	category: Categories.File,
 	metadata: { description: nls.localize2('newFolderDescription', "Create a new folder or directory") }
-}, ContextKeyExpr.and(WorkspaceFolderCountContext.notEqualsTo('0')));
+}, WorkspaceFolderCountContext.notEqualsTo('0'));
 
 appendToCommandPalette({
 	id: NEW_UNTITLED_FILE_COMMAND_ID,

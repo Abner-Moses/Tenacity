@@ -44,6 +44,7 @@ const extensionCompilation = new BuildLifecycle(
 // });
 const compilations = [
 	'extensions/configuration-editing/tsconfig.json',
+	'extensions/cpp/tsconfig.json',
 	'extensions/css-language-features/client/tsconfig.json',
 	'extensions/css-language-features/server/tsconfig.json',
 	'extensions/debug-auto-launch/tsconfig.json',
@@ -65,7 +66,9 @@ const compilations = [
 	'extensions/npm/tsconfig.json',
 	'extensions/pdf-preview/tsconfig.json',
 	'extensions/php-language-features/tsconfig.json',
+	'extensions/python/tsconfig.json',
 	'extensions/references-view/tsconfig.json',
+	'extensions/rust/tsconfig.json',
 	'extensions/search-result/tsconfig.json',
 	'extensions/typescript-language-features/web/tsconfig.json',
 	'extensions/typescript-language-features/tsconfig.json',

@@ -76,7 +76,20 @@
 	flex: 1 100%;
 }
 
+.monaco-workbench:not(.hc-black):not(.hc-light) .part.editor > .content .gettingStartedContainer .product-name {
+	font-family: 'Tenacity Brand', var(--monaco-monospace-font), monospace;
+	background: linear-gradient(90deg, #C46535, #DB9F84);
+	-webkit-background-clip: text;
+	background-clip: text;
+	-webkit-text-fill-color: transparent;
+	color: transparent;
+	width: fit-content;
+	/* inherited fixed line-height (em of parent) makes the box shorter than the glyphs; background-clip:text clips the "y" */
+	line-height: normal;
+}
+
 .monaco-workbench .part.editor > .content .gettingStartedContainer .subtitle {
+	font-family: 'Tenacity Brand', var(--monaco-monospace-font), monospace;
 	margin-top: .6em;
 	font-size: 2em;
 	display: block;
@@ -85,6 +98,10 @@
 .monaco-workbench.hc-black .part.editor > .content .gettingStartedContainer .subtitle,
 .monaco-workbench.hc-light .part.editor > .content .gettingStartedContainer .subtitle {
 	font-weight: 200;
+}
+
+.monaco-workbench .part.editor > .content .gettingStartedContainer .index-list > h2 {
+	font-family: 'Tenacity Brand', var(--monaco-monospace-font), monospace;
 }
 
 .monaco-workbench .part.editor > .content .gettingStartedContainer h2 {
@@ -256,10 +273,12 @@
 }
 
 .monaco-workbench .part.editor > .content .gettingStartedContainer .gettingStartedSlideCategories .recently-opened li > .button-link {
+	font-family: -apple-system, BlinkMacSystemFont, sans-serif;
 	flex-shrink: 0;
 }
 
 .monaco-workbench .part.editor > .content .gettingStartedContainer .gettingStartedSlideCategories .recently-opened li > .path {
+	font-family: -apple-system, BlinkMacSystemFont, sans-serif;
 	flex: 1;
 	min-width: 0;
 	overflow: hidden;

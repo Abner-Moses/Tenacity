@@ -101,18 +101,22 @@ suite('Webview service worker', () => {
 		const origin = 'vscode-webview://webview-origin';
 		const location = new URL(`${origin}/service-worker.js?v=6&vscode-resource-base-authority=vscode-resource.vscode-cdn.net&remoteAuthority=&platform=electron`);
 		const listeners = new Map<string, (event: object) => void>();
-		const clients = new Set<{ readonly id: string; readonly url: string; readonly type: 'window'; postMessage(message: ResourceRequest): void }>();
+		const clients = new Set<{ readonly id: string; readonly url: string; readonly type: 'window' }>();
+		const outerFrames = new Map<string, (message: ResourceRequest) => void>();
 		const self = {
 			location,
 			addEventListener: (type: string, listener: (event: object) => void) => listeners.set(type, listener),
 			clients: {
 				get: async (id: string) => [...clients].find(client => client.id === id),
-				matchAll: async (options?: { type?: string }) => options?.type === 'worker' || options?.type === 'sharedworker' ? [] : [...clients],
+				matchAll: async () => [], // As in WKWebView
 			},
 		};
-		const caches = { open: async () => ({ match: async () => undefined }) };
+		const caches = undefined; // As in WKWebView
 		const quietConsole = { log: () => { }, error: () => { } };
-		new Function('self', 'location', 'caches', 'console', 'performance', readWorkerSource())(self, location, caches, quietConsole, { mark: () => { } });
+		class TestBroadcastChannel {
+			postMessage(message: ResourceRequest & { webviewId: string }) { outerFrames.get(message.webviewId)?.(message); }
+		}
+		new Function('self', 'location', 'caches', 'console', 'performance', 'BroadcastChannel', readWorkerSource())(self, location, caches, quietConsole, { mark: () => { } }, TestBroadcastChannel);
 
 		const dispatch = (type: string, event: object) => listeners.get(type)?.(event);
 
@@ -120,17 +124,11 @@ suite('Webview service worker', () => {
 			addWebview(id: string): TestWebview {
 				const requests: ResourceRequest[] = [];
 				let onDidRequest = () => { };
-				const outerFrame = {
-					id: `${id}-outer`,
-					url: `${origin}/index.html?id=${id}`,
-					type: 'window' as const,
-					postMessage: (message: ResourceRequest) => {
-						requests.push(message);
-						onDidRequest();
-					},
-				};
-				const innerFrame = { id: `${id}-inner`, url: `${origin}/fake.html?id=${id}`, type: 'window' as const, postMessage: () => { } };
-				clients.add(outerFrame);
+				outerFrames.set(id, message => {
+					requests.push(message);
+					onDidRequest();
+				});
+				const innerFrame = { id: `${id}-inner`, url: `${origin}/fake.html?id=${id}`, type: 'window' as const };
 				clients.add(innerFrame);
 				return {
 					requests,
@@ -151,7 +149,7 @@ suite('Webview service worker', () => {
 						return response;
 					},
 					remove: () => {
-						clients.delete(outerFrame);
+						outerFrames.delete(id);
 						clients.delete(innerFrame);
 					},
 				};

@@ -35,13 +35,6 @@ async function ensureNodeModules() {
 	}
 }
 
-async function getElectron() {
-	const { shouldDownloadElectron } = await import('./electronVersion.ts');
-	if (shouldDownloadElectron(rootDir)) {
-		await runPnpm(['run', 'electron']);
-	}
-}
-
 async function ensureCompiled() {
 	if (!(await exists('out'))) {
 		await runPnpm(['run', 'compile']);
@@ -50,7 +43,6 @@ async function ensureCompiled() {
 
 async function main() {
 	await ensureNodeModules();
-	await getElectron();
 	await ensureCompiled();
 
 	// Can't require this until after dependencies are installed

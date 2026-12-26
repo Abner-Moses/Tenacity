@@ -37,7 +37,7 @@ While VS Code is running (even unfocused), pressing that combination runs the co
 - **Desktop only.** The flag is inert on web/server (there is no `globalShortcut` there, and the
   contribution is `electron-browser`).
 - **Always on.** There is no setting to enable/disable it and no first-run dialog.
-- **Features can offer a one-click opt-in.** A chat tip built on `SystemWideKeybindingTip` (`src/vs/workbench/contrib/chat/electron-browser/systemWideKeybindingTip.ts`) writes a user keybinding with `"systemWide": true` through `IKeybindingEditingService`, after checking `selectSystemWideKeybindings` for conflicts. The Agents Window's tip offers Open Agents Window on `ctrl+cmd+a`, and chat offers the keybinding of Attach Screenshot of App Window once the user has attached such a screenshot. Features never register OS shortcuts themselves. The Agents window registers the system-wide keybindings of Open Agents Window, Show Agents Launcher and Attach Screenshot of App Window, so that they work while it is the only window open.
+- **Features can offer a one-click opt-in.** A chat tip built on `SystemWideKeybindingTip` (`src/vs/workbench/contrib/chat/electron-browser/systemWideKeybindingTip.ts`) writes a user keybinding with `"systemWide": true` through `IKeybindingEditingService`, after checking `selectSystemWideKeybindings` for conflicts. Chat offers the keybinding of Attach Screenshot of App Window once the user has attached such a screenshot. Features never register OS shortcuts themselves.
 
 The `systemWide` boolean is declared in the `keybindings.json` JSON schema in
 `src/vs/workbench/services/keybinding/browser/keybindingService.ts`.
@@ -51,7 +51,6 @@ existing native-host IPC channel.
 sequenceDiagram
     participant KB as IKeybindingService (renderer)
     participant C as SystemWideKeybindingsContribution (renderer)
-    participant A as OpenAgentsWindowSystemWideKeybindingContribution (Agents renderer)
     participant NH as NativeHostMainService (main)
     participant G as GlobalKeybindingsMainService (main)
     participant OS as Electron globalShortcut / OS
@@ -60,9 +59,6 @@ sequenceDiagram
     KB->>C: onDidUpdateKeybindings (also fires on layout change)
     C->>C: selectSystemWideKeybindings() (debounced 200ms)
     C->>NH: syncSystemWideKeybindings(payload)  [per window]
-    KB->>A: initial sync after restore / onDidUpdateKeybindings
-    A->>A: select all, then keep direct Open Agents Window bindings
-    A->>NH: syncSystemWideKeybindings(payload)  [Agents window]
     NH->>G: updateKeybindings(windowId, payload)
     G->>OS: register / unregister accelerators (union across windows)
     G-->>C: { failed: string[] }  (surfaced as a warning notification)
@@ -103,17 +99,6 @@ owns the standard desktop workbench synchronization. Registered as a workbench c
   1. collects candidates (logging unsupported/duplicate entries),
   2. warns once per label about ignored `when` clauses (`warnedWhenLabels` guard),
   3. delegates payload synchronization and deduplicated failure reporting to the shared client.
-
-**`src/vs/sessions/contrib/openAgentsWindow/electron-browser/openAgentsWindow.contribution.ts`**
-is the narrow Agents Window owner. It runs the shared selection over the complete resolved
-keybinding list before retaining only direct `workbench.action.toggleSidebarVisibility`,
-`workbench.action.agentsLauncher` and `workbench.action.chat.attachAppWindowScreenshot` candidates. This preserves global first-binding-wins semantics when another command claims the same accelerator.
-It synchronizes immediately after `WorkbenchPhase.AfterRestored`, debounces later keybinding
-updates, and skips unchanged payloads. The Agents owner suppresses duplicate ignored-`when`
-warnings but reports OS registration failures because it may be the only open feedback surface.
-
-The Agents-specific ownership and profile contract is specified in
-[`src/vs/sessions/SYSTEM_WIDE_KEYBINDING.md`](../../../../sessions/SYSTEM_WIDE_KEYBINDING.md).
 
 **`src/vs/workbench/electron-browser/window.ts`** — handles the `vscode:runAction` IPC in the
 renderer. For `request.from === 'systemWideKeybinding'` it runs the command with **exactly** the
@@ -174,9 +159,6 @@ registrations. Wired up in `src/vs/code/electron-main/app.ts` with the real Elec
   path fires only its own event, so both are needed. On `ILifecycleMainService.onWillShutdown` and
   on dispose it unregisters everything. When the last window closes on macOS (the app keeps
   running), all system-wide accelerators are released; previously they stayed registered but inert.
-  An open Agents Window still owns the Open Agents Window, Show Agents Launcher and Attach Screenshot of
-  App Window bindings after all editor windows close (see
-  [`src/vs/sessions/SYSTEM_WIDE_KEYBINDING.md`](../../../../sessions/SYSTEM_WIDE_KEYBINDING.md)).
 
 ### How the `systemWide` flag is plumbed
 
@@ -207,10 +189,7 @@ The boolean travels from `keybindings.json` to `ResolvedKeybindingItem`:
    a persistent conflict is reported once, not on every re-sync.
 6. **Stable trigger callback reading live state** — registering once per accelerator (rather than
    re-registering on every payload change) avoids races and stale command/args capture.
-7. **Narrow Agents Window ownership** — the Agents renderer reports only a globally selected direct
-   Open Agents Window binding. This keeps the shortcut registered after editor windows close without
-   making the Agents Window a dispatcher for unrelated commands.
-8. **Per-owner failure feedback** — registration failures are returned to each renderer that owns
+7. **Per-owner failure feedback** — registration failures are returned to each renderer that owns
    the accelerator. Each owner may surface the same warning, which ensures the error remains visible
    when only one renderer survives.
 
@@ -229,9 +208,6 @@ The boolean travels from `keybindings.json` to `ResolvedKeybindingItem`:
 - `src/vs/workbench/contrib/keybindings/test/electron-browser/systemWideKeybindings.test.ts` — the
   pure `selectSystemWideKeybindings`: eligibility filtering, unsupported (chords/modifiers),
   duplicates.
-- `src/vs/sessions/contrib/openAgentsWindow/test/electron-browser/openAgentsWindow.contribution.test.ts`
-  — post-selection Open Agents Window filtering, argument preservation, payload deduplication and
-  clearing, registration-failure reporting, and the command-only Agents registration.
 - `keybindingIO.test.ts` / `keybindingEditing.test.ts` — round-trip of the `systemWide` flag through
   parse/serialize.
 
@@ -249,5 +225,5 @@ The boolean travels from `keybindings.json` to `ResolvedKeybindingItem`:
   eligibility logic.
 - Commands run by system-wide keybindings usually execute while VS Code is inactive or hidden, and
   `onTrigger` does not focus any window. A command that surfaces UI must focus its window with
-  `FocusMode.Force` (as `workbench.action.focusWindow` and Open Agents Window do), because
+  `FocusMode.Force` (as `workbench.action.focusWindow` does), because
   `FocusMode.Transfer` is a no-op for a hidden app on macOS.

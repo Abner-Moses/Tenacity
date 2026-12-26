@@ -1,7 +1,8 @@
 {
 	"$schema": "https://schema.tauri.app/config/2",
-	"productName": "Tenacity OSS",
-	"identifier": "com.continuum.tenacity-oss",
+	"version": "../package.json",
+	"productName": "Tenacity",
+	"identifier": "com.continuum.tenacity",
 	"app": {
 		"withGlobalTauri": true,
 		"windows": [],
@@ -9,9 +10,12 @@
 			"csp": null
 		}
 	},
+	"plugins": {
+		"updater": { "pubkey": "", "requireSignedVersion": true }
+	},
 	"bundle": {
 		"active": true,
-		"targets": ["app", "dmg"],
+		"targets": ["app"],
 		"category": "DeveloperTool",
 		"copyright": "© Continuum",
 		"icon": ["icons/icon.png", "icons/icon.icns"],

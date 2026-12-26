@@ -8,9 +8,11 @@
 import * as path from 'path';
 import * as http from 'http';
 import * as https from 'https';
+import { promises as fs } from 'fs';
 import { URL } from 'url';
 import { imageSize } from 'image-size';
-import { ISizeCalculationResult } from 'image-size/dist/types/interface';
+
+type ISizeCalculationResult = ReturnType<typeof imageSize>;
 
 const reUrl = /^https?:/;
 export type ImageInfoWithScale = {
@@ -46,13 +48,7 @@ function getImageSizeFromFile(file: string): Promise<ImageInfoWithScale | undefi
 			}
 		}
 
-		imageSize(file, (err: Error | null, size?: ISizeCalculationResult) => {
-			if (err) {
-				reject(err);
-			} else {
-				resolve(sizeForFileName(path.basename(file), size));
-			}
-		});
+		fs.readFile(file).then(data => sizeForFileName(path.basename(file), imageSize(data))).then(resolve, reject);
 	});
 }
 

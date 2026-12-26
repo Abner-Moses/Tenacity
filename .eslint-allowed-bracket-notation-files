@@ -155,46 +155,17 @@ src/vs/sessions/electron-browser/sessions.ts
 src/vs/sessions/test/browser/chatGroupsView.test.ts
 
 # Build, CI, and scripts (48 files)
-build/azure-pipelines/common/apply-sdk-canary-override.ts
-build/azure-pipelines/common/createBuild.ts
-build/azure-pipelines/common/downloadNotice.ts
-build/azure-pipelines/common/getPublishAuthTokens.ts
-build/azure-pipelines/common/publish.ts
-build/azure-pipelines/common/releaseBuild.ts
-build/azure-pipelines/common/sign-win32.ts
-build/azure-pipelines/common/sign.ts
-build/azure-pipelines/distro/mixin-quality.ts
-build/azure-pipelines/oss/audit-notices.ts
-build/azure-pipelines/oss/merge-notices.ts
-build/azure-pipelines/oss/scan-licenses.ts
-build/azure-pipelines/upload-cdn.ts
-build/azure-pipelines/upload-nlsmetadata.ts
-build/azure-pipelines/upload-sourcemaps.ts
-build/darwin/create-dmg.ts
-build/darwin/create-universal-app.ts
-build/darwin/sign-server.ts
-build/darwin/sign.ts
-build/darwin/verify-macho.ts
-build/gulpfile.vscode.linux.ts
-build/gulpfile.vscode.ts
-build/gulpfile.vscode.win32.ts
 build/hygiene.ts
 build/lib/builtInExtensions.ts
 build/lib/compilation.ts
-build/lib/electron.ts
 build/lib/fetch.ts
 build/lib/getVersion.ts
 build/lib/i18n.ts
-build/lib/policies/exportPolicyData.ts
 build/lib/preLaunch.ts
-build/lib/test/render.test.ts
-build/linux/debian/install-sysroot.ts
-build/linux/libcxx-fetcher.ts
 build/npm/postinstall.ts
 build/npm/preinstall.ts
 build/npm/update-localization-extension.ts
 build/rspack/rspack.serve-out.config.mts
-build/win32/explorer-dll-fetcher.ts
 scripts/code-server.js
 scripts/code-web.js
 
@@ -206,30 +177,20 @@ src/bootstrap-meta.ts
 src/bootstrap-node.ts
 src/bootstrap-server.ts
 src/cli.ts
-src/main.ts
 src/server-cli.ts
 src/server-main.ts
 src/vs/code/electron-browser/workbench/workbench.ts
-src/vs/code/electron-main/app.ts
-src/vs/code/electron-main/main.ts
 src/vs/code/node/cli.ts
 src/vs/code/node/cliProcessMain.ts
 src/vs/code/test/node/bootstrapESM.test.ts
 src/vs/platform/diagnostics/node/diagnosticsService.ts
 src/vs/platform/dialogs/electron-browser/dialog.ts
 src/vs/platform/environment/common/environmentService.ts
-src/vs/platform/environment/electron-main/environmentMainService.ts
 src/vs/platform/environment/node/argvHelper.ts
 src/vs/platform/environment/node/userDataPath.ts
-src/vs/platform/environment/test/electron-main/environmentMainService.test.ts
 src/vs/platform/environment/test/node/userDataPath.test.ts
-src/vs/platform/launch/electron-main/launchMainService.ts
-src/vs/platform/native/electron-main/auth.ts
 src/vs/platform/product/common/product.ts
 src/vs/platform/shell/node/shellEnv.ts
-src/vs/platform/utilityProcess/electron-main/utilityProcess.ts
-src/vs/platform/windows/electron-main/windowImpl.ts
-src/vs/platform/windows/electron-main/windowsMainService.ts
 src/vs/server/node/remoteAgentEnvironmentImpl.ts
 src/vs/server/node/remoteExtensionHostAgentCli.ts
 src/vs/server/node/remoteExtensionHostAgentServer.ts
@@ -257,7 +218,6 @@ src/vs/base/node/shell.ts
 src/vs/base/node/terminalEncoding.ts
 src/vs/base/parts/ipc/node/ipc.net.ts
 src/vs/base/parts/ipc/test/node/testApp.ts
-src/vs/base/parts/sandbox/electron-browser/preload.ts
 src/vs/base/test/browser/markdownRenderer.test.ts
 src/vs/base/test/common/decorators.test.ts
 src/vs/base/test/common/keyCodes.test.ts
@@ -339,7 +299,6 @@ src/vs/platform/configuration/test/common/configurationRegistry.test.ts
 src/vs/platform/configuration/test/common/policyConfiguration.test.ts
 src/vs/platform/contextkey/browser/contextKeyService.ts
 src/vs/platform/policy/test/common/policy.test.ts
-src/vs/platform/userDataProfile/electron-main/userDataProfile.ts
 src/vs/workbench/services/configuration/common/configurationModels.ts
 src/vs/workbench/services/configuration/test/browser/configurationEditing.test.ts
 src/vs/workbench/services/configuration/test/common/configurationModels.test.ts
@@ -364,7 +323,6 @@ src/vs/workbench/services/telemetry/test/node/commonProperties.test.ts
 
 # Remote, tunnels, networking, and authentication (11 files)
 src/vs/platform/github/common/githubTransport.ts
-src/vs/platform/remote/node/wsl.ts
 src/vs/platform/request/node/requestService.ts
 src/vs/platform/tunnel/node/tunnelProxy.ts
 src/vs/platform/tunnel/test/node/tunnelProxy.test.ts

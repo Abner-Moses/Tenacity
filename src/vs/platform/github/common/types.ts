@@ -12,7 +12,7 @@ export type RequestFetch = CancellableFetch;
 
 /** Fixed API domains for request attribution, independent of callers and quota identities. */
 export const gitHubRequestDomains = [
-	'actions', 'capabilities', 'checks', 'connectors', 'content', 'credentials',
+	'actions', 'capabilities', 'checks', 'content', 'credentials',
 	'gists', 'issues', 'notifications', 'organizations', 'pullRequests', 'repositories', 'reviews',
 	'search', 'users', 'other',
 ] as const;

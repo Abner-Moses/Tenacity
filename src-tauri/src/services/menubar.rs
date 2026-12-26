@@ -33,7 +33,19 @@ fn click_event(id: &str) -> Option<Json> {
 	Some(serde_json::json!({ "channel": "vscode:runKeybinding", "args": [{ "userSettingsLabel": label }] }))
 }
 
-/// Shared state: the app (the window's event channel lives in `ipc::Renderer`).
+/// Commands that also work with no window open, by opening one (upstream's `fallbackMenuHandlers`).
+const OPENS_WINDOW: [&str; 2] = ["workbench.action.newWindow", "workbench.action.files.newUntitledFile"];
+
+/// The id of a command's menu item; `keybinding` is set when the item shows a native accelerator.
+/// `OPENS_WINDOW` commands keep their `cmd:` id: with no window, `on_click` must know the command.
+fn menu_id(command: &str, keybinding: Option<&str>) -> String {
+	match keybinding {
+		Some(label) if !OPENS_WINDOW.contains(&command) => format!("{KEYBINDING_PREFIX}{label}"),
+		_ => format!("{ID_PREFIX}{command}"),
+	}
+}
+
+/// Shared state: the app (the window's event channel lives in `ipc::Windows`).
 pub struct Menubar {
 	app: AppHandle,
 }
@@ -52,26 +64,35 @@ impl Menubar {
 			self.app.exit(0);
 			return;
 		}
-		// Upstream main opens recent entries itself; so do we.
+		let Some(label) = self.app.state::<crate::ipc::Windows>().focused() else {
+			// The app outlives its last window (macOS). Like upstream, only a short list acts with no window:
+			// new window / new untitled file open an empty window, Open Recent opens the entry in one.
+			// shortcut: Open Recent files (`file:`) open an empty window without the file, and Open Folder/Workspace
+			// pickers do nothing (upstream shows the picker); route them if users miss it.
+			let new_window = id.strip_prefix(ID_PREFIX).is_some_and(|c| OPENS_WINDOW.contains(&c));
+			if !(new_window || id.starts_with(OPEN_PREFIX) || id.starts_with(FILE_PREFIX)) || self.app.state::<crate::services::lifecycle::Lifecycle>().is_exiting() {
+				return;
+			}
+			let folder = id.strip_prefix(OPEN_PREFIX).map(Into::into);
+			if let Err(e) = crate::open_window(&self.app, folder) {
+				eprintln!("Tenacity: cannot open a window: {e}");
+			}
+			return;
+		};
+		// Upstream main opens recent entries itself: the window that has it open, else the focused window.
 		if let Some(path) = id.strip_prefix(OPEN_PREFIX) {
-			let host = self.app.state::<Arc<crate::services::native_host::NativeHost>>().inner().clone();
-			let path = std::path::PathBuf::from(path);
-			// open_workspace can show a blocking message box: keep it off the main thread.
-			std::thread::spawn(move || {
-				if let Err(e) = host.open_workspace(path) {
-					eprintln!("Tenacity: cannot open the recent entry: {e:?}");
-				}
-			});
+			if let Err(e) = self.app.state::<Arc<crate::services::native_host::NativeHost>>().open_in(&label, path.into(), true) {
+				eprintln!("Tenacity: cannot open recent: {e}");
+			}
 			return;
 		}
 		if let Some(path) = id.strip_prefix(FILE_PREFIX) {
 			let files = [serde_json::json!({ "fileUri": crate::window_config::file_uri(std::path::Path::new(path)) })];
-			self.app.state::<crate::ipc::Renderer>().send(&serde_json::json!({ "channel": "vscode:openFiles", "args": [{ "filesToOpenOrCreate": files }] }));
+			self.app.state::<crate::ipc::Windows>().send_focused(&serde_json::json!({ "channel": "vscode:openFiles", "args": [{ "filesToOpenOrCreate": files }] }));
 			return;
 		}
 		let Some(event) = click_event(id) else { return };
-		// shortcut: one window, so the click goes to it (upstream picks the focused window).
-		self.app.state::<crate::ipc::Renderer>().send(&event);
+		self.app.state::<crate::ipc::Windows>().send_focused(&event);
 	}
 
 	fn update(&self, data: Json) {
@@ -107,7 +128,7 @@ fn build(app: &AppHandle, data: &Json) -> tauri::Result<Menu<Wry>> {
 		&PredefinedMenuItem::hide_others(app, None)?,
 		&PredefinedMenuItem::show_all(app, None)?,
 		&PredefinedMenuItem::separator(app)?,
-		// shortcut: macOS only, the Dock's Quit and logout still send terminate: and skip the veto (tao has no applicationShouldTerminate).
+		// shortcut: macOS only, the Dock's Quit and logout reach the veto through `dock_quit` in lib.rs.
 		&MenuItemBuilder::with_id(QUIT_ID, format!("Quit {}", app.package_info().name)).accelerator("CmdOrCtrl+Q").build(app)?,
 	] {
 		app_menu.append(item)?;
@@ -170,10 +191,7 @@ fn fill(app: &AppHandle, submenu: &Submenu<Wry>, items: &[Json], keybindings: &J
 				let checked = item["checked"].as_bool();
 				// A key tauri cannot parse fails the build: retry without the shortcut.
 				let build = |accelerator: &Option<String>| -> tauri::Result<()> {
-					let menu_id = match (accelerator, key["userSettingsLabel"].as_str()) {
-						(Some(_), Some(label)) => format!("{KEYBINDING_PREFIX}{label}"),
-						_ => format!("{ID_PREFIX}{id}"),
-					};
+					let menu_id = menu_id(id, accelerator.as_ref().and(key["userSettingsLabel"].as_str()));
 					if let Some(checked) = checked {
 						let mut b = CheckMenuItemBuilder::with_id(&menu_id, &label).enabled(enabled).checked(checked);
 						if let Some(a) = accelerator {
@@ -255,7 +273,7 @@ impl ServerChannel for Channel {
 	fn call(&self, _ctx: &str, command: &str, arg: Value) -> BoxFuture<'static, Result<Value, CallError>> {
 		let result = match command {
 			"updateMenubar" => {
-				self.0.update(arg.into_json()[1].clone());
+				self.0.update(arg.into_json()[1].take());
 				Ok(Value::Undefined)
 			}
 			_ => Err(CallError::message(format!("Call not found: {command}"))),
@@ -284,6 +302,13 @@ mod tests {
 		assert_eq!(click_event("cmd:a.b").unwrap()["args"][0]["id"], "a.b");
 		assert_eq!(click_event("kb:shift+cmd+p").unwrap()["channel"], "vscode:runKeybinding");
 		assert!(click_event("other").is_none());
+	}
+
+	#[test]
+	fn window_opening_items_keep_their_command() {
+		assert_eq!(menu_id("workbench.action.newWindow", Some("shift+cmd+n")), "cmd:workbench.action.newWindow");
+		assert_eq!(menu_id("a.b", Some("cmd+b")), "kb:cmd+b");
+		assert_eq!(menu_id("a.b", None), "cmd:a.b");
 	}
 
 	#[test]

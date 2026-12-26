@@ -1,14 +1,19 @@
-# CLAUDE.md: Tenacity OSS
+# CLAUDE.md: Tenacity
 
-**Tenacity OSS** (by Continuum) is a barebones, essential IDE. It is the VS Code workbench
+**Tenacity** (by Continuum) is a barebones, essential IDE. It is the VS Code workbench
 (from Code-OSS, MIT) with everything non-essential stripped out, running on **Tauri 2** instead
-of Electron, with a **Rust main process**. Target: **macOS only for now** (owner's instruction,
-2026-12-01). Windows comes later; Linux is out of scope. Mark macOS-only code with a
+of Electron, with a **Rust main process**. Target: **macOS only for now** (decision 2026-12-01).
+Windows comes later; Linux is out of scope. Mark macOS-only code with a
 `// shortcut: macOS only, …` comment so it's easy to find when Windows starts.
 
-## If the user just types "continue"
+## Resuming work ("continue")
 
-That means: pick up the next unfinished task without asking. Do this, in order:
+When there is no specific task, pick up the next unfinished item without asking. In order:
+0. Load the skills first: `ponytail:ponytail` always, plus the ones HANDOFF "Now" names for the current
+   item. By kind of work: GUI checks → `computer-use`; a bug → `superpowers:systematic-debugging`;
+   IPC, URL, process or file changes → `security-review`; before saying "done" →
+   `superpowers:verification-before-completion`.
+   Then work in the worktree and branch that HANDOFF "Now" names, not in the folder the chat opened in.
 1. Read `docs/HANDOFF.md` (where the last agent, Claude or Codex, stopped), then the "Current
    state" section below, then `docs/ROADMAP.md`.
    **Review unreviewed `[codex]` commits first** (listed in HANDOFF): `git show --stat <sha>`, then
@@ -17,101 +22,97 @@ That means: pick up the next unfinished task without asking. Do this, in order:
    `wip: <item>` is an unfinished strip item: pop it and finish it, or drop it and redo the item.
 3. Do the setup in "Setup on a new Mac" if `node_modules/` or `out/` is missing.
 4. Run the four gates (typecheck, layers, compile, test-node; see "Finishing the strip") to confirm
-   the tree is green before you change anything.
+   the tree is green before changing anything.
 5. Take the **first unticked item** in `docs/ROADMAP.md` (lowest level first). Do it, run the gates,
    update the docs (rule below), commit, push. Then the next item.
-6. Stop and ask the user only for a decision not covered by `docs/DECISIONS.md`.
-7. Before you stop (always, even mid-item): rewrite the "Now" section of `docs/HANDOFF.md`, commit, push.
+6. Ask for a decision only when `docs/DECISIONS.md` doesn't cover it.
+7. Before stopping (always, even mid-item): rewrite the "Now" section of `docs/HANDOFF.md`, commit, push.
 
-Codex/GPT agents work from `AGENTS.md` and their own task list `docs/CODEX-ROADMAP.md` (ROADMAP
-items 1.4a–1.5b and 3.6 belong to Codex: don't take them unless HANDOFF says Codex is not active).
+Codex/GPT agents work from `AGENTS.md` and their own task list `docs/CODEX-ROADMAP.md` (don't
+take an unticked item from that list unless HANDOFF "Active work" says nobody has it).
 Branches: Claude pushes only to `claude/*`, Codex only to `codex/*`; claim an item by pushing
 `claude/<item-id>-<slug>` first, and merge `codex/main` into the main line only after review
-(`docs/BRANCHES.md`, mandatory). Bad agent work at any scale: `docs/RECOVERY.md`. Only Claude Opus or the owner creates `safe/` tags. Their
-commits are prefixed `[codex]`. Use Codex (GPT-6.2 Sol) for well-scoped ROADMAP items with exact
-file lists and hard gates (most strip items, single-channel ports); keep Opus for cross-file
-debugging, the step 5/7 tracer work and reviewing `[codex]` commits.
+(`docs/BRANCHES.md`, mandatory). For bad agent work at any scale see `docs/RECOVERY.md`. Only Claude
+Opus or the project owner creates `safe/` tags. Codex commits are prefixed `[codex]`. Use Codex
+(GPT-6.2 Sol) for well-scoped ROADMAP items with exact file lists and hard gates (most strip items,
+single-channel ports); keep Opus for cross-file debugging, the step 5/7 tracer work and reviewing
+`[codex]` commits.
 
-## Token management (owner's rules)
+## Team workflow
 
-The owner works on a weekly usage limit. Real numbers from 2026-12-02: one focused subagent
-fixing ~15–25 typecheck errors used 66–94k tokens; the whole remaining project is estimated at
-11–28M tokens (most likely ~20M). Steps 5 and 7 carry the most risk.
+A lead session plans and reviews; developer agents implement one item each in their own worktree.
+Steps 5 and 7 of the plan carry the most risk.
 
-**Model mix**
-- **Haiku:** mechanical work with an exact list: unused imports/variables, ticking docs, renames,
+**Model mix by task kind**
+- **Haiku 5.5** (`model: "haiku"`): mechanical work with an exact list: unused imports/variables, ticking docs, renames,
   grep-and-report. Give it the exact files and errors.
-- **Sonnet:** most real work: deleting a strip item and its fallout, porting one Rust channel,
+- **Sonnet 5.6** (`model: "sonnet"`): most real work: deleting a strip item and its fallout, porting one Rust channel,
   writing tests. One item per agent.
-- **Opus (the main session):** plans, splits work, reviews agent diffs (agents do delete real
+- **Opus 5.6 (the lead session):** plans, splits work, reviews agent diffs (agents delete real
   behaviour by mistake: check every deletion that isn't plainly AI/cloud), runs the final gates,
-  commits. Don't do bulk edits in the main session.
-- **Opus 5.5 (senior engineer subagents):** review every developer/junior branch before the merge
-  and take cross-file work. Hire them with `model: "opus"` (owner's rule, 2026-12-05).
+  commits. The lead does no bulk edits.
+- **Opus 5.6 (senior engineer subagents, `model: "opus"`):** review every developer/junior branch
+  before the merge and take cross-file work.
 
-**Team model (owner's rule, 2026-12-05): run the project like a company, quality and speed**
-- The **lead** (the Opus main session) acts as the business owner: splits the work into small tasks,
-  hires one agent per task, reviews, merges and commits. The lead does no bulk edits itself.
-- **Roles** (one task per agent):
-  - **Senior engineer** (Opus 5.5, `model: "opus"`; owner's rule, 2026-12-05): reviews every finished developer/junior branch against its ROADMAP
-    text and the strip conventions, reads every risky deletion, reports findings to the lead before
-    the merge; also takes cross-file work.
-  - **Developer / engineer** (Sonnet): implements one item: a strip item, a Rust channel port, tests.
-  - **Junior** (Haiku): one exactly specified task with step-by-step instructions (remove a
-    dependency, delete a field, rename, scout callers, tick docs).
-  - **Writer** (Haiku): docs changes with the exact text given by the lead.
-  - **Tester** (Sonnet): runs the four gates (plus `cargo test --workspace`) on the merged tree and
-    reports the first failure of each gate.
-- **Run 5–10 agents at once.** Each gets its own git worktree (`isolation: "worktree"`) so no two
-  agents edit the same tree; each commits on its worktree branch, never pushes. The lead merges the
-  branches one at a time into the item branch, then hires a tester for the merged tree.
-- **Worktree base (lesson, 2026-12-05).** Agent worktrees start from the default branch
-  `claude/great-johnson-yfcc6q`, NOT from the lead's current branch. Before hiring worktree agents,
-  merge the item branch into the main line and push, or tell each agent to first reset its worktree
-  to `<item-branch>` (an auto-mode classifier may block that; then the lead applies the agent's diff
-  as a patch). Agents never use the shared git stash; they use WIP commits.
+**Roles** (one task per agent)
+- **Lead** (Opus main session): splits the work into small tasks, assigns one agent per task,
+  reviews, merges and commits.
+- **Senior engineer** (Opus 5.6): reviews every finished developer/junior branch against its ROADMAP
+  text and the strip conventions, reads every risky deletion, reports findings to the lead before
+  the merge; also takes cross-file work.
+- **Developer / engineer** (Sonnet): implements one item: a strip item, a Rust channel port, tests.
+- **Junior** (Haiku): one exactly specified task with step-by-step instructions (remove a
+  dependency, delete a field, rename, scout callers, tick docs). Never a task that needs judgement
+  about what to keep.
+- **Writer** (Haiku): docs changes with the exact text given by the lead.
+- **Tester** (Sonnet): runs the four gates (plus `cargo test --workspace`) on the merged tree and
+  reports the first failure of each gate.
+
+**Parallel work and worktrees**
+- Run 5–10 agents at once. Each gets its own git worktree (`isolation: "worktree"`) so no two
+  agents edit the same tree; each commits on its worktree branch and never pushes. The lead merges
+  the branches one at a time into the item branch, then a tester checks the merged tree.
+- Agent worktrees start from the default branch `claude/great-johnson-yfcc6q`, not from the lead's
+  current branch. Before assigning worktree agents, merge the item branch into the main line and
+  push, or tell each agent to first reset its worktree to `<item-branch>` (an auto-mode classifier
+  may block that; then the lead applies the agent's diff as a patch). Agents never use the shared
+  git stash; they use WIP commits.
 - Tasks that change `package.json` only edit `package.json` in their worktree; the lead runs
   `pnpm install` once after merging, so `pnpm-lock.yaml` never conflicts.
-- Every agent sends progress reports (rule below); seniors review before anything is merged.
+- Parallel agents only on **disjoint files**; strip deletions in the shared tree run one at a time
+  (their typecheck errors overlap).
 
-**Discipline**
-- **Progress reports (owner's rule, 2026-12-05).** Every subagent reports to the main session while
-  it works, not only at the end: a `SendMessage` to `main` (Codex: a line in its status output) at
-  each milestone: start, error count after each fix batch, **before** deleting any file outside the
-  item's own folders (name it and why), each gate result, the final sha. The main session reads each
-  report, checks the claim against `git diff`/`grep`, and stops or corrects an agent that drifts. This
-  catches hallucinated fixes and bad deletions early.
-- **Which model for which subtask (owner's rule, 2026-12-05).** One subagent per subtask. **Sonnet**
-  for anything that needs implementation or porting (strip deletions and their fallout, Rust
-  channels, tests of real behaviour). **Haiku** for generic, well-specified work given detailed
-  step-by-step instructions (a small self-contained algorithm or helper, grep-and-report scouts,
-  renames, doc ticks). Never give Haiku a task that needs judgement about what to keep.
-- **Many small subagents, not one big one (owner's rule, 2026-12-05).** Split every task into
-  several subagents, one sub-task each (e.g. a read-only scout that lists callers, a deleter, a
-  gate runner, a docs updater), so each agent's context stays small. The main session only plans,
-  reviews and commits. Run them in parallel when the files are disjoint or each agent has its own
-  git worktree (`isolation: "worktree"`); strip deletions in the shared tree still run one at a time.
-- **Self-contained task briefs (owner's rule, 2026-12-05).** An agent must never need to read the
-  whole repo. It reads only (1) the brief it was given and (2) the files the brief names. So:
-  - Every brief (a subagent prompt, a ROADMAP item, the HANDOFF "Next task") contains: the goal in
-    one line; the exact files to read, with line ranges where they are long; the exact files to
-    edit or create; the commands to run; the "done when"; the gotchas that apply (copied in, not
-    "see CLAUDE.md"); and what to report.
-  - When you finish an item, rewrite the NEXT item's ROADMAP text and the HANDOFF "Next task" as such a
-    brief, with what you learned (file paths, method names, traps). The next agent starts from it.
-  - Docs say each fact once (DRY): a brief may copy a short rule it needs, but long reference material
-    stays in one place and the brief names the file and section to read.
-- One task per agent, a narrow prompt with exact file paths, and an explicit "done when".
-  Parallel agents only on **disjoint files**; strip deletions run one at a time (their typecheck
-  errors overlap).
+**Progress reports.** Every subagent reports to the main session while it works, not only at the
+end: a `SendMessage` to `main` (Codex: a line in its status output) at each milestone: start, error
+count after each fix batch, **before** deleting any file outside the item's own folders (name it and
+why), each gate result, the final sha. The main session reads each report, checks the claim against
+`git diff`/`grep`, and stops or corrects an agent that drifts. This catches hallucinated fixes and
+bad deletions early.
+
+**Self-contained task briefs.** An agent never needs to read the whole repo. It reads only (1) its
+brief and (2) the files the brief names. Every brief (a subagent prompt, a ROADMAP item, the HANDOFF
+"Next task") contains: the goal in one line; the exact files to read, with line ranges where they
+are long; the exact files to edit or create; the commands to run; the "done when"; the gotchas that
+apply (copied in, not "see CLAUDE.md"); and what to report. When an item is finished, rewrite the
+NEXT item's ROADMAP text and the HANDOFF "Next task" as such a brief, with what was learned (file
+paths, method names, traps). Docs say each fact once (DRY): a brief may copy a short rule it needs,
+but long reference material stays in one place and the brief names the file and section to read.
+
+**Many small subagents.** Split every task into several subagents, one sub-task each (e.g. a
+read-only scout that lists callers, a deleter, a gate runner, a docs updater), so each agent's
+context stays small. One task per agent, a narrow prompt with exact file paths, and an explicit
+"done when". Ask agents for a short report (sha + one line per item), not their transcript.
+
+## Working efficiently
+
+- One task per agent, narrow briefs with exact files and an explicit "done when".
 - Never paste whole files or full logs into context: `grep`, `head`, `tail`, `wc -l`, `sed -n a,bp`.
   Pipe long command output to a file and grep it.
-- Ask agents for a short report (sha + one line per item), not their transcript.
-- Run the slow gates (compile, test-node ≈ 1–3 min) once per item, not after every edit.
+- Run the slow gates (compile, test-node, about 1–3 min) once per item, not after every edit.
 - Prefer deleting to rewriting: deletion is cheap; re-creating a removed service is forbidden anyway.
-- When the budget runs low: stop starting new items, stash unfinished work as `wip: <item>`,
-  update "Current state" below, commit and push. A clean handoff beats half an item.
-- Re-estimate after each level: record actual vs. estimated tokens in `docs/ROADMAP.md`.
+- Hand off cleanly: when stopping mid-item, stash the work as `wip: <item>`, update "Current state"
+  below, commit and push. A clean handoff beats half an item.
+- After each level, record the actual effort against the estimate in `docs/ROADMAP.md`.
 
 ## Strip conventions (decided 2026-12-02; follow them, don't re-decide)
 
@@ -132,9 +133,9 @@ fixing ~15–25 typecheck errors used 66–94k tokens; the whole remaining proje
   calls even when the `store` variable is unused.
 - **Unfinished work** is pushed, never left local: `git stash push -m "wip: <item>"` then
   `git push origin "stash@{0}:refs/heads/wip/<item>"`, and name the branch in "Current state".
-- **Agents make mistakes in deletions.** The reviewer (main session) reads every non-AI deletion in
+- **Agents make mistakes in deletions.** The reviewer (lead session) reads every non-AI deletion in
   `git diff` before committing (`git diff --stat`, then the risky files only).
-- Local hooks on the owner's machine may block `git checkout -- <file>`; repair a file with an edit.
+- Local hooks may block `git checkout -- <file>`; repair a file with an edit.
 
 Read these before changing anything:
 - `docs/ROADMAP.md`: the prioritized work list (levels, tasks, gates). **Start here.**
@@ -142,12 +143,14 @@ Read these before changing anything:
 - `docs/ARCHITECTURE.md`: how the pieces fit together and which upstream file each part replaces.
 - `docs/STRIPPED.md`: the removal checklist. Tick items off as you remove them.
 - `docs/AUDIT.md`: what the original codebase does with Electron, in plain terms.
-- `docs/WORKAROUNDS.md`: **every** workaround and extra script. The owner wants this list.
-  Update it in the same commit as the change.
-- `docs/DECISIONS.md`: owner decisions. Don't re-litigate them.
+- `docs/WORKAROUNDS.md`: **every** workaround and extra script. Update it in the same commit as the change.
+- `docs/DECISIONS.md`: project decisions. Don't re-litigate them.
+- `docs/HAND-CHECKS.md`: every check on the running app (GUI gates), with its latest result. Add new ones there, nowhere else.
 - `docs/PYTHON.md`: the Python support design (Ruff + ty).
+- `docs/USING.md`: the user guide. Update it when a change alters what users see.
+- `docs/DEVELOPING.md`: set up, build, test, debug, package, gotchas. `docs/README.md` is the index of all docs.
 
-## How to work here (owner's rules)
+## How to work here
 
 1. **Strip, port, test. Nothing else.** No features nobody asked for, no "for later" code, no
    speculative abstractions. Use the *ponytail* skill (lazy senior dev: the smallest complete
@@ -166,18 +169,65 @@ Read these before changing anything:
    on capability checks.
 6. **Never install or download Electron.** Use `ELECTRON_SKIP_BINARY_DOWNLOAD=1`. Native Node
    addons are built for plain Node, not the Electron ABI.
-7. **Branding is Tenacity OSS / Continuum** everywhere user-visible. Keep Microsoft's MIT notice
+7. **Branding is Tenacity / Continuum** everywhere user-visible. Keep Microsoft's MIT notice
    in `LICENSE.txt` and `ThirdPartyNotices.txt` (the license requires it).
 8. **Commits:** small, imperative and scoped (`strip: remove chat contrib`,
    `main: port storage channel`, `python: add ty language server`). Each commit leaves the
    tree green for the checks below.
+
+## Repo rules: small, simple, secure, open-source ready (2026-12-15)
+
+**Ponytail first (the most important rule).** Every agent, every task, uses the `ponytail` skill: the
+smallest complete change, delete before you add, no speculative code. If a rule below seems to need
+more code, the smaller option wins.
+
+**Skills to use**
+- `ponytail:ponytail`: always (coding, fixing, reviewing). `ponytail:ponytail-review` for reviews,
+  `ponytail:ponytail-audit` at each level gate to find bloat and dead code.
+- `pragmatic-programmer`: tracer bullets, DRY, small verified steps.
+- `superpowers:systematic-debugging` for any bug; `superpowers:verification-before-completion` before
+  saying anything is done (run the gates, show the result).
+- `security-review` on every change to IPC channels, the `vscode-file` protocol, URL handling, process
+  spawning, file access or Tauri capabilities; `security-audit` at each level gate.
+- `ecc:rust-review` / `ecc:typescript-reviewer` agents for senior reviews.
+
+**Keep the repo small and useful**
+- After a branch is merged and pushed, the lead removes its worktree (`git worktree remove`) and deletes
+  it (`git branch -d`, which refuses unmerged work). Keep at most ~10 live branches. Agents never leave
+  `wip` work only on their machine (push a `wip/` branch).
+- Never commit: build output (`out/`, `target/`, `.build/`), `node_modules` or their symlinks, logs,
+  scratch files, editor state, large binaries. New generated files go in `.gitignore` in the same commit.
+- Delete what's dead when found: unused files, assets, settings, tests of removed features.
+  No new dependency for a few lines of code; remove a dependency when its last user goes.
+- Docs say each fact once (DRY). Finished review notes and logs move to `docs/reviews/` or get deleted.
+
+**Security (every change)**
+- Validate at every trust boundary: IPC arguments from the renderer, `tenacity://` URLs, paths
+  (normalize, allowed roots), anything from extensions or the network. Fail closed.
+- No secrets, tokens or keys in the repo, ever. Credentials only through the OS keychain (3.6).
+- Tauri capabilities and the CSP stay least-privilege; never widen them without a WORKAROUNDS row.
+- Spawned processes get explicit args (`--` before user input), never a shell string.
+- Run `cargo audit` and `pnpm audit` at each level gate; fix or record every high finding.
+
+**Open-source ready (the project will be published)**
+- Keep the MIT license and Microsoft's notices (`LICENSE.txt`, `ThirdPartyNotices.txt`); new third-party
+  code gets its notice in the same commit.
+- Write code, comments, docs and commit messages for outside readers: no personal names, emails,
+  machine paths (`/Users/...`), private URLs or internal chat in tracked files. Use `<repo>` / `~` instead.
+- Before publishing: run the `ecc:opensource-sanitizer` agent (secrets, PII, internal references) and
+  add README / CONTRIBUTING / SECURITY.md (the `ecc:opensource-packager` agent).
+
+**Finish line.** When ROADMAP Level 9 is done, the project owner runs an **ultrareview** with Claude
+Code (`/code-review ultra` on the main branch: a multi-agent cloud review, user-triggered and billed;
+agents can't start it). Its findings are fixed like the 2026-12-06 review, then the repo is sanitized
+and published.
 
 ## Repository layout
 
 ```
 src/                 Workbench + shared TypeScript (from Code-OSS). Layers: common, browser, node,
                      electron-browser (renderer side, talks only via window.vscode),
-                     electron-main (being replaced by src-tauri; delete as you port).
+                     electron-utility (shared process, runs under Node). electron-main is gone.
 src-tauri/           Rust main process (Tauri 2 app, crate `tenacity`)
   src/lib.rs         app setup: window creation, protocol + IPC registration
   src/ipc.rs         renderer IPC: vscode:hello / vscode:message / named vscode:* channels
@@ -186,8 +236,8 @@ src-tauri/           Rust main process (Tauri 2 app, crate `tenacity`)
   capabilities/      Tauri permissions (vscode-file:// origin must be allowed explicitly)
 crates/vscode-ipc/   VS Code's binary RPC protocol in Rust (value codec, framing, ChannelServer)
 preload/preload.js   window.vscode for Tauri (replaces Electron's preload.ts)
-extensions/          built-in extensions (being stripped; Python support will live here)
-build/               Code-OSS gulp/TS build (Electron packaging parts are to be removed)
+extensions/          built-in extensions (Python support: extensions/python)
+build/               Code-OSS gulp/TS build (compile, lint, layer checks)
 scripts/             helper scripts (see docs/WORKAROUNDS.md)
 docs/                plan, architecture, audit, strip list, workarounds, decisions
 ```
@@ -205,33 +255,11 @@ Tauri app (Rust, src-tauri) = the main process
 The details, and the mapping from each upstream `electron-main` service to its Rust module, are in
 `docs/ARCHITECTURE.md`.
 
-## Commands
+## Commands and toolchain
 
-```bash
-# Rust: test everything (IPC codec/server, protocol)
-cargo test --workspace
-
-# Run the app (needs the workbench compiled into out/, see PLAN step 2)
-cargo run -p tenacity                 # TENACITY_APP_ROOT=<dir> overrides where out/ is read from
-
-# Compile the TypeScript workbench (after `pnpm install`, see PLAN step 2)
-ELECTRON_SKIP_BINARY_DOWNLOAD=1 pnpm install
-pnpm run compile
-
-# Upstream checks to keep green while stripping
-pnpm run valid-layers-check
-pnpm run typecheck-client
-
-# What still depends on Electron (must shrink to zero)
-node scripts/audit-electron-usage.mjs > docs/electron-api-inventory.md
-```
-
-## Toolchain
-
-- Node **24.22.3** (`.nvmrc`; any 24.x at or above it works, e.g. `brew install node@24`, keg-only), pnpm via corepack (`corepack enable`), Rust stable (≥ 1.85, edition 2024).
-- macOS: Xcode command-line tools. Nothing else is needed for Tauri.
-- CI: `.github/workflows/macos.yml` (cargo test + build on macos-latest). The repo is private,
-  so macOS minutes bill at 10×. Keep the workflow lean and path-filtered.
+Set up, build, run, test, debug, package: `docs/DEVELOPING.md`. In every new shell:
+`export PATH="/opt/homebrew/opt/node@24/bin:$PATH" ELECTRON_SKIP_BINARY_DOWNLOAD=1 PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD=1`.
+CI is `.github/workflows/macos.yml`; keep it lean and path-filtered.
 
 ## Current state and how to continue (read this first)
 
@@ -241,92 +269,41 @@ deleted feature leaves a win32/linux-only branch behind, delete that branch too.
 **The prioritized work list is `docs/ROADMAP.md`. Do its lowest unfinished level first.**
 How to add a Rust channel in detail: `src-tauri/src/services/README.md`.
 
-Status as of 2026-12-05 (details per step in `docs/PLAN.md`):
-- **Done:** steps 1, 2 and 5 (gate 2.9); **step 3 (strip)** and **step 4 (branding)**; all of ROADMAP Level 1;
-  step 5.1 (`vscode:windowConfig`, `vscode:fetchShellEnv`); step 5.2 (`logger`, `storage`, `localFilesystem`);
-  ROADMAP 2.1-2.7 (2026-12-05): tracer on the stripped workbench, `nativeHost` startup methods
-  (dialogs done in 3.1, W38), `userDataProfiles`, `workspaces`, `keyboardLayout`, `menubar`; logo and app icon.
-  The window opens a folder, restores the editor and shows the native menu bar; the tracer log has 0
-  `NotImplemented` lines. Gates at the last run: typecheck 0, layers OK, compile OK, test-node only the 14
-  known "Extension Gallery Service" failures, cargo test 26 passed.
-- **Level 2 done:** ROADMAP 2.9 gate passed 2026-12-05 (owner by hand: edit, save, quit, reopen).
-- **Level 3 progress (2026-12-06):** 3.1-3.9 code done and reviewed (3.6 is Codex's); owner checks pending in the AUDIT "Step 6 checklist"; 3.8/3.9 are tested after Level 8 packaging. **Next task: 3.10 multiple windows**, then 3.11. Manual GUI gates go to the owner: scripted keystrokes don't
-  reach the webview.
-- **Dead-code cleanup done (2026-12-05, owner's request):** Settings Sync leftovers, 13 built-in extensions,
-  Markdown rich-link cards + `linkPresentation` API, policy plumbing + `PolicyConfiguration`, Copilot mission
-  control, agents window, sessions-window mode. Gates after it: typecheck 0, layers OK, compile OK, test-node
-  10,371 passing + the 14 known failures, cargo test 26 passed, tracer 0 `NotImplemented`.
+Status as of 2026-12-26: all planned code is written (ROADMAP Levels 1-8) and Electron is out of the tree.
+The checks in `docs/HAND-CHECKS.md` are done except its `OWNER` lines. What is left: those, then the merge into the
+main line (the owner decides). The current branch, gate results and next task are
+in `docs/HANDOFF.md` "Now"; the status per step is in `docs/PLAN.md`.
 - Kept on purpose: `IEditSessionIdentityService` (the git extension uses it); `IRemoteAgentService`,
   `platform/remote`, `services/remote`; `platform/github` (the extension API's GitHub bridge uses it).
 - Branding left on purpose: theme IDs, extension-author schema text, the `Code - OSS Dev` fallback in
-  `product.ts`, comments, license files; `scripts/code-oss-launcher` still mentions code-oss-dev.
+  `product.ts`, comments, license files.
   Docs links to code.visualstudio.com keep the name "VS Code".
-- **Open questions for the owner:** none (all answered 2026-12-05, see `docs/DECISIONS.md`).
-- **Compared with upstream Code-OSS 1.150.0** (the initial commit `9e39aa22`): files 21,691 -> 9,263,
-  `src/` TypeScript files 12,434 -> 5,161, built-in extensions 97 -> ~80. `base/` and `editor/` are
-  untouched. Electron code is still present (deleted per channel as Rust replaces it, STRIPPED
-  group 4) but never runs.
-- **Token calibration** (2026-12-05 actuals, subagent tokens): a strip item costs ~70-170k Sonnet tokens
-  (1.4a 93k, 1.4b 170k, 1.4c 104k, 1.5a 85k, 1.5b 68k); Haiku juniors ~55-70k each. All of Level 1's
-  remainder plus step 4 cost about 1.3M. Whole remaining project: ~11-28M tokens.
+- **Open questions:** none (all answered 2026-12-05, see `docs/DECISIONS.md`).
+- Upstream base: Code-OSS 1.150.0, the initial commit `9e39aa22`. `base/` and `editor/` are nearly untouched.
 
 ### Setup on a new Mac (once)
-```bash
-brew install node@24                                   # keg-only; any 24.x >= .nvmrc works
-export PATH="/opt/homebrew/opt/node@24/bin:$PATH"      # needed in EVERY new shell
-corepack enable                                        # if pnpm is missing: npm i -g corepack first
-export ELECTRON_SKIP_BINARY_DOWNLOAD=1 PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD=1
-pnpm install                                           # ~3 min cold
-pnpm run compile                                       # ~1 min, writes out/
-cargo test --workspace                                 # Rust tests
-```
-If `cargo` or `pnpm` fails with "Could not resolve host", it's a transient DNS problem: retry.
+`docs/DEVELOPING.md` "Set up a Mac".
 
 ### Finishing the strip (step 3): DONE 2026-12-05, kept as reference
 1. Work on `claude/great-johnson-yfcc6q`. Read the progress log at the end of `docs/STRIPPED.md`.
    Delete one unchecked STRIPPED.md item at a time.
 2. Loop: `pnpm run typecheck-client` (≈15 s), then fix the errors **by deleting** the code that
-   used removed features (CLAUDE.md rule 3). Don't re-create deleted types, constants or services
+   used removed features (rule 3). Don't re-create deleted types, constants or services
    to make errors go away. If an error is in a feature that STRIPPED.md group 2 or 3 removes,
    delete that feature instead of patching it.
 3. Don't run `pnpm run compile` until typecheck is at 0 errors: a transpile of half-deleted
    sources leaves `out/` with broken imports (the app then shows an empty window with
    "Importing a module script failed").
 4. Gates, all required: `pnpm run typecheck-client` = 0 errors; `pnpm run valid-layers-check`
-   passes; `pnpm run compile` exits 0; `pnpm run test-node` has no failures except the 14 known
-   ones in "Extension Gallery Service" (they failed before the strip too).
+   passes; `pnpm run compile` exits 0; `pnpm run test-node` has 0 failing.
 5. Commit each item once the gates pass (`strip: remove <item>`), tick it in `docs/STRIPPED.md`. Push.
 
 ### Continuing step 5 (the tracer bullet)
-The method: run the app, read what breaks, port exactly that, repeat.
-```bash
-pnpm run compile                                   # after any change under src/
-cargo build -p tenacity
-./target/debug/tenacity /path/to/some/folder 2> /tmp/tenacity.log &   # opens that folder
-sleep 15; pkill -f target/debug/tenacity
-grep -v "^vscode-file" /tmp/tenacity.log | head -40
-```
-Read the log:
-- `[renderer] …` lines are the workbench's console errors (debug builds only, W28). The first
-  one is usually the real problem.
-- `NotImplemented … 'nativeHost.someMethod'` (or another channel) means: port that method next.
-- `ignoring IPC message on unported channel 'vscode:…'` is a named channel the window sent;
-  port it if the workbench needs it.
-- To see the window yourself, Safari → Develop → (this Mac) → Tenacity opens the Web Inspector.
+Run the app, read what breaks, port exactly that, repeat. Commands and how to read the log: `docs/DEVELOPING.md` "Debug".
+Start the app in the background, stop it after about 15 s, and `grep -v "^vscode-file"` its log.
 
-**Next up:** Level 3 (step 5 is done). Channels now in Rust: `logger`, `storage`,
-`localFilesystem`, `nativeHost`, `userDataProfiles`, `workspaces`, `keyboardLayout`, `menubar`
-(registered in `src-tauri/src/ipc.rs` -> `vscode_hello`). Add a missing method when the tracer names it.
-
-### How a Rust channel is added (pattern to copy)
-1. Read the upstream TS **client** to see exactly which commands and events it sends.
-2. Add `src-tauri/src/services/<name>.rs` implementing `vscode_ipc::ServerChannel`
-   (`services/logger.rs` is the smallest example). Same channel name, command names, argument
-   and return shapes, and error *names* as upstream.
-3. Register it in `src-tauri/src/ipc.rs` → `vscode_hello`.
-4. Add a unit test for any non-trivial logic. `cargo test --workspace` must pass.
-5. Any deliberate difference from upstream gets a `// shortcut: …` comment and a row in
-   `docs/WORKAROUNDS.md`. Commit with a message like `main: port nativeHost channel`.
+### How a Rust channel is added
+`src-tauri/src/services/README.md`, step by step.
 
 ### Rules for AI agents working here
 - Read `docs/PLAN.md`, `docs/DECISIONS.md` and `docs/WORKAROUNDS.md` before changing anything.
@@ -335,24 +312,9 @@ Read the log:
 - Never install or download Electron. Never edit `LICENSE.txt` / `ThirdPartyNotices.txt`.
 - Update `docs/PLAN.md` (status), `docs/WORKAROUNDS.md` and this section in the **same commit**
   as the change, so the next person always finds the docs current.
-- If something isn't covered by `docs/DECISIONS.md`, ask the owner instead of deciding.
+- If something isn't covered by `docs/DECISIONS.md`, ask the project owner instead of deciding.
 
 ## Gotchas already found
 
-- Tauri treats `vscode-file://` as a *remote* origin: IPC from it only works because
-  `capabilities/workbench.json` lists it under `remote.urls`. Verify this on macOS first.
-- Tauri invokes can complete out of order, so the preload sends RPC frames one at a time
-  (queue). Batch them if profiling shows a problem.
-- `platform.ts` decides "native vs web" from `window.vscode.process`, and "Electron" from
-  `process.versions.electron`. The preload leaves `electron` out on purpose.
-- `vscode-ipc` ints are 32-bit and VQL-encoded with `>>>` semantics (negative = 5 bytes). Tests
-  pin the exact bytes.
-- WebKit has no `requestIdleCallback`; the workbench CSP had to allow Tauri's `ipc:` scheme
-  (W20, W21). Expect more Chromium-only APIs: gate them on a capability check (rule 5).
-- Debug builds run the workbench "out of sources" (W22): `workbench-dev.html`, `VSCODE_DEV=1`,
-  and CSS loaded through an import map built from `cssModules`. If CSS is missing, check that.
-- In dev, user data lives in `~/Library/Application Support/tenacity-oss-dev` (was upstream's fixed dev
-  name, `userDataPath.ts`; Rust copies it in `window_config.rs`). Delete that folder for a clean
-  start. TS and Rust must keep the same name (renamed from `code-oss-dev`).
-- A Tauri command that is a plain `fn` runs on the main thread. Make it `async fn` if it can block
-  (see `vscode_invoke`).
+`docs/DEVELOPING.md` "Things that will surprise you". Read it before changing Rust, the preload or anything under
+`electron-browser`; add new ones there.

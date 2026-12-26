@@ -5,7 +5,6 @@
 import path from 'path';
 import * as fs from 'fs';
 import * as os from 'os';
-import { isCloudSandbox } from './cloudSandbox.ts';
 import { checkPackageManager, getPinnedPnpmVersion } from '../lib/pnpm.ts';
 import { getNodeGypHeadersDirectory, installNodeGypHeaders } from './nodeGypHeaders.ts';
 import { readNativeBuildConfig } from './pnpm/nativeBuildEnv.ts';
@@ -126,7 +125,7 @@ async function installHeaders() {
 	}
 
 	// Overlay the custom headers in build/npm/headers on top of
-	// the downloaded Electron headers. This is used to work around upstream issues:
+	// the downloaded Node.js headers. This is used to work around upstream issues:
 	//   - v8-source-location.h: remove dependency on std::source_location (GCC 11+ requirement)
 	//     Refs https://chromium-review.googlesource.com/c/v8/v8/+/6879784
 	//   - v8config.h: use compatible deprecation attribute syntax with GCC < 13
@@ -162,8 +161,5 @@ function getHeaderInfo(rootDir: string): { disturl: string; target: string } | u
 	if (config?.target === undefined) {
 		return undefined;
 	}
-	const disturl = isCloudSandbox() && config.disturl === 'https://electronjs.org/headers'
-		? 'https://artifacts.electronjs.org/headers/dist'
-		: config.disturl;
-	return { disturl, target: config.target };
+	return { disturl: config.disturl, target: config.target };
 }

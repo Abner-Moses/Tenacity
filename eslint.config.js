@@ -137,7 +137,6 @@ export default [
 			// Bootstrap entry points and the AMD loader retain their startup I/O.
 			'src/*',
 			'src/vs/amdX.ts',
-			'src/vs/code/electron-main/main.ts',
 			// Core synchronous helpers and startup/shutdown infrastructure.
 			'src/vs/base/node/pfs.ts',
 			'src/vs/platform/environment/node/wait.ts',
@@ -367,7 +366,6 @@ export default [
 			'src/vs/workbench/services/search/common/textSearchManager.ts',
 			'src/vs/workbench/test/browser/workbenchTestServices.ts',
 			'src/vs/platform/agentHost/common/state/protocol/**',
-			'test/automation/src/playwrightDriver.ts',
 			'.eslint-plugin-local/**/*',
 		],
 		rules: {
@@ -473,7 +471,6 @@ export default [
 			'src/vs/base/browser/ui/table/tableWidget.ts',
 			'src/vs/base/parts/ipc/common/ipc.net.ts',
 			'src/vs/base/parts/ipc/common/ipc.ts',
-			'src/vs/base/parts/ipc/electron-main/ipcMain.ts',
 			'src/vs/base/parts/ipc/node/ipc.cp.ts',
 			'src/vs/base/common/observableInternal/experimental/reducer.ts',
 			'src/vs/base/common/observableInternal/experimental/utils.ts',
@@ -499,7 +496,6 @@ export default [
 			'src/vs/platform/contextkey/common/contextkey.ts',
 			'src/vs/platform/contextview/browser/contextView.ts',
 			'src/vs/platform/debug/common/extensionHostDebugIpc.ts',
-			'src/vs/platform/debug/electron-main/extensionHostDebugIpc.ts',
 			'src/vs/platform/diagnostics/common/diagnostics.ts',
 			'src/vs/platform/download/common/downloadIpc.ts',
 			'src/vs/platform/extensions/common/extensions.ts',
@@ -517,7 +513,6 @@ export default [
 			'src/vs/platform/log/browser/log.ts',
 			'src/vs/platform/log/common/log.ts',
 			'src/vs/platform/log/common/logIpc.ts',
-			'src/vs/platform/log/electron-main/logIpc.ts',
 			'src/vs/platform/observable/common/wrapInHotClass.ts',
 			'src/vs/platform/observable/common/wrapInReloadableClass.ts',
 			'src/vs/platform/policy/common/policyIpc.ts',
@@ -534,7 +529,6 @@ export default [
 			'src/vs/platform/remoteTunnel/node/remoteTunnelService.ts',
 			'src/vs/platform/request/common/request.ts',
 			'src/vs/platform/request/common/requestIpc.ts',
-			'src/vs/platform/request/electron-utility/requestService.ts',
 			'src/vs/platform/request/node/proxy.ts',
 			'src/vs/platform/telemetry/browser/errorTelemetry.ts',
 			'src/vs/platform/telemetry/common/errorTelemetry.ts',
@@ -545,7 +539,6 @@ export default [
 			'src/vs/platform/update/common/updateIpc.ts',
 			'src/vs/platform/url/common/urlIpc.ts',
 			'src/vs/platform/userDataProfile/common/userDataProfileIpc.ts',
-			'src/vs/platform/userDataProfile/electron-main/userDataProfileStorageIpc.ts',
 			'src/vs/platform/webview/common/webviewManagerService.ts',
 			'src/vs/platform/instantiation/test/common/instantiationServiceMock.ts',
 			'src/vs/platform/keybinding/test/common/mockKeybindingService.ts',
@@ -1050,7 +1043,7 @@ export default [
 	{
 		files: [
 			'src/*.ts',
-			'src/**/{node,electron-main,electron-utility}/**/*.ts'
+			'src/**/{node,electron-utility}/**/*.ts'
 		],
 		rules: {
 			'no-restricted-globals': [
@@ -1071,19 +1064,17 @@ export default [
 			]
 		}
 	},
-	// electron-main layer: prevent static imports of heavy node_modules
+	// node layer: prevent static imports of heavy node_modules
 	// that would be synchronously loaded on startup
 	{
 		files: [
-			'src/vs/code/electron-main/**/*.ts',
 			'src/vs/code/node/**/*.ts',
-			'src/vs/platform/*/electron-main/**/*.ts',
 			'src/vs/platform/*/node/**/*.ts',
 		],
 		rules: {
 			'local/code-no-static-node-module-import': [
 				'error',
-				// Files that run in separate processes, not on the electron-main startup path
+				// Files that run in separate processes, not on the startup path
 				'src/vs/platform/agentHost/node/**/*.ts',
 				'src/vs/platform/files/node/watcher/**/*.ts',
 				'src/vs/platform/terminal/node/**/*.ts',
@@ -1495,7 +1486,6 @@ export default [
 						'@microsoft/dev-tunnels-contracts',
 						'@microsoft/dev-tunnels-management',
 						'@parcel/watcher',
-						'@vscode/sqlite3',
 						'@vscode/vscode-languagedetection',
 						'@vscode/ripgrep-universal',
 						'@vscode/iconv-lite-umd',
@@ -1509,7 +1499,6 @@ export default [
 						'console',
 						'cookie',
 						'crypto',
-						'detect-libc',
 						'dns',
 						'events',
 						'fs',
@@ -1521,7 +1510,6 @@ export default [
 						'node:module',
 						'node:url',
 						'node:v8',
-						'native-keymap',
 						'net',
 						'node-pty',
 						'os',
@@ -2065,7 +2053,7 @@ export default [
 					]
 				},
 				{
-					'target': 'src/{bootstrap-cli.ts,bootstrap-esm.ts,bootstrap-fork.ts,bootstrap-import.ts,bootstrap-meta.ts,bootstrap-node.ts,bootstrap-server.ts,cli.ts,main.ts,mainImpl.ts,server-cli.ts,server-main.ts}',
+					'target': 'src/{bootstrap-cli.ts,bootstrap-esm.ts,bootstrap-fork.ts,bootstrap-import.ts,bootstrap-meta.ts,bootstrap-node.ts,bootstrap-server.ts,cli.ts,server-cli.ts,server-main.ts}',
 					'restrictions': [
 						'vs/**/common/*',
 						'vs/**/node/*',
@@ -2347,35 +2335,6 @@ export default [
 			'local/code-import-patterns': [
 				'warn',
 				{
-					'target': 'test/smoke/**',
-					'restrictions': [
-						'test/automation',
-						'test/smoke/**',
-						'@vscode/*',
-						'@parcel/*',
-						'@playwright/*',
-						'*' // node modules
-					]
-				},
-				{
-					'target': 'test/sanity/**',
-					'restrictions': [
-						'test/sanity/**',
-						'*' // node modules
-					]
-				},
-				{
-					'target': 'test/automation/**',
-					'restrictions': [
-						'test/automation/**',
-						'@vscode/*',
-						'@parcel/*',
-						'playwright-core/**',
-						'@playwright/*',
-						'*' // node modules
-					]
-				},
-				{
 					'target': 'test/integration/**',
 					'restrictions': [
 						'test/integration/**',
@@ -2396,17 +2355,6 @@ export default [
 					'target': 'test/monaco/**',
 					'restrictions': [
 						'test/monaco/**',
-						'@vscode/*',
-						'@parcel/*',
-						'@playwright/*',
-						'*' // node modules
-					]
-				},
-				{
-					'target': 'test/scenario/**',
-					'restrictions': [
-						'test/automation',
-						'test/scenario/**',
 						'@vscode/*',
 						'@parcel/*',
 						'@playwright/*',

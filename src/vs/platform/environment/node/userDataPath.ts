@@ -45,7 +45,7 @@ function doGetUserDataPath(cliArgs: NativeParsedArgs, productName: string): stri
 
 	// 0. Running out of sources has a fixed productName
 	if (process.env['VSCODE_DEV']) {
-		productName = 'tenacity-oss-dev';
+		productName = 'tenacity-dev';
 	}
 
 	// 1. Support portable mode

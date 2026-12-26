@@ -9,21 +9,35 @@ use std::path::{Component, Path, PathBuf};
 use percent_encoding::percent_decode_str;
 use tauri::http::{Request, Response, StatusCode, header};
 
+/// The one host of the scheme (`VSCODE_AUTHORITY` in `network.ts`).
+const HOST: &str = "vscode-app";
+
 /// Maps the request path to a file on disk, or `None` when it is outside every root.
 /// Paths are normalized lexically (`..` resolved), like upstream's `normalize()`.
 pub fn resolve(url_path: &str, roots: &[PathBuf]) -> Option<PathBuf> {
 	let decoded = percent_decode_str(url_path).decode_utf8().ok()?;
-	let mut path = PathBuf::new();
-	for part in Path::new(decoded.as_ref()).components() {
+	let path = normalize(Path::new(decoded.as_ref()));
+	roots.iter().any(|root| path.starts_with(root)).then_some(path)
+}
+
+/// Whether a frame may navigate to `vscode-file://<host><url_path>`: only to exactly one of `pages`.
+pub fn allowed_page(host: Option<&str>, url_path: &str, pages: &[PathBuf]) -> bool {
+	host == Some(HOST) && resolve(url_path, pages).is_some_and(|p| pages.contains(&p))
+}
+
+/// Resolves `.` and `..` lexically and drops a trailing slash, like node's `path.normalize`.
+pub fn normalize(path: &Path) -> PathBuf {
+	let mut out = PathBuf::new();
+	for part in path.components() {
 		match part {
 			Component::ParentDir => {
-				path.pop();
+				out.pop();
 			}
 			Component::CurDir => {}
-			other => path.push(other),
+			other => out.push(other),
 		}
 	}
-	roots.iter().any(|root| path.starts_with(root)).then_some(path)
+	out
 }
 
 pub fn handle(request: Request<Vec<u8>>, roots: &[PathBuf]) -> Response<Cow<'static, [u8]>> {
@@ -31,12 +45,13 @@ pub fn handle(request: Request<Vec<u8>>, roots: &[PathBuf]) -> Response<Cow<'sta
 		Response::builder()
 			.status(status)
 			.header(header::CONTENT_TYPE, mime)
-			// The workbench loads ES modules and fonts with CORS; WKWebView enforces it.
-			.header(header::ACCESS_CONTROL_ALLOW_ORIGIN, "*")
+			// The workbench loads ES modules and fonts with CORS; WKWebView enforces it. Only the
+			// workbench's own origin may read these files (upstream relies on Electron's same-origin scheme).
+			.header(header::ACCESS_CONTROL_ALLOW_ORIGIN, "vscode-file://vscode-app")
 			.body(Cow::Owned(body))
 			.unwrap()
 	};
-	let Some(path) = resolve(request.uri().path(), roots) else {
+	let Some(path) = resolve(request.uri().path(), roots).filter(|_| request.uri().host() == Some(HOST)) else {
 		eprintln!("vscode-file: refused {}", request.uri());
 		return reply(StatusCode::FORBIDDEN, "text/plain", Vec::new());
 	};
@@ -72,12 +87,21 @@ mod tests {
 
 	#[test]
 	fn only_serves_files_under_a_root() {
-		let roots = [PathBuf::from("/app"), PathBuf::from("/Users/me/.tenacity-oss/extensions")];
+		let roots = [PathBuf::from("/app"), PathBuf::from("/Users/me/.tenacity/extensions")];
 		assert_eq!(resolve("/app/out/vs/code/workbench.html", &roots), Some(PathBuf::from("/app/out/vs/code/workbench.html")));
-		assert_eq!(resolve("/Users/me/.tenacity-oss/extensions/a%20b/x.js", &roots), Some(PathBuf::from("/Users/me/.tenacity-oss/extensions/a b/x.js")));
+		assert_eq!(resolve("/Users/me/.tenacity/extensions/a%20b/x.js", &roots), Some(PathBuf::from("/Users/me/.tenacity/extensions/a b/x.js")));
 		assert_eq!(resolve("/app/../etc/passwd", &roots), None);
 		assert_eq!(resolve("/app/%2e%2e/etc/passwd", &roots), None);
 		assert_eq!(resolve("/application/x.js", &roots), None, "prefix of a root name is not the root");
 		assert_eq!(resolve("/etc/passwd", &roots), None);
+	}
+
+	#[test]
+	fn frames_only_navigate_to_our_pages() {
+		let pages = [PathBuf::from("/My App/out/workbench.html")];
+		assert!(allowed_page(Some("vscode-app"), "/My%20App/out/workbench.html", &pages));
+		assert!(!allowed_page(Some("vscode-app"), "/My%20App/out/other.html", &pages));
+		assert!(!allowed_page(Some("vscode-app"), "/My%20App/out/workbench.html/x.html", &pages));
+		assert!(!allowed_page(Some("evil"), "/My%20App/out/workbench.html", &pages));
 	}
 }

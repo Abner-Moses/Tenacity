@@ -1,7 +1,3 @@
-@vscode/windows-mutex/index.js
-@vscode/windows-mutex/**/*.node
-@vscode/windows-mutex/*.md
-@vscode/windows-mutex/package.json
 
 @vscode/windows-process-tree/lib/**
 @vscode/windows-process-tree/**/*.node

@@ -8,12 +8,27 @@ Read `mod.rs`, `logger.rs` and `native_host.rs` before you write a channel.
 
 ## Channels that exist
 
-| channel | file | upstream TS source | status |
+All of them are ported. The `electron-main` sources were deleted on 2026-12-26: read them in the initial commit
+(`git show 9e39aa22:<path>`).
+
+| channel | file | upstream TS source | notes |
 |---|---|---|---|
-| `logger` | `services/logger.rs` | `src/vs/platform/log/electron-main` + `src/vs/platform/log/common/logIpc.ts` | done |
-| `storage` | `services/storage.rs` | `src/vs/platform/storage/electron-main/storageIpc.ts` | done. Runs on the main thread (W25) |
-| `localFilesystem` | `services/files.rs` | `src/vs/platform/files/node/diskFileSystemProviderServer.ts` | done. `watch`/`unwatch` exist but nothing calls them until the watcher is routed here (W26) |
-| `nativeHost` | `services/native_host.rs` | `src/vs/platform/native/electron-main/nativeHostMainService.ts` | partial. Dialogs not ported (W29) |
+| `logger` | `services/logger.rs` | `src/vs/platform/log/electron-main` + `src/vs/platform/log/common/logIpc.ts` |  |
+| `storage` | `services/storage.rs` | `src/vs/platform/storage/electron-main/storageIpc.ts` | runs on the main thread (W25) |
+| `localFilesystem` | `services/files.rs` | `src/vs/platform/files/node/diskFileSystemProviderServer.ts` | also the file watcher (W26) |
+| `nativeHost` | `services/native_host.rs` | `src/vs/platform/native/electron-main/nativeHostMainService.ts` | only the methods kept features call (W29) |
+| `userDataProfiles` | `services/profiles.rs` | `src/vs/platform/userDataProfile/electron-main` | default profile only |
+| `workspaces` | `services/workspaces.rs` | `src/vs/platform/workspaces/electron-main` | recents, untitled workspaces |
+| `keyboardLayout` | `services/keyboard_layout.rs` | `src/vs/platform/keyboardLayout/electron-main` | macOS TIS |
+| `menubar` | `services/menubar.rs` | `src/vs/platform/menubar/electron-main` | native macOS menu |
+| `url` | `services/url.rs` | `src/vs/platform/url/electron-main` | `tenacity://` links |
+| `encryption` | `services/encryption.rs` | `src/vs/platform/encryption/electron-main` | macOS Keychain (W69) |
+| `extensionHostStarter` | `services/extension_host_starter.rs` | `src/vs/platform/extensions/electron-main/extensionHostStarter.ts` | Node extension host (W63) |
+| `localPty` | `services/pty_host.rs` | `src/vs/platform/terminal/electron-main` | proxies to the Node pty host (W48) |
+| `webview` | `services/webview.rs` | `src/vs/platform/webview/electron-main` | no-op (W67); pages come from `webview_server.rs` |
+| `externalTerminal` | `services/external_terminal.rs` | `src/vs/platform/externalTerminal/electron-main` | Terminal.app (W65) |
+| `extensionhostdebugservice` | `services/extension_host_debug.rs` | `src/vs/platform/debug/electron-main` | extension debugging (W65) |
+| `update` | `services/update.rs` | `src/vs/platform/update/electron-main` | `tauri-plugin-updater` (W68) |
 
 Two named channels are not `ServerChannel`s. They are handled in `src-tauri/src/ipc.rs`, in
 `vscode_invoke`:
@@ -21,25 +36,7 @@ Two named channels are not `ServerChannel`s. They are handled in `src-tauri/src/
 - `vscode:windowConfig` → `src-tauri/src/window_config.rs`
 - `vscode:fetchShellEnv` → `src-tauri/src/shell_env.rs`
 
-## Channels to port next (in this order)
-
-| channel | upstream TS source | notes |
-|---|---|---|
-| `userDataProfiles` | `src/vs/platform/userDataProfile/electron-main` | default profile only. Events, create and remove |
-| `workspaces` | `src/vs/platform/workspaces/electron-main` | recents (`getRecentlyOpened`) |
-| `keyboardLayout` | `src/vs/platform/keyboardLayout/electron-main` | macOS TIS |
-| `menubar` | `src/vs/platform/menubar/electron-main` | build a Tauri native menu |
-| `url` | `src/vs/platform/url/electron-main` | `tenacity://` deep links |
-| `launch` | `src/vs/platform/launch/electron-main` | `tenacity` CLI to running instance |
-| `encryption` | `src/vs/platform/encryption/electron-main` | macOS Keychain (`keyring` crate) |
-| `extensionHostStarter` | `src/vs/platform/extensions/electron-main/extensionHostStarter.ts` | spawns the Node ext host |
-| `localPty` | `src/vs/platform/terminal/electron-main` | proxies to the Node pty host |
-| `webview` | `src/vs/platform/webview/electron-main` | find-in-page and loopback origin |
-| `externalTerminal` | `src/vs/platform/externalTerminal/electron-main` | opens Terminal.app |
-| `extensionhostdebugservice` | `src/vs/platform/debug/electron-main` | extension debugging |
-| `update` | `src/vs/platform/update/electron-main` | foundation only (`tauri-plugin-updater`) |
-
-Paths come from `docs/ARCHITECTURE.md`. If that file changes, follow it.
+The `tenacity` command (upstream's `launch` channel) is a Unix socket in `src-tauri/src/launch.rs`.
 
 ## How to add a channel (step by step)
 
@@ -81,29 +78,9 @@ Paths come from `docs/ARCHITECTURE.md`. If that file changes, follow it.
 - **Events are `EventStream`s.** A stream may never fire, and that is fine (`futures::stream::pending()`).
   Dropping the stream unsubscribes. A `listen` for an unknown channel or event gets no reply; the
   only trace is an `ipc: … can't listen to …` line on stderr. Check event names against the client.
-- **One window, id 1, for now (W24).** `native_host.rs` and `ipc.rs` hard-code it. Route by
-  window id when multi-window lands (step 6).
+- **Several windows.** Each window has its own `ChannelServer`; route by the window id or label, never assume id 1.
 
 ## How to check a channel in the real app
 
-Run the tracer from `CLAUDE.md` ("Continuing step 5"):
-
-```bash
-pnpm run compile                                   # after any change under src/
-cargo build -p tenacity
-./target/debug/tenacity /path/to/some/folder 2> /tmp/tenacity.log &   # opens that folder
-sleep 15; pkill -f target/debug/tenacity
-grep -v "^vscode-file" /tmp/tenacity.log | head -40
-```
-
-Read the log:
-
-- `NotImplemented ... '<channel>.<method>' is not implemented yet` (from `CallError::not_implemented`):
-  the workbench called a method you have not ported. Port that method next. Port only what the
-  tracer shows.
-- `[renderer] ...`: the workbench's console errors. These print in debug builds only (W28).
-  The first one is usually the real problem.
-- `ignoring IPC message on unported channel 'vscode:...'`: the window sent a named channel that
-  is not handled. Port it if the workbench needs it.
-- To see the window, open Safari, then Develop, then this Mac, then Tenacity. That opens the Web
-  Inspector.
+Start a debug build and read its log, as in [`docs/DEVELOPING.md`](../../../docs/DEVELOPING.md#debug). A `NotImplemented` line
+names the next method to port. Port only what the log shows.

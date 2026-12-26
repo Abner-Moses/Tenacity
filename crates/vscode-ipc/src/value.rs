@@ -51,7 +51,14 @@ pub enum DecodeError {
 	Utf8,
 	#[error("invalid JSON in object: {0}")]
 	Json(String),
+	#[error("arrays nested deeper than {MAX_DEPTH} levels")]
+	TooDeep,
+	#[error("malformed header: {0}")]
+	Header(&'static str),
 }
+
+/// ipc.ts frames nest 2-3 levels; the limit keeps a crafted frame from overflowing the stack.
+const MAX_DEPTH: u32 = 64;
 
 impl Value {
 	/// Converts a JSON value the way the TS `serialize` would classify the equivalent JS value:
@@ -133,9 +140,14 @@ impl Value {
 				let len = reader.vql()? as usize;
 				// Don't trust `len` for pre-allocation: a corrupt message could claim billions.
 				let mut items = Vec::with_capacity(len.min(1024));
+				if reader.depth == MAX_DEPTH {
+					return Err(DecodeError::TooDeep);
+				}
+				reader.depth += 1;
 				for _ in 0..len {
 					items.push(Value::decode(reader)?);
 				}
+				reader.depth -= 1;
 				Value::Array(items)
 			}
 			OBJECT => {
@@ -174,11 +186,12 @@ fn write_vql(out: &mut Vec<u8>, mut value: u32) {
 pub struct Reader<'a> {
 	data: &'a [u8],
 	pos: usize,
+	depth: u32,
 }
 
 impl<'a> Reader<'a> {
 	pub fn new(data: &'a [u8]) -> Self {
-		Reader { data, pos: 0 }
+		Reader { data, pos: 0, depth: 0 }
 	}
 
 	fn byte(&mut self) -> Result<u8, DecodeError> {
@@ -272,5 +285,17 @@ mod tests {
 		assert_eq!(Value::decode(&mut Reader::new(&[STRING, 5, b'a'])), Err(DecodeError::Eof));
 		assert_eq!(Value::decode(&mut Reader::new(&[9])), Err(DecodeError::UnknownType(9)));
 		assert_eq!(Value::decode(&mut Reader::new(&[ARRAY, 0xff, 0xff, 0xff, 0xff, 0x0f])), Err(DecodeError::Eof));
+	}
+
+	#[test]
+	fn rejects_deep_nesting() {
+		let nested = |levels: usize| [ARRAY, 1].repeat(levels).into_iter().chain([UNDEFINED]).collect::<Vec<u8>>();
+		assert_eq!(Value::decode(&mut Reader::new(&nested(100_000))), Err(DecodeError::TooDeep));
+		assert!(Value::decode(&mut Reader::new(&nested(MAX_DEPTH as usize))).is_ok());
+		// Siblings don't add up: depth is restored after each array.
+		let mut wide = vec![ARRAY, 2];
+		wide.extend(nested(MAX_DEPTH as usize - 1));
+		wide.extend(nested(MAX_DEPTH as usize - 1));
+		assert!(Value::decode(&mut Reader::new(&wide)).is_ok());
 	}
 }

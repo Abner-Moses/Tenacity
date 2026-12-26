@@ -1,11 +1,12 @@
 //! `tenacity://` URLs (upstream `ElectronURLListener` + the `url` channel in `app.ts`).
 //! macOS hands the URL over as `RunEvent::Opened`; main passes it to the workbench's `urlHandler`
 //! channel (`URLHandlerChannel.handleURL`), retrying while the workbench is not listening yet.
-// shortcut: macOS only (RunEvent::Opened); one window, so the `windowId=` routing of upstream's
-// `URLHandlerRouter` is skipped and every URL goes to the single window.
+// shortcut: macOS only (RunEvent::Opened). Every URL goes to the focused window; the `windowId=`
+// routing of upstream's `URLHandlerRouter` is not ported.
 
 use std::collections::VecDeque;
 use std::future::Future;
+use std::path::Path;
 use std::sync::Mutex;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::Duration;
@@ -14,9 +15,11 @@ use futures::future::{BoxFuture, FutureExt};
 use percent_encoding::percent_decode_str;
 use serde_json::{Value as Json, json};
 use tauri::{AppHandle, Manager, Url};
+use tauri_plugin_dialog::{DialogExt, MessageDialogButtons, MessageDialogKind};
 use vscode_ipc::{CallError, ServerChannel, Value};
 
-use crate::ipc::{Renderer, Servers};
+use crate::ipc::Windows;
+use crate::window_config::Main;
 
 /// Upstream gives up after 10 retries, 500 ms apart.
 const RETRIES: u32 = 10;
@@ -104,8 +107,19 @@ fn file_url(authority: &str, path: &str) -> Option<Url> {
 	Url::from_file_path(path).ok()
 }
 
+/// upstream `shouldBlockOpenable`: the warning shown before a `tenacity://file/...` link opens a local path.
+fn confirm_open_message(path: &Path, product: &str) -> String {
+	let what = if path.extension().is_some_and(|e| e == "code-workspace") { "this workspace file" } else { "this file or folder" };
+	format!(
+		"An external application wants to open '{}' in {product}. Do you want to open {what}?\n\nIf you did not initiate this request, it may represent an attempted attack on your system. Unless you took an explicit action to initiate this request, you should press 'No'",
+		path.display().to_string().replace(|c: char| c.is_control(), "?")
+	)
+}
+
 /// Queues `urls` and sends them if the workbench has connected (else `vscode_hello` flushes).
-/// `tenacity://file/...` links open the file directly instead.
+/// `tenacity://file/...` links open the file directly instead, after the user says Yes.
+// shortcut: always asks; `security.promptForLocalFileProtocolHandling` is not read and the dialog has no
+// "Allow opening local paths without asking" checkbox (tauri-plugin-dialog has none). Read the setting if users ask.
 pub fn handle(app: &AppHandle, urls: impl IntoIterator<Item = Url>) {
 	let (files, urls): (Vec<_>, Vec<_>) = urls
 		.into_iter()
@@ -113,14 +127,30 @@ pub fn handle(app: &AppHandle, urls: impl IntoIterator<Item = Url>) {
 		.partition(|(f, _)| f.is_some());
 	app.state::<Urls>().queue.lock().unwrap().extend(urls.into_iter().map(|(_, u)| (u, 0)));
 	flush(app);
-	let files: Vec<Url> = files.into_iter().filter_map(|(f, _)| f).collect();
-	if !files.is_empty() {
-		crate::services::open_files::open_urls(app, &files);
+	let product = app.state::<Main>().product["nameShort"].as_str().unwrap_or("Tenacity").to_owned();
+	for file in files.into_iter().filter_map(|(f, _)| f) {
+		let Ok(path) = file.to_file_path() else { continue };
+		let app = app.clone();
+		// Non-blocking `show`: this runs on the main thread (RunEvent::Opened), where blocking_show would deadlock.
+		let mut dialog = app
+			.dialog()
+			.message(confirm_open_message(&path, &product))
+			.kind(MessageDialogKind::Warning)
+			.buttons(MessageDialogButtons::OkCancelCustom("Yes".into(), "No".into()));
+		// Without a parent macOS shows it from a system process, detached from us and still there after we quit.
+		if let Some(window) = app.state::<Windows>().focused().and_then(|label| app.get_webview_window(&label)) {
+			dialog = dialog.parent(&window);
+		}
+		dialog.show(move |yes| {
+			if yes {
+				crate::services::open_files::open_urls(&app, &[file]);
+			}
+		});
 	}
 }
 
 pub fn flush(app: &AppHandle) {
-	if !app.state::<Renderer>().connected() {
+	if !app.state::<Windows>().connected() {
 		return;
 	}
 	let app = app.clone();
@@ -133,7 +163,7 @@ pub fn flush(app: &AppHandle) {
 /// `urlHandler.handleURL(...)` on the window; false if there is no window, the workbench says no,
 /// or it does not answer within 5 s.
 fn call_handler(app: &AppHandle, args: Json) -> impl Future<Output = bool> + use<> {
-	let call = app.state::<Servers>().get("main").map(|server| server.call("urlHandler", "handleURL", Value::from_json(args)));
+	let call = app.state::<Windows>().focused_server().map(|server| server.call("urlHandler", "handleURL", Value::from_json(args)));
 	async move {
 		match call {
 			Some(call) => match tokio::time::timeout(Duration::from_secs(5), call).await {
@@ -164,7 +194,20 @@ impl ServerChannel for Channel {
 
 #[cfg(test)]
 mod tests {
+	#[test]
+	fn confirm_message_hides_control_chars() {
+		let m = super::confirm_open_message(std::path::Path::new("/a\nb\u{7}c"), "T");
+		assert!(m.contains("'/a?b?c'"));
+	}
+
 	use super::*;
+
+	#[test]
+	fn confirm_open_message_names_workspaces() {
+		let ws = confirm_open_message(Path::new("/x/a.code-workspace"), "P");
+		assert!(ws.starts_with("An external application wants to open '/x/a.code-workspace' in P. Do you want to open this workspace file?"), "{ws}");
+		assert!(confirm_open_message(Path::new("/x/repo"), "P").contains("open this file or folder?"));
+	}
 
 	#[test]
 	fn converts_url_to_uri_components() {

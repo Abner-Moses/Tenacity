@@ -23,6 +23,11 @@ import { isUtilityProcess } from '../../../base/parts/sandbox/node/electronTypes
 import { timeout } from '../../../base/common/async.js';
 import { DisposableStore } from '../../../base/common/lifecycle.js';
 import { markNodeCompileCacheReady } from '../../../base/node/nodeCompileCache.js';
+import { Emitter } from '../../../base/common/event.js';
+import { IConfigurationService } from '../../configuration/common/configuration.js';
+import { RequestStore } from '../common/requestStore.js';
+import { IRequestResolveVariablesEvent } from '../common/terminal.js';
+import { detectAvailableProfiles } from './terminalProfiles.js';
 
 startPtyHost();
 
@@ -85,6 +90,22 @@ async function startPtyHost() {
 
 	// Init pty service
 	const ptyService = new PtyService(logService, productService, reconnectConstants, simulatedLatency);
+	if (!_isUtilityProcess) {
+		// Profile detection lives in the pty host here, as there is no Electron main process wrapper (ptyHostService.ts).
+		const onPtyHostRequestResolveVariables = disposables.add(new Emitter<IRequestResolveVariablesEvent>());
+		const resolveVariablesRequestStore = disposables.add(new RequestStore<string[], { workspaceId: string; originalText: string[] }>(undefined, logService));
+		disposables.add(resolveVariablesRequestStore.onCreateRequest(onPtyHostRequestResolveVariables.fire, onPtyHostRequestResolveVariables));
+		// The renderer always passes profiles and defaultProfile (macOS), so a configuration service that returns undefined is enough.
+		const configurationService = { getValue: () => undefined } as unknown as IConfigurationService;
+		Object.assign(ptyService, {
+			onPtyHostRequestResolveVariables: onPtyHostRequestResolveVariables.event,
+			// shortcut: profile detection uses the pty host's process.env, not the resolved login-shell env; pass the shell env if detected shells are missing when launched from Finder
+			getProfiles: (workspaceId: string, profiles: unknown, defaultProfile: unknown, includeDetectedProfiles: boolean = false) =>
+				detectAvailableProfiles(profiles, defaultProfile, includeDetectedProfiles, configurationService, process.env, undefined, logService,
+					text => resolveVariablesRequestStore.createRequest({ workspaceId, originalText: text })),
+			acceptPtyHostResolvedVariables: async (requestId: number, resolved: string[]) => resolveVariablesRequestStore.acceptReply(requestId, resolved)
+		});
+	}
 	const ptyServiceChannel = ProxyChannel.fromService(ptyService, disposables);
 	server.registerChannel(TerminalIpcChannels.PtyHost, ptyServiceChannel);
 

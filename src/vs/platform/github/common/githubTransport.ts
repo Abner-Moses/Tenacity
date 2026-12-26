@@ -1089,7 +1089,6 @@ export class GitHubTransport extends Disposable implements IGitHubTransport {
 			request.accept ?? 'application/vnd.github+json',
 			request.apiVersion === null ? '' : request.apiVersion ?? defaultApiVersion,
 			request.integrationId ?? '',
-			'',
 			request.responseBody ?? 'json',
 			request.representationVersion ?? 1,
 			request.maximumResponseBytes ?? this._options.maximumResponseBytes,

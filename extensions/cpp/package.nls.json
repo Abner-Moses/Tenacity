@@ -1,4 +1,9 @@
 {
 	"displayName": "C/C++ Language Basics",
-	"description": "Provides snippets, syntax highlighting, bracket matching and folding in C/C++ files."
+	"description": "Provides snippets, syntax highlighting, bracket matching and folding in C/C++ files.",
+	"command.restartServer": "Restart Language Server",
+	"capabilities.untrustedWorkspaces.description": "clangd runs only in trusted workspaces.",
+	"config.server.enable": "Start clangd for C, C++ and Objective-C files.",
+	"config.server.path": "Absolute path to the `clangd` executable. Empty: look in the Xcode command-line tools, Homebrew `llvm`, then `PATH`.",
+	"config.server.args": "Extra command-line arguments for clangd."
 }

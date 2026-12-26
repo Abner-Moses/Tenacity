@@ -5,9 +5,9 @@ in order. Never start a level before the level above it passes its gate. Do one 
 In that same commit, tick the checkbox here and update `docs/PLAN.md`. Run each verify command
 and read its output before you tick a box.
 
-**How the work is staffed:** see CLAUDE.md "Team model": the lead hires 5–10 agents at once
-(developers, juniors, writers, testers, senior reviewers on Opus 5.5), each on its own task in its own
-git worktree, and merges each branch after a senior review.
+**How the work is staffed:** see CLAUDE.md "Team model": the lead splits the work into small tasks
+(developers, juniors, writers, testers, senior reviewers on Opus 5.6), each run in its own git
+worktree, and merges each branch after a senior review.
 
 **Each item is a brief.** An agent reads only its item text and the files the item names. When you
 finish an item, rewrite the next one so it holds: goal, files to read (with line ranges), files to edit,
@@ -15,22 +15,9 @@ commands, "done when", gotchas, what to report (CLAUDE.md "Self-contained task b
 
 ## Level 0: Setup (once per machine)
 
-Do this on each new Mac. Commands are from CLAUDE.md "Setup on a new Mac".
+Follow "Set up a Mac" in [`DEVELOPING.md`](DEVELOPING.md#set-up-a-mac-once).
 
-- [ ] 0.1 Install Node 24. Run: `brew install node@24`.
-  Done when: `/opt/homebrew/opt/node@24/bin/node --version` prints `v24.x` (x >= 22).
-- [ ] 0.2 Every new shell: `export PATH="/opt/homebrew/opt/node@24/bin:$PATH"`. Run `corepack enable`
-  (if pnpm is missing, run `npm i -g corepack` first).
-  Done when: `pnpm --version` prints a version.
-- [ ] 0.3 Set env vars in every shell: `export ELECTRON_SKIP_BINARY_DOWNLOAD=1 PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD=1`.
-  Never install Electron.
-- [ ] 0.4 In the repo root (the folder with `CLAUDE.md`), run `pnpm install` (about 3 min).
-  Done when: exit code is 0.
-- [ ] 0.5 Run `pnpm run compile` (about 1 min). Done when: exit code is 0 and `out/` exists.
-- [ ] 0.6 Run `cargo test --workspace` in the repo root. Done when: exit code is 0.
-- [ ] 0.7 If `cargo` or `pnpm` prints "Could not resolve host", it is a DNS problem. Retry. Do not change code.
-
-## Level 1: Finish the strip (PLAN step 3) — HIGHEST PRIORITY
+## Level 1: Finish the strip (PLAN step 3)
 
 Current state (2026-12-05): **Level 1 is done.** The strip is merged into `claude/great-johnson-yfcc6q` (from
 `claude/L1-strip-finish`) and all four gates pass (`wip/strip` is obsolete). Next: Level 2, item 2.1.
@@ -52,7 +39,7 @@ sources leaves `out/` with broken imports. The app then shows an empty window.
   `chat`, `lm`, `ai`, `speech` and `interactive` stay as objects. Models, participants and registrations
   return no-op disposables. Done when: the file has no imports of deleted files, and 1.2 still passes.
 - [x] 1.4 (done 2026-12-05, by Claude: 9b1cab4b, 0c55ab98, fce79080, 90254167, c8ee972c) Finish STRIPPED.md group 2. Do these sub-items **in this order, one commit each**
-  (`strip: remove <sub-item>`), all four gates green before each commit. Each costs ~80k Sonnet tokens.
+  (`strip: remove <sub-item>`), all four gates green before each commit.
   Already done: Settings Sync, Cloud Changes, dataChannel/share/meteredConnection/emergencyAlert.
   - [x] 1.4a (→ Codex C1) **Telemetry and experiments.** Half-done on branch `wip/telemetry-strip`:
     `git fetch origin wip/telemetry-strip && git stash apply FETCH_HEAD`, then `pnpm run typecheck-client`.
@@ -119,11 +106,6 @@ sources leaves `out/` with broken imports. The app then shows an empty window.
   then `git merge wip/strip`. Run the gates 1.7 to 1.10 again on the merged tree. Then `git push`.
   Done when: all four gates pass on `claude/great-johnson-yfcc6q` and the push succeeds.
 
-**Token actuals, Level 1 remainder + step 4 (2026-12-05, subagent tokens):** 1.4a 93k, 1.4b 170k (incl. test
-restore), 1.4c 104k, 1.5a 85k, 1.5b 68k (estimate was ~80k each); dev-folder rename 69k; branding 88k;
-Haiku juniors ~55-70k each; scout 59k; testers ~59k each; senior review 33k; writers ~70k.
-Total about 1.3M subagent tokens.
-
 ## Level 2: Make the workbench appear (PLAN step 5, tracer bullet)
 
 Gate for step 5, after the strip: open a folder, edit a file, save, reload. The window restores the same state.
@@ -155,10 +137,10 @@ what the log names, repeat. Read the first `[renderer] ...` line first.
   Done when: the app shows a native macOS menu bar, and the tracer log has no `menubar` entries.
 - [x] 2.7 (not needed 2026-12-05: the tracer never calls `url`; `tenacity://` URLs are 3.8) Port `url`. Upstream: `src/vs/platform/url/electron-main`. Rust target: `src-tauri/src/services/url.rs`.
   Done when: the tracer log has no `url` entries.
-- [ ] 2.8 Port `extensionHostStarter` (this is PLAN step 7 work, so only start it after Level 4 is planned).
+- [x] 2.8 (done as 4.2) Port `extensionHostStarter` (this is PLAN step 7 work, so only start it after Level 4 is planned).
   Upstream: `src/vs/platform/extensions/electron-main/extensionHostStarter.ts`. Rust target:
   `src-tauri/src/services/ext_host.rs`. Done when: the extension host starts (see Level 4).
-- [x] 2.9 Gate for Level 2 (passed 2026-12-05, owner by hand: save on disk, reopen restores `a.py`) (manual: needs a person, or Accessibility permission for the terminal so
+- [x] 2.9 Gate for Level 2 (passed 2026-12-05, by hand: save on disk, reopen restores `a.py`) (manual: needs a person, or Accessibility permission for the terminal so
   `osascript` may send keystrokes; without it osascript fails with error 1002).
   Goal: prove the window keeps its state across a restart.
   Commands: `pnpm run compile` (only if `src/` changed), `cargo build -p tenacity`,
@@ -180,69 +162,80 @@ folders, quitting with unsaved changes asks first, reopening restores the sessio
 terminal opens the folder. Tick each line there when it passes.
 
 - [x] 3.1 (done 2026-12-05, W38) Finish `nativeHost` dialogs: `showMessageBox`, `showOpenDialog`, `showSaveDialog`, `pick*AndOpen`.
-  Use `tauri-plugin-dialog` (owner's decision, 2026-12-05; it uses `rfd` underneath).
+  Use `tauri-plugin-dialog` (decision 2026-12-05; it uses `rfd` underneath).
   Done when: opening a file from the File menu shows a native dialog and returns a path.
-- [x] 3.2 (code done 2026-12-05, W39; owner check pending in AUDIT Step 6 checklist) Native menu. Done when: each menu entry from the workbench appears, and one shortcut runs its command.
-- [x] 3.3 (code done 2026-12-05, W41; owner check pending in AUDIT Step 6 checklist) Recent folders. Done when: a folder opened once appears under File > Open Recent after restart.
-- [x] 3.4 (code done 2026-12-05, W40; owner check pending in AUDIT Step 6 checklist) Hot exit and backups (upstream `backupMainService.ts`). Done when: an unsaved edit survives a quit and restart.
-- [x] 3.5 (code done 2026-12-05, W42; owner check pending in AUDIT Step 6 checklist) Quit and close veto (upstream `lifecycleMainService.ts`). Done when: quitting with unsaved changes asks first.
-- [ ] 3.6 (→ Codex C8) Keychain: `encryption` channel with the `keyring` crate (`src-tauri/src/services/encryption.rs`).
+- [x] 3.2 (code done 2026-12-05, W39; hand check passed 2026-12-26) Native menu. Done when: each menu entry from the workbench appears, and one shortcut runs its command.
+- [x] 3.3 (code done 2026-12-05, W41; hand check passed 2026-12-26) Recent folders. Done when: a folder opened once appears under File > Open Recent after restart.
+- [x] 3.4 (code done 2026-12-05, W40; hand check passed 2026-12-26) Hot exit and backups (upstream `backupMainService.ts`). Done when: an unsaved edit survives a quit and restart.
+- [x] 3.5 (code done 2026-12-05, W42; hand check passed 2026-12-26) Quit and close veto (upstream `lifecycleMainService.ts`). Done when: quitting with unsaved changes asks first.
+- [x] 3.6 (done 2026-12-17 by Claude, W69; real Keychain: HAND-CHECKS B2) (→ Codex C8) Keychain: `encryption` channel with the `keyring` crate (`src-tauri/src/services/encryption.rs`).
   Done when: a stored secret reads back after restart.
-- [x] 3.7 (code done 2026-12-06, W43, W44; owner check pending) `tenacity` shell command (`launch` channel). Done when: `tenacity .` in a terminal opens this folder
+- [x] 3.7 (code done 2026-12-06, W43, W44; checked in the built app 2026-12-26, except the install command itself) `tenacity` shell command (`launch` channel). Done when: `tenacity .` in a terminal opens this folder
   in the running app.
-- [x] 3.8 (code done 2026-12-06, W46, W47; test after Level 8) `tenacity://` URLs (`url` channel). Done when: `open "tenacity://..."` in a terminal reaches the app. Test by hand after Level 8 packaging (owner, 2026-12-05).
-- [x] 3.9 (code done 2026-12-06, W45; test after Level 8) Finder open-file events. Done when: a file dropped on the app icon opens in the app. Test by hand after Level 8 packaging (owner, 2026-12-05).
-- [ ] 3.10 Multiple windows. Remove the "window id 1" shortcut (W24 in `docs/WORKAROUNDS.md`) and update the row.
+- [x] 3.8 (code done 2026-12-06, W46, W47; test after Level 8) `tenacity://` URLs (`url` channel). Done when: `open "tenacity://..."` in a terminal reaches the app. Test by hand after Level 8 packaging (decision 2026-12-05).
+- [x] 3.9 (code done 2026-12-06, W45; test after Level 8) Finder open-file events. Done when: a file dropped on the app icon opens in the app. Test by hand after Level 8 packaging (decision 2026-12-05).
+- [x] 3.10 Multiple windows. Remove the "window id 1" shortcut (W24 in `docs/WORKAROUNDS.md`) and update the row. Done 2026-12-06 (code, reviewed); manual checks are in docs/HANDOFF.md.
   Done when: File > New Window opens a second window, and each window has its own folder.
-- [ ] 3.11 Gate: run the "Step 6 checklist" in `docs/AUDIT.md`. All items pass.
+- [ ] 3.11 (only Escape in a save prompt is left, HAND-CHECKS A1.4) Gate: run the "Step 6 checklist" in `docs/AUDIT.md`. All items pass. Steps: `docs/HAND-CHECKS.md` A1.
+- [x] 3.12 Broadcast onDidChangeStorage to the other windows (W52). Done 2026-12-15 (`claude/fix-storage`); manual check: two windows, change a setting-backed storage value in one (e.g. toggle the sidebar or open a view), the other sees it without reload.
 
 ## Level 4: Node processes (PLAN step 7)
 
-- [ ] 4.1 MessagePort broker. A DOM `MessageChannel` in `preload/preload.js`, pumped over a Tauri binary
+- [x] 4.1 (code done) MessagePort broker. A DOM `MessageChannel` in `preload/preload.js`, pumped over a Tauri binary
   `Channel` to Rust, bridged to Node over a Unix socket (W12). Done when: `ipcMessagePort.acquire` returns a port.
-- [ ] 4.2 Extension host. Spawn bundled Node with `out/bootstrap-fork.js --type=extensionHost`, using
+  Progress 2026-12-06: Rust broker (message_port.rs) and Node shim (ipc.tenacityPort.ts, 4.3) done and tested; not wired to a process yet. Framing decision: one 4-byte length-prefixed codec on every port.
+- [x] 4.2 (code done, hand check in 4.6) Extension host. Spawn bundled Node with `out/bootstrap-fork.js --type=extensionHost`, using
   named-pipe mode in `src/vs/workbench/api/node/extensionHostProcess.ts`. Framing: `src/vs/base/parts/ipc/common/ipc.net.ts`.
-- [ ] 4.3 Shared process. Run `src/vs/code/electron-utility/sharedProcess/sharedProcessMain.ts` under Node with
+  Progress 2026-12-16: 4.2a and 4.2b done and reviewed (channel registered; the host claims its renderer port from `Ports` by nonce, W63). Hand check in 4.6.
+- [x] 4.3 (code done, hand check in 4.6) Shared process. Run `src/vs/code/electron-utility/sharedProcess/sharedProcessMain.ts` under Node with
   a small `process.parentPort` polyfill (W13). Done when: an extension installs from Open VSX.
-- [ ] 4.4 Pty host. Run `src/vs/platform/terminal/node/ptyHostMain.ts` under Node with the same polyfill.
-- [ ] 4.5 File watcher. Route the universal watcher to `src-tauri/src/services/files.rs` (`notify`), see W26.
-- [ ] 4.6 Gate: built-in git, TypeScript and JSON extensions activate; the terminal runs a shell; an extension
+  Progress 2026-12-16: done in code and reviewed (shared_process.rs, W64: one process per app, ready timeout, restart on demand, capped). Hand check in 4.6.
+- [x] 4.4 (code done, hand check in 4.6) Pty host. Run `src/vs/platform/terminal/node/ptyHostMain.ts` under Node with the same polyfill.
+  Progress 2026-12-06: done in code (child-process path, localPty bridge, restart, profiles); manual check: a terminal runs a shell.
+- [x] 4.5 File watcher. Route the universal watcher to `src-tauri/src/services/files.rs` (`notify`), see W26. Done 2026-12-06.
+- [x] 4.6 (passed 2026-12-26) Gate: built-in git, TypeScript and JSON extensions activate; the terminal runs a shell; an extension Steps: `docs/HAND-CHECKS.md` A3.
   installs from Open VSX.
-- [ ] 4.7 New built-in language extensions (owner, 2026-12-05): Python (Ruff + ty, `docs/PYTHON.md`), Rust
-  (rust-analyzer), C/C++ (clangd), more as the owner names them. Start only after 4.6 passes (they run in the
-  extension host). Ask the owner for the list and order first; write one brief per language.
+  Progress 2026-12-16: checked through the app's logs: git, TypeScript (TS server starts), JSON activate in a trusted folder; CLI files open; Open VSX gallery reachable. The hand checks passed on 2026-12-26.
+- [x] 4.7 (done 2026-12-16, senior-reviewed: Python = Ruff + ty clients and interpreter picker; Rust = rust-analyzer; C/C++ = clangd; servers run only in trusted workspaces, highlighting everywhere; vscode-languageclient 12) New built-in language extensions (decision 2026-12-05): Python (Ruff + ty, `docs/PYTHON.md`), Rust
+  (rust-analyzer), C/C++ (clangd), more as requested. Start only after 4.6 passes (they run in the
+  extension host). Confirm the list and order with the project lead first; write one brief per language.
 
 ## Level 5: Webviews (PLAN step 8)
 
-- [ ] 5.1 Serve `vscode-webview` content from a token-protected loopback origin `http://127.0.0.1:<port>` (W14).
-- [ ] 5.2 Gate: markdown preview, an extension's details page, and release notes all render.
+- [x] 5.1 (code done, hand check in 5.2) Serve `vscode-webview` content from a token-protected loopback origin `http://127.0.0.1:<port>` (W14).
+  Progress 2026-12-17: code done and senior-reviewed on `claude/5.1-webviews` (webview_server.rs: 127.0.0.1, per-run token, Host check `<52 chars [0-9a-v]>.localhost:<port>`, 3-file allow-list; nav guard uses the same Host rule; CSP frame-src `http://*.localhost:*`; no-op `webview` channel, W67). Left: the 5.2 hand check (markdown preview renders).
+- [x] 5.2 (passed 2026-12-26; release notes: the command doesn't exist) Gate: markdown preview, an extension's details page, and release notes all render. Steps: `docs/HAND-CHECKS.md` A4.
 
 ## Level 6: Python (PLAN step 9, see `docs/PYTHON.md`)
 
-- [ ] 6.1 Write `scripts/fetch-python-tools.mjs` and `scripts/python-tools.json` (pinned versions). Log it in `docs/WORKAROUNDS.md` S4.
-- [ ] 6.2 Extend `extensions/python` (interpreter picker, run file, debugpy, pytest). Do not create a second extension.
-- [ ] 6.3 Gate: the six acceptance checks in `docs/PYTHON.md` pass on a fresh `uv init` project.
+- [x] 6.1 (done 2026-12-16 with 4.7: ruff 0.17.7, ty 1.4.0, sha256-checked) Write `scripts/fetch-python-tools.mjs` and `scripts/python-tools.json` (pinned versions). Log it in `docs/WORKAROUNDS.md` S4.
+- [x] 6.2 (code done, hand check in 6.3) Extend `extensions/python` (interpreter picker, run file, debugpy, pytest). Do not create a second extension.
+  Progress 2026-12-17: code done and reviewed (run file, debugpy, pytest); hand check: HAND-CHECKS B1.
+- [x] 6.3 (passed 2026-12-26) Gate: the six acceptance checks in `docs/PYTHON.md` pass on a fresh `uv init` project. Steps: `docs/HAND-CHECKS.md` B1.
 
 ## Level 7: Updater (PLAN step 10)
 
-- [ ] 7.1 Add `tauri-plugin-updater` with signature checks. Add "Check for Updates…" and an `update.url` setting (empty = disabled).
-- [ ] 7.2 Gate: a test against a local manifest with a signed dummy build.
+- [x] 7.1 (done 2026-12-17, W68) Add `tauri-plugin-updater` with signature checks. Add "Check for Updates…" and an `update.url` setting (empty = disabled).
+  Note: product.json `updateUrl` + `updatePublicKey` replace the setting (Rust cannot read user settings).
+- [x] 7.2 (done 2026-12-17: cargo tests serve a manifest from 127.0.0.1 with a key made at test time; tampered archive, wrong key and unsigned version are rejected) Gate: a test against a local manifest with a signed dummy build.
 
 ## Level 8: Packaging (PLAN step 11)
 
-- [ ] 8.1 Write `scripts/stage-resources.mjs` (S3 in `docs/WORKAROUNDS.md`). Stage `out/`, built-in extensions, production `node_modules`,
+- [x] 8.1 (done 2026-12-26, senior-reviewed) Write `scripts/stage-resources.mjs` (S3 in `docs/WORKAROUNDS.md`). Stage `out/`, built-in extensions, production `node_modules`,
   Node 24 and the Ruff/ty binaries.
-- [ ] 8.2 Run `cargo tauri build`. Done when: `Tenacity OSS.app` and a `.dmg` are produced.
+- [x] 8.2 (done 2026-12-26, senior-reviewed: `node scripts/bundle-macos.mjs`, W70-W72; .app 785 MB, dmg 369 MB, release app runs its bundled Node) Run `cargo tauri build`. Done when: `Tenacity.app` and a `.dmg` are produced.
   Then run the 3.8 and 3.9 manual checks on the built .app (`open "tenacity://..."`, drop a file on the Dock icon).
-- [ ] 8.3 Gate: CI produces a `.dmg` that launches on a clean Mac and passes the Level 3 checklist. Code signing
-  and notarization wait for the owner's Apple Developer ID.
+  The 3.8/3.9 checks are `docs/HAND-CHECKS.md` C.
+- [ ] 8.3 Gate: CI produces a `.dmg` that launches on a clean Mac and passes the Level 3 checklist. Code signing Steps: `docs/HAND-CHECKS.md` C.
+  and notarization wait for an Apple Developer ID.
+  Progress 2026-12-26: CI `dmg` job written (`.github/workflows/macos.yml`, runs on workflow_dispatch and `v*` tags only); it passes. Left: a clean Mac (HAND-CHECKS C4) and signing.
 
 ## Level 9: Branding leftovers (PLAN step 4)
 
 - [x] 9.1 (done 2026-12-05: About shows `nameLong`; no copyright line; Copilot fields removed, 53ea66cb) Update the About dialog text and copyright. Keep Microsoft's notice in `LICENSE.txt` and `ThirdPartyNotices.txt`.
 - [x] 9.2 (done 2026-12-05, 6ec114d9) Update the welcome page wording.
 - [x] 9.3 (done 2026-12-05, 6ec114d9) Find the remaining strings: `grep -rn "Code - OSS\|Visual Studio Code" src/vs --include=*.ts`.
-  Change each user-visible one to Tenacity OSS. Done when: the grep shows only code comments or license text.
+  Change each user-visible one to Tenacity. Done when: the grep shows only code comments or license text.
 - [x] 9.4 Rename the dev user-data folder `code-oss-dev` to a Tenacity name. Change BOTH
   `src/vs/platform/environment/node/userDataPath.ts` (line 48) and `src-tauri/src/window_config.rs` (line 117) in one commit.
   Done when: `grep -rn "code-oss-dev" src/vs/platform src-tauri/src` prints nothing.
@@ -255,7 +248,7 @@ terminal opens the folder. Tick each line there when it passes.
 - Never commit a failing tree to `claude/great-johnson-yfcc6q`. Use a `wip/...` branch for unfinished work.
 - Update the docs (`docs/PLAN.md`, `docs/WORKAROUNDS.md`, CLAUDE.md status) in the same commit as the change.
 - Never edit `LICENSE.txt` or `ThirdPartyNotices.txt`.
-- If `docs/DECISIONS.md` does not cover a choice, ask the owner. Do not decide.
+- If `docs/DECISIONS.md` does not cover a choice, ask the project lead. Do not decide.
 - macOS only for now. Do not write Windows or Linux code paths.
 
 ## When you are stuck
@@ -264,4 +257,4 @@ terminal opens the folder. Tick each line there when it passes.
 - Grep upstream for the channel or command name, for example `grep -rn "<name>" src/vs/platform`.
 - Check `docs/WORKAROUNDS.md` and the "Gotchas already found" section of CLAUDE.md.
 - Never paper over an error with a stub that fakes success. The only exception is the inert `vscode.chat` / `vscode.lm` namespaces.
-- Ask the owner when a choice is not in `docs/DECISIONS.md`.
+- Ask the project lead when a choice is not in `docs/DECISIONS.md`.

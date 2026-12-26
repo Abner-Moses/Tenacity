@@ -2,16 +2,16 @@
 //! shortcut: macOS only, the event is `RunEvent::Opened`.
 
 use std::path::{Path, PathBuf};
+use std::sync::Mutex;
 
-use serde_json::json;
 use tauri::{AppHandle, Manager, Url};
 
-use crate::ipc::Renderer;
+use crate::ipc::Windows;
 use crate::window_config::Main;
 
 #[derive(Debug, PartialEq)]
 enum Kind {
-	/// A folder or `.code-workspace` file: replaces the window's workspace.
+	/// A folder or `.code-workspace` file: opens in its own window.
 	Workspace,
 	File,
 }
@@ -20,35 +20,66 @@ fn classify(path: &Path) -> Kind {
 	if path.is_dir() || path.extension().is_some_and(|e| e == "code-workspace") { Kind::Workspace } else { Kind::File }
 }
 
-/// `file:` URLs only; `tenacity://` goes to `services/url.rs`.
-fn file_paths(urls: &[Url]) -> Vec<PathBuf> {
-	urls.iter().filter(|u| u.scheme() == "file").filter_map(|u| u.to_file_path().ok()).collect()
+/// Open events that arrived before `setup` ran: macOS can deliver them ahead of tao's `Ready`, when neither the
+/// startup window nor the state it needs exists. `None` once `setup` has taken them.
+pub struct Early(Mutex<Option<Vec<Url>>>);
+
+impl Default for Early {
+	fn default() -> Self {
+		Self(Mutex::new(Some(Vec::new())))
+	}
 }
 
-/// shortcut: one window, so a dropped folder replaces the current one (upstream opens a new window, `preferNewWindow`)
-/// and files open in this window; only the first folder opens. Files dropped on a cold start, before the
-/// workbench connected, are lost (folders are not: they become the startup folder).
+impl Early {
+	/// Keeps the URLs when setup is still to come; `false` means: open them now.
+	fn hold(&self, urls: &[Url]) -> bool {
+		self.0.lock().unwrap().as_mut().map(|held| held.extend_from_slice(urls)).is_some()
+	}
+
+	fn release(&self) -> Vec<Url> {
+		self.0.lock().unwrap().take().unwrap_or_default()
+	}
+}
+
+/// Called at the end of `setup`: opens what arrived before it.
+pub fn setup_done(app: &AppHandle) {
+	let urls = app.state::<Early>().release();
+	if !urls.is_empty() {
+		open_urls(app, &urls);
+	}
+}
+
+/// `file:` URLs only; `tenacity://` goes to `services/url.rs`. Normalized because macOS sends folders as `file:///a/`:
+/// with the slash the folder gets another workspace id, so its unsaved edits, tabs and trust are not found.
+fn file_paths(urls: &[Url]) -> Vec<PathBuf> {
+	urls.iter().filter(|u| u.scheme() == "file").filter_map(|u| u.to_file_path().ok()).map(|p| crate::protocol::normalize(&p)).collect()
+}
+
+/// Like upstream, each folder opens in a new window (or focuses the window that has it open) and files open
+/// in the focused window. On a cold start the first folder goes to the startup window if it is still empty.
 pub fn open_urls(app: &AppHandle, urls: &[Url]) {
+	if app.state::<Early>().hold(urls) {
+		return;
+	}
 	let product_scheme = app.state::<Main>().product["urlProtocol"].as_str().unwrap_or("tenacity").to_owned();
 	crate::services::url::handle(app, urls.iter().filter(|u| u.scheme() == product_scheme).cloned());
-	let (mut folders, files): (Vec<_>, Vec<_>) = file_paths(urls).into_iter().partition(|p| classify(p) == Kind::Workspace);
-	if !folders.is_empty() {
-		let folder = folders.swap_remove(0);
-		if app.state::<Renderer>().connected() {
-			// open_workspace can show a dialog: never on the main thread.
-			let app = app.clone();
-			std::thread::spawn(move || {
-				if let Err(e) = app.state::<std::sync::Arc<crate::services::native_host::NativeHost>>().open_workspace(folder) {
-					eprintln!("Tenacity: cannot open dropped folder: {e:?}");
-				}
-			});
-		} else {
-			*app.state::<Main>().folder.lock().unwrap() = Some(folder);
+	let (folders, files): (Vec<_>, Vec<_>) = file_paths(urls).into_iter().partition(|p| classify(p) == Kind::Workspace);
+	let windows = app.state::<Windows>();
+	let mut folders = folders.into_iter();
+	// Cold start only: the startup window is the only one and its workbench has not connected yet.
+	if windows.count() == 1
+		&& !windows.connected()
+		&& let Some(label) = windows.focused().filter(|l| windows.folder(l).is_none())
+	{
+		windows.set_folder(&label, folders.next());
+	}
+	for folder in folders {
+		if let Err(e) = crate::open_folder(app, folder) {
+			eprintln!("Tenacity: cannot open dropped folder: {e}");
 		}
 	}
 	if !files.is_empty() {
-		let files: Vec<_> = files.iter().map(|p| json!({ "fileUri": crate::window_config::file_uri(p) })).collect();
-		app.state::<Renderer>().send(&json!({ "channel": "vscode:openFiles", "args": [{ "filesToOpenOrCreate": files }] }));
+		windows.open_files(files.iter().map(|p| crate::window_config::path_to_open(p, None)).collect());
 	}
 }
 
@@ -67,8 +98,25 @@ mod tests {
 	}
 
 	#[test]
+	fn holds_urls_until_setup() {
+		let early = Early::default();
+		let url = [Url::parse("file:///tmp/a").unwrap()];
+		assert!(early.hold(&url));
+		assert_eq!(early.release(), url);
+		assert!(!early.hold(&url));
+		assert!(early.release().is_empty());
+	}
+
+	#[test]
 	fn keeps_only_file_urls() {
 		let urls = [Url::parse("file:///tmp/a%20b.rs").unwrap(), Url::parse("tenacity://open?x=1").unwrap()];
 		assert_eq!(file_paths(&urls), vec![PathBuf::from("/tmp/a b.rs")]);
+	}
+
+	#[test]
+	fn folder_urls_lose_their_trailing_slash() {
+		let paths = file_paths(&["file:///tmp/a%20b/".parse().unwrap()]);
+		// As text: `Path` equality ignores a trailing slash.
+		assert_eq!(paths[0].to_str(), Some("/tmp/a b"));
 	}
 }

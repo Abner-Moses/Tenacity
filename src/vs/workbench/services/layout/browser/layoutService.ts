@@ -27,7 +27,6 @@ export const enum Parts {
 	AUXILIARYBAR_PART = 'workbench.parts.auxiliarybar',
 	SESSIONS_PART = 'workbench.parts.sessions',
 	CUSTOM_VIEW_GRID_PART = 'workbench.parts.customViewGrid',
-	CHAT_PART = 'workbench.parts.chat',
 	EDITOR_PART = 'workbench.parts.editor',
 	STATUSBAR_PART = 'workbench.parts.statusbar'
 }
@@ -223,17 +222,12 @@ export function getFloatingOuterEdgeOwners(layoutService: IWorkbenchLayoutServic
 	// this order inward to the first *visible* card, so a hidden editor (e.g. a maximized side
 	// bar that spans the full content width) is skipped and the spanning card is detected on
 	// both edges.
-	// A chat part, where a window has one, sits immediately beside the editor on `getChatPartPosition()`, inside a
-	// vertical panel on that side.
-	const chatPartLeft = layoutService.getChatPartPosition() === Position.LEFT;
 	const sideBarGroup: Parts[] = [Parts.ACTIVITYBAR_PART, Parts.SIDEBAR_PART];
 	const panelGroup: Parts[] = [Parts.PANEL_PART];
 	const fullOrder: Parts[] = [
 		...(sideBarLeft ? sideBarGroup : [Parts.AUXILIARYBAR_PART]),
 		...(panelInLeftSequence ? panelGroup : []),
-		...(chatPartLeft ? [Parts.CHAT_PART] : []),
 		Parts.EDITOR_PART,
-		...(chatPartLeft ? [] : [Parts.CHAT_PART]),
 		...(panelInRightSequence ? panelGroup : []),
 		...(sideBarLeft ? [Parts.AUXILIARYBAR_PART] : [...sideBarGroup].reverse()) // activity bar is outermost on the right edge
 	];
@@ -383,7 +377,7 @@ export function getFloatingPaneCompositeVerticalOuterEdges(
 	const siblingStatus = getFloatingSidebarSiblingToEditorStatus(layoutService);
 	const isSiblingToEditor = partId === Parts.SIDEBAR_PART ? siblingStatus.sideBar : siblingStatus.auxBar;
 	const facesPanelAbove = panelVisible && panelPosition === Position.TOP && isSideBar && isSiblingToEditor;
-	const editorAreaOccupied = isFloatingEditorAreaOccupied(layoutService, targetWindow);
+	const editorAreaOccupied = layoutService.isVisible(Parts.EDITOR_PART, targetWindow);
 	const facesEditorAbove = partId === Parts.PANEL_PART && panelPosition === Position.BOTTOM && editorAreaOccupied;
 	const facesEditorBelow = partId === Parts.PANEL_PART && panelPosition === Position.TOP && editorAreaOccupied;
 	const facesPanelBelow = panelVisible && panelPosition === Position.BOTTOM && isSideBar && isSiblingToEditor;
@@ -392,14 +386,6 @@ export function getFloatingPaneCompositeVerticalOuterEdges(
 		top: !facesPanelAbove && !facesEditorAbove,
 		bottom: !facesEditorBelow && !facesPanelBelow,
 	};
-}
-
-/**
- * Whether a card occupies the editor area: the editor, or the chat part filling the editor area hidden for it.
- */
-function isFloatingEditorAreaOccupied(layoutService: IWorkbenchLayoutService, targetWindow: Window): boolean {
-	return layoutService.isVisible(Parts.EDITOR_PART, targetWindow)
-		|| (targetWindow === mainWindow && layoutService.isEditorHiddenByChat() && layoutService.isVisible(Parts.CHAT_PART));
 }
 
 /**
@@ -650,29 +636,6 @@ export interface IWorkbenchLayoutService extends ILayoutService {
 	isPanelMaximized(): boolean;
 
 	/**
-	 * Emitted with whether the chat part is visible, when that changes. Hiding it with the editor area for a
-	 * maximized panel counts, and nothing is emitted while it stays as it is.
-	 */
-	readonly onDidChangeChatPartVisibility: Event<boolean>;
-
-	/**
-	 * Whether the window has a chat part, shown or not.
-	 */
-	hasChatPart(): boolean;
-
-	/**
-	 * Whether the editor area is hidden so that the chat part takes its space.
-	 */
-	isEditorHiddenByChat(): boolean;
-
-	/**
-	 * Hides the editor area so that the chat part takes its space, or shows it again.
-	 * Hiding requires a visible chat part. Opening an editor, hiding the chat part and
-	 * maximizing the panel show the editor area again.
-	 */
-	setEditorHiddenByChat(hidden: boolean): void;
-
-	/**
 	 * Maximizes the auxiliary sidebar by hiding the editor and panel areas.
 	 * Restores the previous layout if the auxiliary sidebar is already maximized.
 	 */
@@ -730,19 +693,6 @@ export interface IWorkbenchLayoutService extends ILayoutService {
 	 * Gets the current side bar position. Note that the sidebar can be hidden too.
 	 */
 	getSideBarPosition(): Position;
-
-	/**
-	 * Docks the chat part beside the view with the given id: it sits immediately beside the editor, on the side of the
-	 * editor where that view's container is, and follows as the view or its container moves or the side bar or panel
-	 * position changes. A view in a panel at the top or bottom, an unknown view, or no anchor keep the chat part on the
-	 * primary side bar's side.
-	 */
-	setChatPartAnchor(anchor: { readonly viewId: string } | undefined): void;
-
-	/**
-	 * Gets the side of the editor the chat part is on, whether the window has a chat part or not.
-	 */
-	getChatPartPosition(): Position.LEFT | Position.RIGHT;
 
 	/**
 	 * Toggles the menu bar visibility.

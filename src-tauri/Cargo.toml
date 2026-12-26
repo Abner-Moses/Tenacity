@@ -1,13 +1,12 @@
 [package]
 name = "tenacity"
-description = "Tenacity OSS: the main process (replaces VS Code's Electron main process)"
+description = "Tenacity: the main process (replaces VS Code's Electron main process)"
 version.workspace = true
 edition.workspace = true
 license.workspace = true
 
 [lib]
 name = "tenacity_lib"
-crate-type = ["staticlib", "cdylib", "rlib"]
 
 [build-dependencies]
 tauri-build = { version = "2", features = [] }
@@ -15,6 +14,7 @@ tauri-build = { version = "2", features = [] }
 [dependencies]
 tauri = { version = "2", features = [] }
 tauri-plugin-dialog = "2"
+tauri-plugin-updater = "2"
 vscode-ipc = { path = "../crates/vscode-ipc" }
 serde_json = "1"
 percent-encoding = "2"
@@ -27,10 +27,19 @@ notify = "9.0.0"
 glob = "0.3"
 trash = "5.4.0"
 futures = "0.3.34"
-tokio = { version = "1", features = ["time"] }
+base64 = "0.23"
+tokio = { version = "1", features = ["time", "sync"] }
 
 [target.'cfg(unix)'.dependencies]
 libc = "0.2.191"
 
+[target.'cfg(target_os = "macos")'.dependencies]
+aes-gcm = "0.11.1"
+# Same version tao locks; for the Dock Quit hook in lib.rs.
+objc2 = "0.6.5"
+security-framework = "3.7.0"
+
 [dev-dependencies]
 tokio = { version = "1", features = ["macros", "rt"] }
+minisign = "0.7"
+tauri = { version = "2", features = ["test"] }

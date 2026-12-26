@@ -130,8 +130,7 @@ class ToggleCustomTitleBar extends Action2 {
 				{
 					id: MenuId.MenubarAppearanceMenu,
 					order: 6,
-					when: ContextKeyExpr.and(
-						ContextKeyExpr.or(
+					when: ContextKeyExpr.or(
 							ContextKeyExpr.and(
 								ContextKeyExpr.equals(TitleBarStyleContext.key, TitlebarStyle.NATIVE),
 								ContextKeyExpr.and(
@@ -143,8 +142,7 @@ class ToggleCustomTitleBar extends Action2 {
 								)?.negate()
 							),
 							IsMainWindowFullscreenContext
-						)
-					),
+						),
 					group: '2_workbench_layout'
 				},
 			],

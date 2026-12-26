@@ -14,12 +14,16 @@ const maxActiveHostResourceResponseBodies = 32;
 
 const resourceCacheName = `vscode-resource-cache-${VERSION}`;
 
-const rootPath = sw.location.pathname.replace(/\/service-worker.js$/, '');
-
 const searchParams = new URL(location.toString()).searchParams;
 
 const remoteAuthority = searchParams.get('remoteAuthority');
 const shouldLimitHostResourceResponseBodies = searchParams.get('platform') === 'electron';
+
+/**
+ * Sends requests to the outer frame of a webview, which picks its own by `webviewId`. WKWebView lists no clients
+ * (`matchAll`) and drops `Client.postMessage` here (W78), so upstream's way of asking the frame does not work.
+ */
+const outerFrames = new BroadcastChannel('vscode-webview-outer-frames');
 
 /**
  * Origin used for resources
@@ -185,10 +189,13 @@ class ClientRemovalWatcher {
 		}
 
 		/** @type {Set<string>} */
-		let existingClientIds;
+		const existingClientIds = new Set();
 		try {
-			const clients = await sw.clients.matchAll({ includeUncontrolled: true });
-			existingClientIds = new Set(clients.map(client => client.id));
+			await Promise.all([...new Set(watches.flatMap(watch => watch.clientIds))].map(async id => {
+				if (await sw.clients.get(id)) {
+					existingClientIds.add(id);
+				}
+			}));
 		} catch {
 			return; // Check again after the next interval
 		}
@@ -549,7 +556,8 @@ async function processResourceRequest(
 		return notFound();
 	}
 
-	const shouldTryCaching = (event.request.method === 'GET' && !event.request.headers.get('range'));
+	// WKWebView does not treat this worker as a secure context, so it has no `caches` (W78)
+	const shouldTryCaching = (typeof caches !== 'undefined' && event.request.method === 'GET' && !event.request.headers.get('range'));
 
 	/**
 	 * @param {RequestStoreResult<ResourceResponse>} result
@@ -682,42 +690,36 @@ async function processResourceRequest(
 		: () => { };
 
 	try {
-		// Look for the frames only once the request has a slot: the webview may have
+		// Look for the frame only once the request has a slot: the webview may have
 		// been removed while the request waited, and then nobody would answer it.
-		/** @type {Client[] | undefined} */
-		let parentClients;
-		if (webviewId) {
-			parentClients = await getOuterIframeClient(webviewId);
-			if (!parentClients.length) {
-				console.log('Could not find parent client for request');
-				releaseHostResourceResponseBody();
-				return notFound();
-			}
+		if (webviewId && !await sw.clients.get(client.id)) {
+			console.log('Could not find client for request');
+			releaseHostResourceResponseBody();
+			return notFound();
 		}
 
 		const { requestId, promise } = resourceRequestStore.create();
-		if (parentClients) {
-			for (const parentClient of parentClients) {
-				parentClient.postMessage({
-					channel: 'load-resource',
-					id: requestId,
-					scheme: requestUrlComponents.scheme,
-					authority: requestUrlComponents.authority,
-					path: requestUrlComponents.path,
-					query: requestUrlComponents.query,
-					ifNoneMatch: cached?.headers.get('ETag'),
-					range,
-				});
-			}
+		if (webviewId) {
+			outerFrames.postMessage({
+				webviewId,
+				channel: 'load-resource',
+				id: requestId,
+				scheme: requestUrlComponents.scheme,
+				authority: requestUrlComponents.authority,
+				path: requestUrlComponents.path,
+				query: requestUrlComponents.query,
+				ifNoneMatch: cached?.headers.get('ETag'),
+				range,
+			});
 		}
 
-		// Nobody answers once the frames the request was sent to are gone. Stop
-		// waiting then, instead of keeping the slot until the request times out.
-		const stopWatchingParentClients = parentClients && holdsHostResourceSlot
-			? clientRemovalWatcher.watch(parentClients.map(client => client.id), () => resourceRequestStore.cancel(requestId))
+		// Nobody answers once the webview is gone. Stop waiting then, instead of
+		// keeping the slot until the request times out.
+		const stopWatchingClient = holdsHostResourceSlot
+			? clientRemovalWatcher.watch([client.id], () => resourceRequestStore.cancel(requestId))
 			: () => { };
 		const entry = await promise;
-		stopWatchingParentClients();
+		stopWatchingClient();
 		try {
 			return resolveResourceEntry(entry, cached, releaseHostResourceResponseBody);
 		} catch (error) {
@@ -777,18 +779,12 @@ async function processLocalhostRequest(
 
 	const { requestId, promise } = localhostRequestStore.create();
 	if (webviewId) {
-		const parentClients = await getOuterIframeClient(webviewId);
-		if (!parentClients.length) {
-			console.log('Could not find parent client for request');
-			return notFound();
-		}
-		for (const parentClient of parentClients) {
-			parentClient.postMessage({
-				channel: 'load-localhost',
-				origin: origin,
-				id: requestId,
-			});
-		}
+		outerFrames.postMessage({
+			webviewId,
+			channel: 'load-localhost',
+			origin: origin,
+			id: requestId,
+		});
 	}
 
 	return promise.then(resolveRedirect);
@@ -801,19 +797,6 @@ async function processLocalhostRequest(
 function getWebviewIdForClient(client) {
 	const requesterClientUrl = new URL(client.url);
 	return requesterClientUrl.searchParams.get('id');
-}
-
-/**
- * @param {string} webviewId
- * @returns {Promise<Client[]>}
- */
-async function getOuterIframeClient(webviewId) {
-	const allClients = await sw.clients.matchAll({ includeUncontrolled: true });
-	return allClients.filter(client => {
-		const clientUrl = new URL(client.url);
-		const hasExpectedPathName = (clientUrl.pathname === `${rootPath}/` || clientUrl.pathname === `${rootPath}/index.html` || clientUrl.pathname === `${rootPath}/index-no-csp.html`);
-		return hasExpectedPathName && clientUrl.searchParams.get('id') === webviewId;
-	});
 }
 
 /**

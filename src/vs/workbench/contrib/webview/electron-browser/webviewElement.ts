@@ -7,7 +7,6 @@ import { getWindow } from '../../../../base/browser/dom.js';
 import { isAuxiliaryWindow } from '../../../../base/browser/window.js';
 import { Delayer } from '../../../../base/common/async.js';
 import { onUnexpectedError } from '../../../../base/common/errors.js';
-import { Schemas } from '../../../../base/common/network.js';
 import { ProxyChannel } from '../../../../base/parts/ipc/common/ipc.js';
 import { IAccessibilityService } from '../../../../platform/accessibility/common/accessibility.js';
 import { IConfigurationService } from '../../../../platform/configuration/common/configuration.js';
@@ -88,10 +87,6 @@ export class ElectronWebviewElement extends WebviewElement {
 		this._webviewKeyboardHandler.didBlur();
 
 		super.dispose();
-	}
-
-	protected override webviewContentEndpoint(iframeId: string): string {
-		return `${Schemas.vscodeWebview}://${iframeId}`;
 	}
 
 	private get findTarget(): WebviewWebContentsId | WebviewWindowId {

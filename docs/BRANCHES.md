@@ -1,6 +1,6 @@
 # BRANCHES: who works where (Claude vs Codex)
 
-One rule set for every person and every agent. Two lines of work, never mixed.
+One rule set for every contributor and every agent. Two lines of work, never mixed.
 
 ## The branches
 
@@ -15,8 +15,21 @@ One rule set for every person and every agent. Two lines of work, never mixed.
 Hard rules:
 - **Codex never pushes to `claude/*`. Claude never pushes to `codex/*`.**
 - **Task ownership:** Codex takes items only from `docs/CODEX-ROADMAP.md`; Claude takes `docs/ROADMAP.md`
-  items **not** marked "→ Codex". No item is in both lists.
+  items **not** marked "→ Codex".
 - Never force-push, never delete someone else's branch, never rebase pushed commits.
+
+## Current base (2026-12-26, until the main line catches up)
+
+The newest code is on `claude/6.2-python`; the main line and `codex/main` are far behind it. Until the owner
+approves the merge into the main line, new item branches start there:
+```bash
+git fetch origin
+git worktree add .claude/worktrees/codex-<item-id> -b codex/<item-id>-<slug> origin/claude/6.2-python   # Codex
+git worktree add .claude/worktrees/<item-id> -b claude/<item-id>-<slug> origin/claude/6.2-python        # Claude
+```
+Claude's current worktree is named in `docs/HANDOFF.md` "Now". Codex pushes only its `codex/<item>` branch;
+Claude Opus reviews it and merges it into `claude/6.2-python`. In this phase, skip "Keeping Codex current with
+the main line" and don't merge items into `codex/main`. Delete this section after the main-line merge.
 
 ## Claiming an item (prevents two people working on the same thing)
 
@@ -58,7 +71,7 @@ Conflicts should be rare because the task lists are disjoint. If one happens in 
 doesn't own, take the main line's version: `git checkout origin/claude/great-johnson-yfcc6q -- <file>`,
 run the gates, note it in HANDOFF.
 
-## Review merge: Codex work into the main line (Claude Opus or the owner only)
+## Review merge: Codex work into the main line (Claude Opus or the maintainer only)
 
 ```bash
 git fetch origin

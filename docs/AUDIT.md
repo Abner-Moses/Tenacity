@@ -1,8 +1,9 @@
 # Audit: how Code-OSS depends on Electron
 
-Taken from Code-OSS 1.150.0 (Electron 43.8.13, Node 24.22.3). The generated detail (every file,
-API, channel and addon) is in `electron-api-inventory.md`. Regenerate it with
-`node scripts/audit-electron-usage.mjs > docs/electron-api-inventory.md`.
+**History.** This is what we found before the port, in Code-OSS 1.150.0 (Electron 43.8.13, Node 24.22.3); its "what to
+do" notes are the plan of that time. For how it works now, read [`ARCHITECTURE.md`](ARCHITECTURE.md). Electron left the
+tree on 2026-12-26. The generated inventory (every file, API, channel and
+addon) and its script are in git history up to `1ee9c4f6`.
 
 ## The short version
 
@@ -69,27 +70,19 @@ API, channel and addon) is in `electron-api-inventory.md`. Regenerate it with
 | protocols | `protocol.handle` | `register_uri_scheme_protocol` ✅ |
 | IPC | `ipcMain`, `MessageChannelMain` | `vscode-ipc` ✅ + pipe broker |
 | helper processes | `utilityProcess.fork` | `std::process::Command` running bundled Node |
-| secrets | `safeStorage` | macOS Keychain (`keyring`) |
+| secrets | `safeStorage` | macOS Keychain (`security-framework`) |
 | Chromium internals (tracing, crash reporter, GPU info, screen capture) | n/a | dropped |
 
 ## Named IPC channels the window uses
 Requests (window → main): `vscode:hello`, `vscode:message`, `vscode:windowConfig`,
 `vscode:fetchShellEnv`, `vscode:notifyZoomLevel`, `vscode:registerAuxiliaryWindow`,
 `vscode:reloadWindow`, `vscode:openDevTools`, `vscode:toggleDevTools`,
-`vscode:createPtyHostMessageChannel`. The full list of events pushed to the window is in
-`electron-api-inventory.md`. The `vscode:browserView:*`, chat, agents and onboarding ones
+`vscode:createPtyHostMessageChannel`. The `vscode:browserView:*`, chat, agents and onboarding ones
 disappear with stripping.
 
 ## Step 6 checklist
 
-The manual gate for ROADMAP Level 3 (3.11), run by hand on macOS. Tick each line when it passes.
-
-- [ ] Menus work: every workbench menu shows in the native menu bar, and a shortcut runs its command.
-- [ ] Open and save dialogs work: File > Open File…, Open Folder… and Save As… show native dialogs.
-- [ ] File > Open Recent lists folders opened before, also after a restart.
-- [ ] Quitting with unsaved changes asks first.
-- [ ] Reopening the app restores the session (folder, editors, unsaved edits).
-- [ ] `tenacity .` in a terminal opens that folder in the running app.
+The manual gate for ROADMAP Level 3 (3.11) moved to `docs/HAND-CHECKS.md` section A1.
 
 ## Findings log
 Add facts you learn while porting here, dated, one line each.

@@ -324,21 +324,6 @@ function registerProxyConfigurations(useHostProxy = true, useHostProxyDefault = 
 			order: 15,
 			title: localize('httpConfigurationTitle', "HTTP"),
 			type: 'object',
-			scope: ConfigurationScope.APPLICATION,
-			properties: {
-				'http.electronFetch': {
-					type: 'boolean',
-					default: false,
-					description: localize('electronFetch', "Controls whether use of Electron's fetch implementation instead of Node.js' should be enabled. All local extensions will get Electron's fetch implementation for the global fetch API."),
-					restricted: true
-				},
-			}
-		},
-		{
-			id: 'http',
-			order: 15,
-			title: localize('httpConfigurationTitle', "HTTP"),
-			type: 'object',
 			scope: useHostProxy ? ConfigurationScope.APPLICATION : ConfigurationScope.MACHINE,
 			properties: {
 				'http.proxy': {

@@ -31,9 +31,7 @@ export const enum AccessibilityWorkbenchSettingId {
 	DimUnfocusedEnabled = 'accessibility.dimUnfocused.enabled',
 	DimUnfocusedOpacity = 'accessibility.dimUnfocused.opacity',
 	HideAccessibleView = 'accessibility.hideAccessibleView',
-	AccessibleViewCloseOnKeyPress = 'accessibility.accessibleView.closeOnKeyPress',
-	VerboseChatProgressUpdates = 'accessibility.verboseChatProgressUpdates',
-	ShowChatCheckmarks = 'accessibility.chat.showCheckmarks'
+	AccessibleViewCloseOnKeyPress = 'accessibility.accessibleView.closeOnKeyPress'
 }
 
 export const enum ViewDimUnfocusedOpacityProperties {
@@ -47,17 +45,8 @@ export const enum AccessibilityVerbositySettingId {
 	DiffEditor = 'accessibility.verbosity.diffEditor',
 	MultiDiffEditorFileList = 'accessibility.verbosity.multiDiffEditorFileList',
 	MergeEditor = 'accessibility.verbosity.mergeEditor',
-	Chat = 'accessibility.verbosity.panelChat',
-	CustomizationMigrations = 'accessibility.verbosity.customizationMigrations',
-	McpServerConfiguration = 'accessibility.verbosity.mcpServerConfiguration',
-	CustomizationDiscovery = 'accessibility.verbosity.customizationDiscovery',
-	Remotes = 'accessibility.verbosity.remotes',
-	InlineChat = 'accessibility.verbosity.inlineChat',
-	TerminalInlineChat = 'accessibility.verbosity.terminalChat',
-	TerminalChatOutput = 'accessibility.verbosity.terminalChatOutput',
 	InlineCompletions = 'accessibility.verbosity.inlineCompletions',
 	KeybindingsEditor = 'accessibility.verbosity.keybindingsEditor',
-	SandboxProfiles = 'accessibility.verbosity.sandboxProfiles',
 	Notebook = 'accessibility.verbosity.notebook',
 	Editor = 'accessibility.verbosity.editor',
 	Hover = 'accessibility.verbosity.hover',
@@ -70,25 +59,7 @@ export const enum AccessibilityVerbositySettingId {
 	Walkthrough = 'accessibility.verbosity.walkthrough',
 	ReleaseNotes = 'accessibility.verbosity.releaseNotes',
 	SourceControl = 'accessibility.verbosity.sourceControl',
-	Find = 'accessibility.verbosity.find',
-	SessionsChat = 'accessibility.verbosity.sessionsChat',
-	SessionWorktreeCleanup = 'accessibility.verbosity.sessionWorktreeCleanup',
-	SessionWorkspaceEditor = 'accessibility.verbosity.sessionWorkspaceEditor',
-	NewSessionWelcome = 'accessibility.verbosity.newSessionWelcome',
-	SessionsChanges = 'accessibility.verbosity.sessionsChanges',
-	EmptyFileEditorSearch = 'accessibility.verbosity.emptyFileEditorSearch',
-	SessionsListNotification = 'accessibility.verbosity.sessionsListNotification',
-	SessionsGetStarted = 'accessibility.verbosity.sessionsGetStarted',
-	SessionCanvas = 'accessibility.verbosity.sessionCanvas',
-	ChatQuestionCarousel = 'accessibility.verbosity.chatQuestionCarousel',
-	Survey = 'accessibility.verbosity.survey',
-	Automations = 'accessibility.verbosity.automations',
-	ConnectionDiagnostics = 'accessibility.verbosity.connectionDiagnostics',
-	BrowserElementCommenting = 'accessibility.verbosity.browserElementCommenting',
-	ScreenshotTool = 'accessibility.verbosity.screenshotTool',
-	ChatPetAchievements = 'accessibility.verbosity.chatPetAchievements',
-	ChatPetJumpGame = 'accessibility.verbosity.chatPetJumpGame',
-	ChatPlanNudge = 'accessibility.verbosity.chatPlanNudge'
+	Find = 'accessibility.verbosity.find'
 }
 
 const baseVerbosityProperty: IConfigurationPropertySchema = {
@@ -161,44 +132,12 @@ const configuration: IConfigurationNode = {
 			description: localize('verbosity.multiDiffEditorFileList.description', 'Provide information about how to navigate the changed files list in the multi diff editor when it is focused.'),
 			...baseVerbosityProperty
 		},
-		[AccessibilityVerbositySettingId.Chat]: {
-			description: localize('verbosity.chat.description', 'Provide information about how to access the chat help menu when the chat input is focused.'),
-			...baseVerbosityProperty
-		},
-		[AccessibilityVerbositySettingId.CustomizationMigrations]: {
-			description: localize('verbosity.customizationMigrations.description', "Provide information about how to access accessibility help for the customization migration checklist."),
-			...baseVerbosityProperty
-		},
-		[AccessibilityVerbositySettingId.McpServerConfiguration]: {
-			description: localize('verbosity.mcpServerConfiguration.description', "Provide information about how to access accessibility help when an MCP server configuration form is focused."),
-			...baseVerbosityProperty
-		},
-		[AccessibilityVerbositySettingId.CustomizationDiscovery]: {
-			description: localize('verbosity.customizationDiscovery.description', "Provide information about how to access accessibility help when discovering customizations."),
-			...baseVerbosityProperty
-		},
-		[AccessibilityVerbositySettingId.Remotes]: {
-			description: localize('verbosity.remotes.description', "Provide information about how to access accessibility help when managing remotes."),
-			...baseVerbosityProperty
-		},
-		[AccessibilityVerbositySettingId.InlineChat]: {
-			description: localize('verbosity.interactiveEditor.description', 'Provide information about how to access the inline editor chat accessibility help menu and alert with hints that describe how to use the feature when the input is focused.'),
-			...baseVerbosityProperty
-		},
-		[AccessibilityVerbositySettingId.TerminalChatOutput]: {
-			description: localize('verbosity.terminalChatOutput.description', 'Provide information about how to open the chat terminal output in the Accessible View.'),
-			...baseVerbosityProperty
-		},
 		[AccessibilityVerbositySettingId.InlineCompletions]: {
 			description: localize('verbosity.inlineCompletions.description', 'Provide information about how to access the inline completions hover and Accessible View.'),
 			...baseVerbosityProperty
 		},
 		[AccessibilityVerbositySettingId.KeybindingsEditor]: {
 			description: localize('verbosity.keybindingsEditor.description', 'Provide information about how to change a keybinding in the keybindings editor when a row is focused and how to navigate to the results table.'),
-			...baseVerbosityProperty
-		},
-		[AccessibilityVerbositySettingId.SandboxProfiles]: {
-			description: localize('verbosity.sandboxProfiles', "Provide information about accessing help in the sandbox profiles editor."),
 			...baseVerbosityProperty
 		},
 		[AccessibilityVerbositySettingId.Notebook]: {
@@ -215,10 +154,6 @@ const configuration: IConfigurationNode = {
 		},
 		[AccessibilityVerbositySettingId.EmptyEditorHint]: {
 			description: localize('verbosity.emptyEditorHint', 'Provide information about relevant actions in an empty text editor.'),
-			...baseVerbosityProperty
-		},
-		[AccessibilityVerbositySettingId.EmptyFileEditorSearch]: {
-			description: localize('verbosity.emptyFileEditorSearch', 'Provide information about how to use file search in the empty Files editor.'),
 			...baseVerbosityProperty
 		},
 		[AccessibilityVerbositySettingId.ReplEditor]: {
@@ -256,74 +191,6 @@ const configuration: IConfigurationNode = {
 		},
 		[AccessibilityVerbositySettingId.Find]: {
 			description: localize('verbosity.find', 'Provide information about how to access the find accessibility help menu when the find input is focused.'),
-			...baseVerbosityProperty
-		},
-		[AccessibilityVerbositySettingId.SessionsChat]: {
-			description: localize('verbosity.sessionsChat', 'Provide information about how to access the Agents window accessibility help and comparison result Accessible View when the relevant surface is focused.'),
-			...baseVerbosityProperty
-		},
-		[AccessibilityVerbositySettingId.SessionWorktreeCleanup]: {
-			description: localize('verbosity.sessionWorktreeCleanup', 'Provide information about how to use the Manage Agent Session Storage editor when it is focused.'),
-			...baseVerbosityProperty
-		},
-		[AccessibilityVerbositySettingId.SessionWorkspaceEditor]: {
-			description: localize('verbosity.sessionWorkspaceEditor', "Provide information about how to use the Workspace editor when it is focused."),
-			...baseVerbosityProperty
-		},
-		[AccessibilityVerbositySettingId.NewSessionWelcome]: {
-			description: localize('verbosity.newSessionWelcome', "Announce the welcome message when a new session composer is shown."),
-			...baseVerbosityProperty
-		},
-		[AccessibilityVerbositySettingId.SessionsChanges]: {
-			description: localize('verbosity.sessionsChanges', 'Provide information about how to access the Changes view accessibility help menu when the Changes view is focused.'),
-			...baseVerbosityProperty
-		},
-		[AccessibilityVerbositySettingId.SessionsListNotification]: {
-			description: localize('verbosity.sessionsListNotification', "Provide information about how to access accessibility help for the Undo notice in the sessions list."),
-			...baseVerbosityProperty
-		},
-		[AccessibilityVerbositySettingId.SessionsGetStarted]: {
-			description: localize('verbosity.sessionsGetStarted', "Provide information about how to access accessibility help for the Get Started checklist in the Sessions view."),
-			...baseVerbosityProperty
-		},
-		[AccessibilityVerbositySettingId.SessionCanvas]: {
-			description: localize('verbosity.sessionCanvas', 'Provide information about how to access canvas accessibility help when a canvas is focused.'),
-			...baseVerbosityProperty
-		},
-		[AccessibilityVerbositySettingId.ChatQuestionCarousel]: {
-			description: localize('verbosity.chatQuestionCarousel', 'Provide information about how to navigate and interact with the chat question carousel, including how to focus the terminal when applicable.'),
-			...baseVerbosityProperty
-		},
-		[AccessibilityVerbositySettingId.Survey]: {
-			description: localize('verbosity.survey', 'Provide information about how to navigate and interact with the survey editor pane.'),
-			...baseVerbosityProperty
-		},
-		[AccessibilityVerbositySettingId.Automations]: {
-			description: localize('verbosity.automations', 'Provide information about how to use Automations management views, including keyboard navigation and how to inspect scheduled runs.'),
-			...baseVerbosityProperty
-		},
-		[AccessibilityVerbositySettingId.ConnectionDiagnostics]: {
-			description: localize('verbosity.connectionDiagnostics', "Provide information about how to access connection diagnostics accessibility help when the report is focused."),
-			...baseVerbosityProperty
-		},
-		[AccessibilityVerbositySettingId.BrowserElementCommenting]: {
-			description: localize('verbosity.browserElementCommenting', 'Provide information about how to access element commenting accessibility help in the Integrated Browser.'),
-			...baseVerbosityProperty
-		},
-		[AccessibilityVerbositySettingId.ScreenshotTool]: {
-			description: localize('verbosity.screenshotTool', "Provide information about how to access the screenshot tool accessibility help when the screenshot tool opens."),
-			...baseVerbosityProperty
-		},
-		[AccessibilityVerbositySettingId.ChatPetAchievements]: {
-			description: localize('verbosity.chatPetAchievements', 'Provide information about how to access chat pet achievements accessibility help when the Achievements modal is focused.'),
-			...baseVerbosityProperty
-		},
-		[AccessibilityVerbositySettingId.ChatPlanNudge]: {
-			description: localize('verbosity.chatPlanNudge', 'Provide information about how to access the Copilot plan suggestion accessibility help menu when a suggestion is focused.'),
-			...baseVerbosityProperty
-		},
-		[AccessibilityVerbositySettingId.ChatPetJumpGame]: {
-			description: localize('verbosity.chatPetJumpGame', "Provide information about how to access accessibility help when Blobby's jump game is focused."),
 			...baseVerbosityProperty
 		},
 		'accessibility.signalOptions.volume': {
@@ -654,16 +521,6 @@ const configuration: IConfigurationNode = {
 				}
 			}
 		},
-		'accessibility.signals.chatEditModifiedFile': {
-			...defaultNoAnnouncement,
-			'description': localize('accessibility.signals.chatEditModifiedFile', "Plays a sound / audio cue when revealing a file with changes from chat edits"),
-			'properties': {
-				'sound': {
-					'description': localize('accessibility.signals.chatEditModifiedFile.sound', "Plays a sound when revealing a file with changes from chat edits"),
-					...soundFeatureBase
-				}
-			}
-		},
 		'accessibility.signals.notebookCellCompleted': {
 			...signalFeatureBase,
 			'description': localize('accessibility.signals.notebookCellCompleted', "Plays a signal - sound (audio cue) and/or announcement (alert) - when a notebook cell execution is successfully completed."),
@@ -710,30 +567,6 @@ const configuration: IConfigurationNode = {
 				},
 			},
 		},
-		'accessibility.signals.chatRequestSent': {
-			...signalFeatureBase,
-			'description': localize('accessibility.signals.chatRequestSent', "Plays a signal - sound (audio cue) and/or announcement (alert) - when a chat request is made."),
-			'properties': {
-				'sound': {
-					'description': localize('accessibility.signals.chatRequestSent.sound', "Plays a sound when a chat request is made."),
-					...soundFeatureBase
-				},
-				'announcement': {
-					'description': localize('accessibility.signals.chatRequestSent.announcement', "Announces when a chat request is made."),
-					...announcementFeatureBase
-				},
-			}
-		},
-		'accessibility.signals.chatResponseReceived': {
-			...defaultNoAnnouncement,
-			'description': localize('accessibility.signals.chatResponseReceived', "Plays a sound / audio cue when the response has been received."),
-			'properties': {
-				'sound': {
-					'description': localize('accessibility.signals.chatResponseReceived.sound', "Plays a sound on when the response has been received."),
-					...soundFeatureBase
-				},
-			}
-		},
 		'accessibility.signals.confetti': {
 			...defaultNoAnnouncement,
 			'description': localize('accessibility.signals.confetti', "Plays a joyful sound / audio cue when confetti is shown."),
@@ -764,81 +597,6 @@ const configuration: IConfigurationNode = {
 				},
 			}
 		},
-		'accessibility.signals.voiceRecordingStarted': {
-			...defaultNoAnnouncement,
-			'description': localize('accessibility.signals.voiceRecordingStarted', "Plays a sound / audio cue when the voice recording has started."),
-			'properties': {
-				'sound': {
-					'description': localize('accessibility.signals.voiceRecordingStarted.sound', "Plays a sound when the voice recording has started."),
-					...soundFeatureBase,
-				},
-			},
-			'default': {
-				'sound': 'on'
-			}
-		},
-		'accessibility.signals.voiceModeStarted': {
-			...signalFeatureBase,
-			'description': localize('accessibility.signals.voiceModeStarted', "Plays a signal - sound (audio cue) and/or announcement (alert) - when voice mode has started."),
-			'properties': {
-				'sound': {
-					'description': localize('accessibility.signals.voiceModeStarted.sound', "Plays a sound when voice mode has started."),
-					...soundFeatureBase,
-				},
-				'announcement': {
-					'description': localize('accessibility.signals.voiceModeStarted.announcement', "Announces when voice mode has started."),
-					...announcementFeatureBase,
-				}
-			},
-			'default': {
-				'sound': 'on',
-				'announcement': 'auto'
-			}
-		},
-		'accessibility.signals.voiceRecordingStopped': {
-			...defaultNoAnnouncement,
-			'description': localize('accessibility.signals.voiceRecordingStopped', "Plays a sound / audio cue when the voice recording has stopped."),
-			'properties': {
-				'sound': {
-					'description': localize('accessibility.signals.voiceRecordingStopped.sound', "Plays a sound when the voice recording has stopped."),
-					...soundFeatureBase,
-				},
-			},
-			'default': {
-				'sound': 'on'
-			}
-		},
-		'accessibility.signals.voiceModeStopped': {
-			...signalFeatureBase,
-			'description': localize('accessibility.signals.voiceModeStopped', "Plays a signal - sound (audio cue) and/or announcement (alert) - when voice mode has stopped."),
-			'properties': {
-				'sound': {
-					'description': localize('accessibility.signals.voiceModeStopped.sound', "Plays a sound when voice mode has stopped."),
-					...soundFeatureBase,
-				},
-				'announcement': {
-					'description': localize('accessibility.signals.voiceModeStopped.announcement', "Announces when voice mode has stopped."),
-					...announcementFeatureBase,
-				}
-			},
-			'default': {
-				'sound': 'on',
-				'announcement': 'auto'
-			}
-		},
-		'accessibility.signals.dictationDisconnected': {
-			...defaultNoAnnouncement,
-			'description': localize('accessibility.signals.dictationDisconnected', "Plays a sound / audio cue when dictation has been disconnected."),
-			'properties': {
-				'sound': {
-					'description': localize('accessibility.signals.dictationDisconnected.sound', "Plays a sound when dictation has been disconnected."),
-					...soundFeatureBase,
-				},
-			},
-			'default': {
-				'sound': 'on'
-			}
-		},
 		'accessibility.signals.clear': {
 			...signalFeatureBase,
 			'description': localize('accessibility.signals.clear', "Plays a signal - sound (audio cue) and/or announcement (alert) - when a feature is cleared (for example, the terminal, Debug Console, or Output channel)."),
@@ -849,34 +607,6 @@ const configuration: IConfigurationNode = {
 				},
 				'announcement': {
 					'description': localize('accessibility.signals.clear.announcement', "Announces when a feature is cleared."),
-					...announcementFeatureBase
-				},
-			},
-		},
-		'accessibility.signals.editsUndone': {
-			...signalFeatureBase,
-			'description': localize('accessibility.signals.editsUndone', "Plays a signal - sound (audio cue) and/or announcement (alert) - when edits have been undone."),
-			'properties': {
-				'sound': {
-					'description': localize('accessibility.signals.editsUndone.sound', "Plays a sound when edits have been undone."),
-					...soundFeatureBase
-				},
-				'announcement': {
-					'description': localize('accessibility.signals.editsUndone.announcement', "Announces when edits have been undone."),
-					...announcementFeatureBase
-				},
-			},
-		},
-		'accessibility.signals.editsKept': {
-			...signalFeatureBase,
-			'description': localize('accessibility.signals.editsKept', "Plays a signal - sound (audio cue) and/or announcement (alert) - when edits are kept."),
-			'properties': {
-				'sound': {
-					'description': localize('accessibility.signals.editsKept.sound', "Plays a sound when edits are kept."),
-					...soundFeatureBase
-				},
-				'announcement': {
-					'description': localize('accessibility.signals.editsKept.announcement', "Announces when edits are kept."),
 					...announcementFeatureBase
 				},
 			},
@@ -949,31 +679,6 @@ const configuration: IConfigurationNode = {
 				'announcement': 'never'
 			}
 		},
-		'accessibility.signals.chatUserActionRequired': {
-			...signalFeatureBase,
-			'markdownDescription': localize('accessibility.signals.chatUserActionRequired', "Plays a signal - sound (audio cue) and/or announcement (alert) - when user action is required in the chat."),
-			'properties': {
-				'sound': {
-					'description': localize('accessibility.signals.chatUserActionRequired.sound', "Plays a sound when user action is required in the chat."),
-					'type': 'string',
-					'enum': ['auto', 'on', 'off'],
-					'enumDescriptions': [
-						localize('sound.enabled.autoWindow', "Enable sound when a screen reader is attached."),
-						localize('sound.enabled.on', "Enable sound."),
-						localize('sound.enabled.off', "Disable sound.")
-					],
-				},
-				'announcement': {
-					'description': localize('accessibility.signals.chatUserActionRequired.announcement', "Announces when a user action is required in the chat - including information about the action and how to take it."),
-					...announcementFeatureBase
-				},
-			},
-			default: {
-				'sound': 'auto',
-				'announcement': 'auto'
-			},
-			tags: ['accessibility']
-		},
 		'accessibility.underlineLinks': {
 			'type': 'boolean',
 			'description': localize('accessibility.underlineLinks', "Controls whether links should be underlined in the workbench."),
@@ -1000,16 +705,6 @@ const configuration: IConfigurationNode = {
 			'default': true,
 			'markdownDescription': localize('accessibility.windowTitleOptimized', "Controls whether the {0} should be optimized for screen readers when in screen reader mode. When enabled, the window title will have {1} appended to the end.", '`#window.title#`', '`activeEditorState`')
 		},
-		'accessibility.openChatEditedFiles': {
-			'type': 'boolean',
-			'default': false,
-			'markdownDescription': localize('accessibility.openChatEditedFiles', "Controls whether files should be opened when the chat agent has applied edits to them.")
-		},
-		'accessibility.verboseChatProgressUpdates': {
-			'type': 'boolean',
-			'default': true,
-			'markdownDescription': localize('accessibility.verboseChatProgressUpdates', "Controls whether verbose progress announcements should be made when a chat request is in progress, including information like searched text for <search term> with X results, created file <file_name>, or read file <file path>.")
-		}
 	}
 };
 
@@ -1042,17 +737,6 @@ export function registerAccessibilityConfiguration() {
 				default: false,
 				tags: ['accessibility']
 			},
-			[AccessibilityWorkbenchSettingId.VerboseChatProgressUpdates]: {
-				'type': 'boolean',
-				'default': true,
-				'markdownDescription': localize('accessibility.verboseChatProgressUpdates', "Controls whether verbose progress announcements should be made when a chat request is in progress, including information like searched text for <search term> with X results, created file <file_name>, or read file <file path>.")
-			},
-			[AccessibilityWorkbenchSettingId.ShowChatCheckmarks]: {
-				'type': 'boolean',
-				'default': false,
-				'tags': ['accessibility'],
-				'markdownDescription': localize('accessibility.chat.showCheckmarks', "Controls whether checkmark icons are shown on completed tool calls and other collapsible items in chat responses.")
-			}
 		}
 	});
 }

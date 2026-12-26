@@ -17,7 +17,6 @@ src/vs/base/browser/ui/codicons/codicon/codicon.ttf
 /out*/
 /extensions/**/out/
 build/node_modules
-build/darwin/.dmgbuild
 coverage/
 !/src/vs/platform/agentHost/test/node/e2e/coverage/
 test_data/
@@ -57,6 +56,6 @@ dist
 # Local agent validation evidence
 .agent-validation/
 
-# Tenacity OSS (Rust)
+# Tenacity (Rust)
 /target/
 /src-tauri/gen/

@@ -4,13 +4,18 @@
 //! paths of `environmentMainService` / `userDataPath.ts`.
 
 use std::path::{Path, PathBuf};
-use std::sync::Mutex;
 
 use serde_json::{Value, json};
 
-/// Running out of sources (`out/` from `pnpm run compile`), like upstream's `VSCODE_DEV`.
-/// shortcut: debug builds are dev, release builds are "built"; revisit when packaging lands (step 11).
+/// Debug build: `VSCODE_DEV`, renderer errors to stderr, `-dev` user-data dir.
 pub const DEV: bool = cfg!(debug_assertions);
+
+/// Whether the workbench runs from unbundled sources (`workbench-dev.html` + import map for CSS).
+/// shortcut: the .app ships unbundled `out/` (no gulp bundle step yet, W-bundle), so this is true unless the
+/// bundled `workbench.desktop.main.css` exists; drop it when a bundle step exists.
+fn unbundled(app_root: &Path) -> bool {
+	!app_root.join("out/vs/workbench/workbench.desktop.main.css").exists()
+}
 
 /// Everything the main process decides once per launch.
 pub struct Main {
@@ -19,9 +24,8 @@ pub struct Main {
 	pub user_data_dir: PathBuf,
 	pub logs_path: PathBuf,
 	pub machine_id: String,
-	/// The folder from the command line (`tenacity <folder>`), if any.
-	/// A folder or a `.code-workspace` file; replaced when the user opens another one.
-	pub folder: Mutex<Option<PathBuf>>,
+	/// Loopback webview server (W14): port and URL token.
+	pub webview: (u16, String),
 }
 
 impl Main {
@@ -31,12 +35,53 @@ impl Main {
 		let logs_path = user_data_dir.join("logs").join(chrono::Local::now().format("%Y%m%dT%H%M%S").to_string());
 		std::fs::create_dir_all(&logs_path)?;
 		let machine_id = machine_id(&user_data_dir)?;
-		let folder = std::env::args().skip(1).find(|a| !a.starts_with('-')).map(std::path::absolute).transpose()?;
-		Ok(Self { app_root, product, user_data_dir, logs_path, machine_id, folder: Mutex::new(folder) })
+		let webview = crate::webview_server::start(&app_root)?;
+		let main = Self { app_root, product, user_data_dir, logs_path, machine_id, webview };
+		// Upstream main creates it (code/electron-main/main.ts); the shared process watches it.
+		std::fs::create_dir_all(main.extensions_path())?;
+		Ok(main)
+	}
+
+	/// `~/<sharedDataFolderName>`: application-wide shared storage.
+	pub fn shared_data_dir(&self) -> PathBuf {
+		dirs::home_dir().unwrap_or_default().join(self.product["sharedDataFolderName"].as_str().unwrap_or(".tenacity-shared"))
+	}
+
+	/// `~/<dataFolderName>/extensions` (environmentService.extensionsPath).
+	fn extensions_path(&self) -> PathBuf {
+		dirs::home_dir().unwrap_or_default().join(self.product["dataFolderName"].as_str().unwrap_or_default()).join("extensions")
+	}
+
+	/// Folders `vscode-file://` may serve: app root, extensions, global and workspace storage
+	/// (`protocolMainService.ts` constructor).
+	pub fn protocol_roots(&self) -> Vec<PathBuf> {
+		let user = self.user_data_dir.join("User");
+		vec![self.app_root.clone(), self.extensions_path(), user.join("globalStorage"), user.join("workspaceStorage")]
 	}
 
 	pub fn workbench_html(&self) -> PathBuf {
-		self.app_root.join(format!("out/vs/code/electron-browser/workbench/workbench{}.html", if DEV { "-dev" } else { "" }))
+		self.app_root.join(format!("out/vs/code/electron-browser/workbench/workbench{}.html", if unbundled(&self.app_root) { "-dev" } else { "" }))
+	}
+
+	/// The only `vscode-file://` documents a frame may navigate to: the workbench and the web worker extension host.
+	pub fn pages(&self) -> [PathBuf; 2] {
+		[self.workbench_html(), self.app_root.join("out/vs/workbench/services/extensions/worker/webWorkerExtensionHostIframe.html")]
+	}
+
+	/// Remembers the open folders for the next start (upstream `WindowsStateHandler`).
+	/// shortcut: folders only, no window size or position, and `window.restoreWindows` is ignored (always "all"); add when asked.
+	pub fn save_session(&self, folders: &[PathBuf]) {
+		let json = serde_json::to_vec(folders).map_err(std::io::Error::from);
+		if let Err(e) = json.and_then(|json| std::fs::write(self.user_data_dir.join("windows.json"), json)) {
+			eprintln!("Tenacity: cannot save the open windows: {e}");
+		}
+	}
+
+	/// The folders to reopen, without those that are gone.
+	pub fn saved_session(&self) -> Vec<PathBuf> {
+		let json = std::fs::read(self.user_data_dir.join("windows.json")).unwrap_or_default();
+		let folders: Vec<PathBuf> = serde_json::from_slice(&json).unwrap_or_default();
+		folders.into_iter().filter(|f| f.exists()).collect()
 	}
 
 	/// `<userData>/Backups/<id>` (`registerFolderBackup` / `registerWorkspaceBackup`): for a folder the id is
@@ -49,10 +94,11 @@ impl Main {
 		Some(path)
 	}
 
-	pub fn window_config(&self, window_id: u32, dark: bool) -> Value {
+	/// The default profile (profiles UI is stripped): `toUserDataProfile` in userDataProfile.ts.
+	/// Built alone so `vscode_hello` doesn't pay for the whole window config (it walks `out/` in dev).
+	pub fn profile(&self) -> serde_json::Value {
 		let user = self.user_data_dir.join("User");
-		// Default profile only (profiles UI is stripped): `toUserDataProfile` in userDataProfile.ts.
-		let profile = json!({
+		serde_json::json!({
 			"id": "__default__profile__",
 			"name": "Default",
 			"isDefault": true,
@@ -63,16 +109,20 @@ impl Main {
 			"tasksResource": file_uri(&user.join("tasks.json")),
 			"snippetsHome": file_uri(&user.join("snippets")),
 			"promptsHome": file_uri(&user.join("prompts")),
-			// Upstream (node/userDataProfile.ts): `<extensionsPath>/extensions.json`, extensionsPath = ~/<dataFolderName>/extensions.
-			"extensionsResource": file_uri(&dirs::home_dir().unwrap_or_default().join(self.product["dataFolderName"].as_str().unwrap_or_default()).join("extensions/extensions.json")),
+			// Upstream (node/userDataProfile.ts): `<extensionsPath>/extensions.json`.
+			"extensionsResource": file_uri(&self.extensions_path().join("extensions.json")),
 			"mcpResource": file_uri(&user.join("mcp.json")),
 			"languageModelsResource": file_uri(&user.join("chatLanguageModels.json")),
 			"agentPluginsHome": file_uri(&user.join("agent-plugins")),
 			"cacheHome": file_uri(&self.user_data_dir.join("CachedProfilesData/__default__profile__")),
-		});
+		})
+	}
+
+	pub fn window_config(&self, window_id: u32, folder: Option<&Path>, files: Vec<Value>, dark: bool) -> Value {
+		let user = self.user_data_dir.join("User");
+		let profile = self.profile();
 		let (release, hostname) = uname();
-		let folder = self.folder.lock().unwrap().clone();
-		json!({
+		let mut config = json!({
 			"_": [],
 			"logsPath": self.logs_path,
 			"windowId": window_id,
@@ -84,7 +134,7 @@ impl Main {
 			"zoomLevel": 0,
 			// Unbuilt sources keep English inline; there is no nls.messages.json (bootstrap-esm.ts).
 			"nls": { "messages": [], "language": null },
-			"cssModules": if DEV { css_modules(&self.app_root.join("out")) } else { Vec::new() },
+			"cssModules": if unbundled(&self.app_root) { css_modules(&self.app_root.join("out")) } else { Vec::new() },
 			"machineId": self.machine_id,
 			"sqmId": "",
 			"devDeviceId": self.machine_id,
@@ -93,16 +143,100 @@ impl Main {
 			"homeDir": std::env::var("HOME").unwrap_or_default(),
 			"tmpDir": std::env::temp_dir(),
 			"userDataDir": self.user_data_dir,
-			"workspace": folder.as_deref().and_then(workspace),
-			"backupPath": folder.as_deref().and_then(|f| self.backup_path(f)),
+			"filesToOpenOrCreate": files,
 			"isInitialStartup": true,
 			"logLevel": 3, // LogLevel.Info
 			"loggers": [],
 			"colorScheme": { "dark": dark, "highContrast": false },
 			"perfMarks": [],
 			"os": { "release": release, "hostname": hostname, "arch": crate::node_arch() },
-		})
+			// `{{uuid}}` stays literal: the workbench swaps in a per-webview hash.
+			"webviewEndpoint": format!("http://{{{{uuid}}}}.localhost:{}/{}", self.webview.0, self.webview.1),
+		});
+		// Absent, not `null`, for an empty window: `toWorkspaceIdentifier` only treats `undefined` as "no backup path".
+		if let Some(workspace) = folder.and_then(workspace) {
+			config["workspace"] = workspace;
+		}
+		if let Some(backup) = folder.and_then(|f| self.backup_path(f)) {
+			config["backupPath"] = json!(backup);
+		}
+		config
 	}
+}
+
+/// What the command line asks for: a folder or `.code-workspace` file, and files to open in it.
+#[derive(Debug, Default, PartialEq)]
+pub struct Launch {
+	pub folder: Option<PathBuf>,
+	pub files: Vec<FileArg>,
+}
+
+/// A file from the command line with its `--goto` (line, column).
+#[derive(Debug, PartialEq)]
+pub struct FileArg {
+	pub path: PathBuf,
+	pub selection: Option<(u32, u32)>,
+}
+
+impl Launch {
+	pub fn ipaths(&self) -> Vec<Value> {
+		self.files.iter().map(|f| path_to_open(&f.path, f.selection)).collect()
+	}
+}
+
+/// `tenacity [--goto] [<folder|workspace>] [<file>...]`, like upstream's `windowsMainService`: an existing directory
+/// or a `.code-workspace` is the folder, any other path is a file (a missing one is opened to be created).
+/// Paths are normalized like upstream's `sanitizeFilePath`. With `--goto`, `file:line[:col]` sets the selection.
+/// shortcut: only the first folder is opened (upstream opens one window per folder), other flags are ignored.
+pub fn parse_args(args: impl IntoIterator<Item = String>) -> std::io::Result<Launch> {
+	let args: Vec<String> = args.into_iter().filter(|a| !a.is_empty()).collect();
+	let goto = args.iter().any(|a| a == "--goto" || a == "-g");
+	let mut launch = Launch::default();
+	for arg in args.iter().filter(|a| !a.starts_with('-')) {
+		let (path, selection) = split_goto(arg, goto);
+		let path = absolute_folder(path)?;
+		if path.is_dir() || path.is_file() && path.extension().is_some_and(|e| e == "code-workspace") {
+			launch.folder.get_or_insert(path);
+		} else {
+			launch.files.push(FileArg { path, selection });
+		}
+	}
+	Ok(launch)
+}
+
+/// `file:12:3` -> (`file`, line 12, column 3), unless the whole argument exists or `--goto` is off.
+fn split_goto(arg: &str, goto: bool) -> (&str, Option<(u32, u32)>) {
+	if !goto || Path::new(arg).exists() {
+		return (arg, None);
+	}
+	let (mut path, mut nums) = (arg, Vec::new());
+	while nums.len() < 2
+		&& let Some((head, n)) = path.rsplit_once(':')
+		&& !head.is_empty()
+		&& let Ok(n) = n.parse::<u32>()
+	{
+		nums.push(n);
+		path = head;
+	}
+	match nums[..] {
+		[] => (arg, None),
+		[line] => (path, Some((line, 1))),
+		[column, line] => (path, Some((line, column))),
+		_ => unreachable!(),
+	}
+}
+
+/// `IPath` of a file to open: `{ fileUri, options?: { selection } }` (`pathsToEditors` reads only `options`).
+pub fn path_to_open(path: &Path, selection: Option<(u32, u32)>) -> Value {
+	let mut ipath = json!({ "fileUri": file_uri(path) });
+	if let Some((line, column)) = selection.filter(|(line, _)| *line > 0) {
+		ipath["options"] = json!({ "selection": { "startLineNumber": line, "startColumn": column.max(1) } });
+	}
+	ipath
+}
+
+fn absolute_folder(arg: &str) -> std::io::Result<PathBuf> {
+	std::path::absolute(arg).map(|p| crate::protocol::normalize(&p))
 }
 
 /// `UriComponents` of a `file:` URI.
@@ -129,7 +263,7 @@ fn product(app_root: &Path) -> std::io::Result<Value> {
 /// `userDataPath.ts`: `VSCODE_APPDATA`, else the platform's app data folder, named after the product.
 fn user_data_dir(product: &Value) -> PathBuf {
 	// shortcut: upstream's fixed dev name; `--user-data-dir` and portable mode aren't ported yet.
-	let name = if DEV { "tenacity-oss-dev" } else { product["nameShort"].as_str().unwrap_or("Tenacity OSS") };
+	let name = if DEV { "tenacity-dev" } else { product["nameShort"].as_str().unwrap_or("Tenacity") };
 	match std::env::var_os("VSCODE_APPDATA") {
 		Some(dir) => PathBuf::from(dir).join(name),
 		None => dirs::config_dir().expect("app data folder").join(name),
@@ -159,7 +293,7 @@ pub fn recent(path: &Path) -> Value {
 }
 
 /// `IWorkspaceIdentifier` of a `.code-workspace` file, else the folder's identifier.
-fn workspace(path: &Path) -> Option<Value> {
+pub fn workspace(path: &Path) -> Option<Value> {
 	if path.extension().is_some_and(|e| e == "code-workspace") {
 		return Some(json!({ "id": workspace_id(path), "configPath": file_uri(path) }));
 	}
@@ -223,6 +357,61 @@ mod tests {
 	use super::*;
 
 	#[test]
+	fn startup_folder_is_normalized() {
+		let cwd = std::env::current_dir().unwrap();
+		let expected = cwd.parent().unwrap().join("proj");
+		assert_eq!(absolute_folder("../proj").unwrap(), expected);
+		assert_eq!(absolute_folder("../x/./../proj/").unwrap(), expected);
+		assert_eq!(absolute_folder(expected.to_str().unwrap()).unwrap(), expected);
+	}
+
+	#[test]
+	fn session_survives_a_restart_without_missing_folders() {
+		let dir = std::env::temp_dir().join(format!("tenacity-session-{}", std::process::id()));
+		std::fs::create_dir_all(&dir).unwrap();
+		let main = Main { app_root: PathBuf::new(), product: json!({}), user_data_dir: dir.clone(), logs_path: PathBuf::new(), machine_id: String::new(), webview: (1, String::new()) };
+		assert!(main.saved_session().is_empty());
+		main.save_session(&[dir.join("gone"), dir.clone()]);
+		assert_eq!(main.saved_session(), std::slice::from_ref(&dir));
+		std::fs::write(dir.join("windows.json"), "broken").unwrap();
+		assert!(main.saved_session().is_empty());
+		std::fs::remove_dir_all(&dir).unwrap();
+	}
+
+	#[test]
+	fn args_split_into_folder_and_files() {
+		let dir = std::env::temp_dir().join(format!("tenacity-args-{}", std::process::id()));
+		std::fs::create_dir_all(&dir).unwrap();
+		let (file, d) = (dir.join("a.ts"), dir.to_str().unwrap().to_owned());
+		std::fs::write(&file, "").unwrap();
+		let args = |a: &[&str]| parse_args(a.iter().map(|s| s.to_string())).unwrap();
+		let f = file.to_str().unwrap();
+		let missing = dir.join("new.txt");
+		let got = args(&["-n", "", &d, f, missing.to_str().unwrap(), "/x/w.code-workspace"]);
+		assert_eq!(got.folder, Some(dir.clone()));
+		assert_eq!(got.ipaths(), vec![path_to_open(&file, None), path_to_open(&missing, None), path_to_open(Path::new("/x/w.code-workspace"), None)]);
+		let ws = dir.join("w.code-workspace");
+		std::fs::write(&ws, "").unwrap();
+		assert_eq!(args(&[ws.to_str().unwrap(), &d]).folder, Some(ws));
+		assert_eq!(args(&[f]).folder, None);
+		assert_eq!(args(&["/x/w.code-workspace"]).folder, None);
+		assert_eq!(args(&[]), Launch::default());
+		std::fs::remove_dir_all(dir).unwrap();
+	}
+
+	#[test]
+	fn goto_sets_the_selection() {
+		assert_eq!(split_goto("/x/a.ts:12:3", true), ("/x/a.ts", Some((12, 3))));
+		assert_eq!(split_goto("/x/a.ts:12", true), ("/x/a.ts", Some((12, 1))));
+		assert_eq!(split_goto("/x/a.ts:12:3", false), ("/x/a.ts:12:3", None));
+		assert_eq!(split_goto("/x/a.ts", true), ("/x/a.ts", None));
+		assert_eq!(split_goto("/x/a.ts:b", true), ("/x/a.ts:b", None));
+		let sel = path_to_open(Path::new("/x/a.ts"), Some((12, 3)))["options"]["selection"].clone();
+		assert_eq!(sel, json!({ "startLineNumber": 12, "startColumn": 3 }));
+		assert!(path_to_open(Path::new("/x/a.ts"), Some((0, 3))).get("options").is_none());
+	}
+
+	#[test]
 	fn folder_id_matches_node() {
 		// Expected values computed with Node: createHash('md5').update(fsPath).update(String(ms)).
 		let t = std::time::UNIX_EPOCH + std::time::Duration::from_micros(1_700_000_000_123_456);
@@ -231,11 +420,22 @@ mod tests {
 	}
 
 	#[test]
+	fn window_config_embeds_the_default_profile() {
+		let main = Main { app_root: PathBuf::new(), product: json!({}), user_data_dir: PathBuf::from("/u"), logs_path: PathBuf::new(), machine_id: String::new(), webview: (7, "tok".into()) };
+		let config = main.window_config(1, None, Vec::new(), false);
+		assert_eq!(config["webviewEndpoint"], "http://{{uuid}}.localhost:7/tok");
+		assert_eq!(config["profiles"]["profile"], main.profile());
+		// An empty window (files, no folder) has neither key: `null` would crash `toWorkspaceIdentifier`.
+		assert!(config.get("workspace").is_none() && config.get("backupPath").is_none());
+		assert_eq!(main.profile()["settingsResource"]["path"], "/u/User/settings.json");
+	}
+
+	#[test]
 	fn backup_path_is_md5_of_lowercased_folder() {
 		// Node: createHash('md5').update('/some/Path'.toLowerCase()).digest('hex'), the same as `getFolderHash` on macOS.
 		assert_eq!(workspace_id(Path::new("/some/Path")), "c6182edbc8e4bd421532c19d56375555");
 		let dir = std::env::temp_dir().join(format!("tenacity-backup-{}", std::process::id()));
-		let main = Main { app_root: PathBuf::new(), product: json!({}), user_data_dir: dir.clone(), logs_path: PathBuf::new(), machine_id: String::new(), folder: Mutex::new(None) };
+		let main = Main { app_root: PathBuf::new(), product: json!({}), user_data_dir: dir.clone(), logs_path: PathBuf::new(), machine_id: String::new(), webview: (1, String::new()) };
 		let path = main.backup_path(Path::new("/some/Path")).unwrap();
 		assert_eq!(path, dir.join("Backups").join(workspace_id(Path::new("/some/Path"))));
 		assert!(path.is_dir());

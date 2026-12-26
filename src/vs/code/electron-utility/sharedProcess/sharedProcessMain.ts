@@ -3,7 +3,7 @@
  *  Licensed under the MIT License. See License.txt in the project root for license information.
  *--------------------------------------------------------------------------------------------*/
 
-import { MessagePortMain, MessageEvent } from '../../../base/parts/sandbox/node/electronTypes.js';
+import { MessagePortMain, MessageEvent, UtilityNodeJSProcess } from '../../../base/parts/sandbox/node/electronTypes.js';
 import { toErrorMessage } from '../../../base/common/errorMessage.js';
 import { onUnexpectedError, setUnexpectedErrorHandler } from '../../../base/common/errors.js';
 import { combinedDisposable, Disposable, toDisposable } from '../../../base/common/lifecycle.js';
@@ -97,7 +97,7 @@ import { SharedProcessRawConnection, SharedProcessLifecycle } from '../../../pla
 import { getOSReleaseInfo } from '../../../base/node/osReleaseInfo.js';
 import { getDesktopEnvironment } from '../../../base/common/desktopEnvironmentInfo.js';
 import { getCodeDisplayProtocol, getDisplayProtocol } from '../../../base/node/osDisplayProtocolInfo.js';
-import { RequestService } from '../../../platform/request/electron-utility/requestService.js';
+import { RequestService } from '../../../platform/request/node/requestService.js';
 import { DefaultExtensionsInitializer } from './contrib/defaultExtensionsInitializer.js';
 import { AllowedExtensionsService } from '../../../platform/extensionManagement/common/allowedExtensionsService.js';
 import { IExtensionGalleryManifestService } from '../../../platform/extensionManagement/common/extensionGalleryManifest.js';
@@ -105,6 +105,8 @@ import { ExtensionGalleryManifestIPCService } from '../../../platform/extensionM
 import { ILocalGitService } from '../../../platform/git/common/localGitService.js';
 import { LocalGitService } from '../../../platform/git/node/localGitService.js';
 import { registerGitHubChannel } from '../../../platform/github/common/remote/ipcServer.js';
+
+const parentPort = (process as UtilityNodeJSProcess).parentPort;
 
 class SharedProcessMain extends Disposable implements IClientConnectionFilter {
 
@@ -133,7 +135,7 @@ class SharedProcessMain extends Disposable implements IClientConnectionFilter {
 			}
 		};
 		process.once('exit', onExit);
-		once(process.parentPort, SharedProcessLifecycle.exit, onExit);
+		once(parentPort, SharedProcessLifecycle.exit, onExit);
 	}
 
 	async init(): Promise<void> {
@@ -257,7 +259,8 @@ class SharedProcessMain extends Disposable implements IClientConnectionFilter {
 
 		// Request
 		const networkLogger = this._register(loggerService.createLogger(`network-shared`, { name: localize('networkk', "Network"), group: sharedLogGroup }));
-		const requestService = new RequestService(configurationService, environmentService, this._register(new LogService(networkLogger)));
+		// shortcut: Node's http stack, not Electron's `net`: no macOS system proxy/PAC or proxy-auth prompt; uses http.proxy or HTTP(S)_PROXY/NO_PROXY (docs/WORKAROUNDS.md W64).
+		const requestService = new RequestService('local', configurationService, environmentService, this._register(new LogService(networkLogger)));
 		services.set(IRequestService, requestService);
 
 		// Checksum
@@ -447,23 +450,23 @@ export async function main(configuration: ISharedProcessConfiguration): Promise<
 
 	try {
 		const sharedProcess = new SharedProcessMain(configuration);
-		process.parentPort.postMessage(SharedProcessLifecycle.ipcReady);
+		parentPort.postMessage(SharedProcessLifecycle.ipcReady);
 
 		// await initialization and signal this back to electron-main
 		await sharedProcess.init();
 
-		process.parentPort.postMessage(SharedProcessLifecycle.initDone);
+		parentPort.postMessage(SharedProcessLifecycle.initDone);
 		markNodeCompileCacheReady();
 	} catch (error) {
-		process.parentPort.postMessage({ error: error.toString() });
+		parentPort.postMessage({ error: error.toString() });
 	}
 }
 
 const handle = setTimeout(() => {
-	process.parentPort.postMessage({ warning: '[SharedProcess] did not receive configuration within 30s...' });
+	parentPort.postMessage({ warning: '[SharedProcess] did not receive configuration within 30s...' });
 }, 30000);
 
-process.parentPort.once('message', (e: Electron.MessageEvent) => {
+parentPort.once('message', (e: MessageEvent) => {
 	clearTimeout(handle);
 	main(e.data as ISharedProcessConfiguration);
 });
