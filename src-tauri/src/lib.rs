@@ -6,6 +6,7 @@ mod ipc;
 mod launch;
 mod protocol;
 mod services;
+mod session;
 mod shell_env;
 mod webview_server;
 mod window_config;
