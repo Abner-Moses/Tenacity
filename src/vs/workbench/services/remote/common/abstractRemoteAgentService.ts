@@ -12,7 +12,6 @@ import { IExtensionHostExitInfo, IRemoteAgentConnection, IRemoteAgentService } f
 import { IRemoteAuthorityResolverService } from '../../../../platform/remote/common/remoteAuthorityResolver.js';
 import { RemoteAgentConnectionContext, IRemoteAgentEnvironment } from '../../../../platform/remote/common/remoteAgentEnvironment.js';
 import { RemoteExtensionEnvironmentChannelClient } from './remoteAgentEnvironmentChannel.js';
-import { IDiagnosticInfoOptions, IDiagnosticInfo } from '../../../../platform/diagnostics/common/diagnostics.js';
 import { Emitter } from '../../../../base/common/event.js';
 import { ISignService } from '../../../../platform/sign/common/sign.js';
 import { ILogService } from '../../../../platform/log/common/log.js';
@@ -78,13 +77,6 @@ export abstract class AbstractRemoteAgentService extends Disposable implements I
 		return this._withChannel(
 			(channel, connection) => RemoteExtensionEnvironmentChannelClient.getExtensionHostExitInfo(channel, connection.remoteAuthority, reconnectionToken),
 			null
-		);
-	}
-
-	getDiagnosticInfo(options: IDiagnosticInfoOptions): Promise<IDiagnosticInfo | undefined> {
-		return this._withChannel(
-			channel => RemoteExtensionEnvironmentChannelClient.getDiagnosticInfo(channel, options),
-			undefined
 		);
 	}
 

@@ -85,10 +85,9 @@ export class LanguageDetectionService extends Disposable implements ILanguageDet
 		let count = 0;
 		for (const ext of fileExtensions.extensions) {
 			const langId = this._languageDetectionWorkerClient.getLanguageId(ext);
-			if (langId && count < TOP_LANG_COUNTS) {
+			if (langId) {
 				this.workspaceLanguageIds.add(langId);
-				count++;
-				if (count > TOP_LANG_COUNTS) { break; }
+				if (++count === TOP_LANG_COUNTS) { break; }
 			}
 		}
 		this.dirtyBiases = true;
