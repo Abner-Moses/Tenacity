@@ -159,7 +159,7 @@ impl ServerChannel for Channel {
 			match command.as_str() {
 				"checkForUpdates" => inner.check(explicit).await,
 				"downloadUpdate" => inner.download(explicit).await,
-				"quitAndInstall" => super::native_host::relaunch(&inner.app),
+				"quitAndInstall" => super::lifecycle::relaunch(&inner.app),
 				"_getInitialState" => return Ok(Value::from_json(inner.state.lock().unwrap().clone())),
 				"isLatestVersion" => return Ok(inner.latest()),
 				// macOS installs during the download (no separate apply step), like upstream's darwin service.

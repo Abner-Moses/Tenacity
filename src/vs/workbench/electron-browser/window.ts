@@ -1146,18 +1146,6 @@ export class NativeWindow extends BaseWindow {
 
 		// Zoom status entry
 		this.updateWindowZoomStatusEntry(targetWindowId);
-
-		// Notify main process about a custom zoom level
-		if (targetWindowId === mainWindow.vscodeWindowId) {
-			const currentWindowZoomLevel = getZoomLevel(mainWindow);
-
-			let notifyZoomLevel: number | undefined = undefined;
-			if (this.configuredWindowZoomLevel !== currentWindowZoomLevel) {
-				notifyZoomLevel = currentWindowZoomLevel;
-			}
-
-			ipcRenderer.invoke('vscode:notifyZoomLevel', notifyZoomLevel);
-		}
 	}
 
 	private createWindowZoomStatusEntry(part: IEditorPart): void {

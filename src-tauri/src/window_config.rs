@@ -202,9 +202,13 @@ fn machine_id(user_data_dir: &Path) -> std::io::Result<String> {
 	}
 }
 
+pub fn is_workspace_file(path: &Path) -> bool {
+	path.extension().is_some_and(|e| e == "code-workspace")
+}
+
 /// The `IRecent` main adds for an opened path: a workspace file or a folder.
 pub fn recent(path: &Path) -> Value {
-	if path.extension().is_some_and(|e| e == "code-workspace") {
+	if is_workspace_file(path) {
 		return json!({ "workspace": { "id": workspace_id(path), "configPath": file_uri(path) } });
 	}
 	json!({ "folderUri": file_uri(path) })
@@ -212,7 +216,7 @@ pub fn recent(path: &Path) -> Value {
 
 /// `IWorkspaceIdentifier` of a `.code-workspace` file, else the folder's identifier.
 pub fn workspace(path: &Path) -> Option<Value> {
-	if path.extension().is_some_and(|e| e == "code-workspace") {
+	if is_workspace_file(path) {
 		return Some(json!({ "id": workspace_id(path), "configPath": file_uri(path) }));
 	}
 	folder_workspace(path)

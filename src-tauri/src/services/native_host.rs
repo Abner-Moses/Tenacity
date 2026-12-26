@@ -21,11 +21,8 @@ use super::failed;
 
 mod clipboard;
 mod dialogs;
-mod open;
+pub(crate) mod open;
 mod shell_command;
-
-pub use super::lifecycle::relaunch;
-pub(crate) use open::{ipaths_event, open_files_event, open_in};
 
 /// Every event of `INativeHostService`. The window-related ones fire from Tauri window events
 /// (`on_window_event`); the rest (power, display, OS) never fire yet.
@@ -89,7 +86,7 @@ impl NativeHost {
 			}
 			return;
 		}
-		let Some(id) = self.app.state::<crate::ipc::Windows>().id(window.label()) else { return };
+		let Some(id) = self.app.state::<crate::windows::Windows>().id(window.label()) else { return };
 		let events = match event {
 			WindowEvent::Focused(true) => vec![("onDidFocusMainWindow", json!(id)), ("onDidFocusMainOrAuxiliaryWindow", json!(id))],
 			WindowEvent::Focused(false) => vec![("onDidBlurMainWindow", json!(id)), ("onDidBlurMainOrAuxiliaryWindow", json!(id))],
@@ -111,7 +108,7 @@ impl NativeHost {
 
 	/// The window with this id (the ProxyChannel context, `args[0]`).
 	fn window(&self, id: &Json) -> Result<WebviewWindow, CallError> {
-		let label = id.as_u64().and_then(|id| self.app.state::<crate::ipc::Windows>().label(id as u32));
+		let label = id.as_u64().and_then(|id| self.app.state::<crate::windows::Windows>().label(id as u32));
 		label.and_then(|l| self.app.get_webview_window(&l)).ok_or_else(|| CallError::message("The window is gone"))
 	}
 
@@ -120,7 +117,7 @@ impl NativeHost {
 		let arg = |i: usize| args.get(i).cloned().unwrap_or(Json::Null);
 		let str_arg = |i: usize| arg(i).as_str().unwrap_or_default().to_owned();
 		let window = || self.window(&arg(0));
-		let windows = self.app.state::<crate::ipc::Windows>();
+		let windows = self.app.state::<crate::windows::Windows>();
 		let opened = || windows.labels().into_iter().filter_map(|l| Some((windows.id(&l)?, self.app.get_webview_window(&l)?)));
 		Ok(match command {
 			// Windows
@@ -182,7 +179,7 @@ impl NativeHost {
 				Json::Null
 			}
 			"relaunch" => {
-				relaunch(&self.app);
+				super::lifecycle::relaunch(&self.app);
 				Json::Null
 			}
 			"openDevTools" | "toggleDevTools" => {

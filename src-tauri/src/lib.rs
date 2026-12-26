@@ -18,8 +18,7 @@ use std::path::PathBuf;
 
 use tauri::Manager;
 
-// Other services use these as `crate::open_window` and so on.
-use windows::{Windows, focus, open_folder, open_launch, open_window, open_window_with};
+use windows::{Windows, open_launch, open_window, open_window_with};
 
 /// Where `out/`, `extensions/` and `node_modules/` live.
 /// `TENACITY_APP_ROOT`, else `<Resources>/app` in a bundle, else the repo checkout (dev).

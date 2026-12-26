@@ -15,8 +15,7 @@ use vscode_ipc::ChannelServer;
 use crate::services::menubar::Menubar;
 use crate::services::native_host::NativeHost;
 use crate::window_config::Main;
-// Other services still use `crate::ipc::Windows`.
-pub use crate::windows::Windows;
+use crate::windows::Windows;
 
 #[tauri::command]
 pub fn vscode_hello(window: WebviewWindow, on_message: Channel<InvokeResponseBody>) -> Result<(), String> {

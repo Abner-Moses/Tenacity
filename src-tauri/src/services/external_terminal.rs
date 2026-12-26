@@ -11,7 +11,7 @@ use serde_json::{Value as Json, json};
 use vscode_ipc::{CallError, ServerChannel, Value};
 
 const DEFAULT_TERMINAL: &str = "Terminal.app";
-const TITLE: &str = "VS Code Console";
+const TITLE: &str = "Tenacity Console";
 
 pub struct Channel {
 	app_root: PathBuf,

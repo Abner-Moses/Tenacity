@@ -98,17 +98,17 @@ impl Windows {
 		self.0.lock().unwrap().by_label.get_mut(label).map(|w| std::mem::take(&mut w.files)).unwrap_or_default()
 	}
 
-	/// Opens files in the focused window: an event once its workbench listens, else with its startup files.
+	/// Opens files in a window: an event once its workbench listens, else with its startup files.
 	/// shortcut: files that arrive between the window's `vscode:windowConfig` and its `vscode:hello` are lost.
-	pub fn open_files(&self, files: Vec<serde_json::Value>) {
-		if self.connected() {
-			return self.send_focused(&crate::services::native_host::ipaths_event(files));
-		}
-		if let Some(label) = self.focused()
-			&& let Some(w) = self.0.lock().unwrap().by_label.get_mut(&label)
+	pub fn open_files(&self, label: &str, files: Vec<serde_json::Value>) {
 		{
-			w.files.extend(files);
+			let mut r = self.0.lock().unwrap();
+			let Some(w) = r.by_label.get_mut(label) else { return };
+			if w.channel.is_none() {
+				return w.files.extend(files);
+			}
 		}
+		self.send_to(label, &services::native_host::open::ipaths_event(files));
 	}
 
 	pub fn set_folder(&self, label: &str, folder: Option<PathBuf>) {
@@ -254,9 +254,8 @@ pub fn open_launch(app: &AppHandle, launch: launch::Launch) -> tauri::Result<()>
 	let files = launch.ipaths();
 	let Some(folder) = launch.folder else {
 		return match (launch.files.is_empty(), windows.focused()) {
-			// shortcut: a window that has not connected yet drops the event; fine for a window the user already sees.
-			(false, Some(_)) => {
-				windows.send_focused(&services::native_host::ipaths_event(files));
+			(false, Some(label)) => {
+				windows.open_files(&label, files);
 				Ok(())
 			}
 			// No window (the app keeps running on macOS): open an empty one with the files.
@@ -268,7 +267,7 @@ pub fn open_launch(app: &AppHandle, launch: launch::Launch) -> tauri::Result<()>
 	match windows.with_folder(&folder) {
 		Some(label) => {
 			if !files.is_empty() {
-				windows.send_to(&label, &services::native_host::ipaths_event(files));
+				windows.open_files(&label, files);
 			}
 			focus(app, &label)
 		}
@@ -368,6 +367,19 @@ mod tests {
 		assert_eq!(w.id(&a), None);
 		assert_eq!(w.focused(), None);
 		assert!(!w.connected());
+	}
+
+	#[test]
+	fn files_wait_for_a_window_that_has_not_connected() {
+		let w = Windows::default();
+		let (a, _) = w.add(None, Vec::new());
+		w.open_files(&a, vec![serde_json::json!("early")]);
+		assert_eq!(w.take_files(&a), ["early"]);
+		let (ca, seen) = recorder();
+		w.connect(&a, ca, None);
+		w.open_files(&a, vec![serde_json::json!("late")]);
+		assert!(w.take_files(&a).is_empty());
+		assert_eq!(seen.lock().unwrap().len(), 1);
 	}
 
 	#[test]

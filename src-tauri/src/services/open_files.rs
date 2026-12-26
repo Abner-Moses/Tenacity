@@ -6,7 +6,7 @@ use std::sync::Mutex;
 
 use tauri::{AppHandle, Manager, Url};
 
-use crate::ipc::Windows;
+use crate::windows::Windows;
 use crate::window_config::Main;
 
 #[derive(Debug, PartialEq)]
@@ -17,7 +17,7 @@ enum Kind {
 }
 
 fn classify(path: &Path) -> Kind {
-	if path.is_dir() || path.extension().is_some_and(|e| e == "code-workspace") { Kind::Workspace } else { Kind::File }
+	if path.is_dir() || crate::window_config::is_workspace_file(path) { Kind::Workspace } else { Kind::File }
 }
 
 /// Open events that arrived before `setup` ran: macOS can deliver them ahead of tao's `Ready`, when neither the
@@ -74,12 +74,14 @@ pub fn open_urls(app: &AppHandle, urls: &[Url]) {
 		windows.set_folder(&label, folders.next());
 	}
 	for folder in folders {
-		if let Err(e) = crate::open_folder(app, folder) {
+		if let Err(e) = crate::windows::open_folder(app, folder) {
 			eprintln!("Tenacity: cannot open dropped folder: {e}");
 		}
 	}
-	if !files.is_empty() {
-		windows.open_files(files.iter().map(|p| crate::window_config::path_to_open(p, None)).collect());
+	if !files.is_empty()
+		&& let Some(label) = windows.focused()
+	{
+		windows.open_files(&label, files.iter().map(|p| crate::window_config::path_to_open(p, None)).collect());
 	}
 }
 

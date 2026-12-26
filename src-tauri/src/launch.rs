@@ -8,7 +8,7 @@ use std::path::{Path, PathBuf};
 
 use serde_json::Value;
 
-use crate::window_config::path_to_open;
+use crate::window_config::{is_workspace_file, path_to_open};
 
 /// What the command line asks for: a folder or `.code-workspace` file, and files to open in it.
 #[derive(Debug, Default, PartialEq)]
@@ -41,7 +41,7 @@ pub fn parse_args(args: impl IntoIterator<Item = String>) -> std::io::Result<Lau
 	for arg in args.iter().filter(|a| !a.starts_with('-')) {
 		let (path, selection) = split_goto(arg, goto);
 		let path = absolute_folder(path)?;
-		if path.is_dir() || path.is_file() && path.extension().is_some_and(|e| e == "code-workspace") {
+		if path.is_dir() || path.is_file() && is_workspace_file(&path) {
 			launch.folder.get_or_insert(path);
 		} else {
 			launch.files.push(FileArg { path, selection });

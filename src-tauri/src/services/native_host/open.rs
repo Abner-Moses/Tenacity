@@ -33,7 +33,7 @@ pub fn pick_and_open(app: &AppHandle, window: &WebviewWindow, options: &Json, fo
 		let reuse = options["forceNewWindow"].as_bool() != Some(true);
 		open_in(app, window.label(), folder, reuse).map_err(failed)?;
 	} else {
-		app.state::<crate::ipc::Windows>().send_to(window.label(), &open_files_event(&paths));
+		app.state::<crate::windows::Windows>().send_to(window.label(), &open_files_event(&paths));
 	}
 	Ok(Json::Null)
 }
@@ -42,7 +42,7 @@ pub fn pick_and_open(app: &AppHandle, window: &WebviewWindow, options: &Json, fo
 fn open_workspace(app: &AppHandle, label: &str, folder: Option<PathBuf>) {
 	let label = label.to_owned();
 	lifecycle::start(app, lifecycle::Reason::Load, Some(label.clone()), move |app| {
-		app.state::<crate::ipc::Windows>().set_folder(&label, folder);
+		app.state::<crate::windows::Windows>().set_folder(&label, folder);
 		lifecycle::reload_window(app, &label);
 	});
 }
@@ -50,11 +50,11 @@ fn open_workspace(app: &AppHandle, label: &str, folder: Option<PathBuf>) {
 /// Upstream `windowsMainService.open`: a window that already has `folder` is focused (even the calling one);
 /// else `reuse` loads it into window `label`, or a new window opens.
 pub(crate) fn open_in(app: &AppHandle, label: &str, folder: PathBuf, reuse: bool) -> tauri::Result<Open> {
-	let open = decide(app.state::<crate::ipc::Windows>().with_folder(&folder), reuse);
+	let open = decide(app.state::<crate::windows::Windows>().with_folder(&folder), reuse);
 	match &open {
-		Open::Focus(existing) => crate::focus(app, existing)?,
+		Open::Focus(existing) => crate::windows::focus(app, existing)?,
 		Open::Reuse => open_workspace(app, label, Some(folder)),
-		Open::New => drop(crate::open_window(app, Some(folder))?),
+		Open::New => drop(crate::windows::open_window(app, Some(folder))?),
 	}
 	Ok(open)
 }
@@ -65,7 +65,7 @@ pub fn open_window(app: &AppHandle, window: &WebviewWindow, args: &[Json]) -> Re
 	let Some(request) = open_request(args) else { return Ok(()) };
 	if request.workspaces.is_empty() && request.files.is_empty() {
 		if request.new_window {
-			crate::open_window(app, None).map_err(failed)?;
+			crate::windows::open_window(app, None).map_err(failed)?;
 		} else {
 			open_workspace(app, window.label(), None);
 		}
@@ -79,7 +79,7 @@ pub fn open_window(app: &AppHandle, window: &WebviewWindow, args: &[Json]) -> Re
 	}
 	// shortcut: files always open in the calling window (upstream may open them in a new window or the folder's window).
 	if !request.files.is_empty() {
-		app.state::<crate::ipc::Windows>().send_to(window.label(), &open_files_event(&request.files));
+		app.state::<crate::windows::Windows>().send_to(window.label(), &open_files_event(&request.files));
 	}
 	Ok(())
 }

@@ -11,7 +11,7 @@ use futures::channel::oneshot;
 use serde_json::json;
 use tauri::{AppHandle, Manager};
 
-use crate::ipc::Windows;
+use crate::windows::Windows;
 
 /// `ShutdownReason` / `UnloadReason` in the workbench.
 #[derive(Clone, Copy)]

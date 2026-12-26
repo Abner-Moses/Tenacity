@@ -16,7 +16,7 @@ use tauri::{AppHandle, Manager, Url};
 use tauri_plugin_dialog::{DialogExt, MessageDialogButtons, MessageDialogKind};
 use vscode_ipc::{CallError, ServerChannel, Value};
 
-use crate::ipc::Windows;
+use crate::windows::Windows;
 use crate::window_config::Main;
 
 /// Upstream gives up after 10 retries, 500 ms apart.
@@ -80,7 +80,7 @@ fn file_url(authority: &str, path: &str) -> Option<Url> {
 
 /// upstream `shouldBlockOpenable`: the warning shown before a `tenacity://file/...` link opens a local path.
 fn confirm_open_message(path: &Path, product: &str) -> String {
-	let what = if path.extension().is_some_and(|e| e == "code-workspace") { "this workspace file" } else { "this file or folder" };
+	let what = if crate::window_config::is_workspace_file(path) { "this workspace file" } else { "this file or folder" };
 	format!(
 		"An external application wants to open '{}' in {product}. Do you want to open {what}?\n\nIf you did not initiate this request, it may represent an attempted attack on your system. Unless you took an explicit action to initiate this request, you should press 'No'",
 		path.display().to_string().replace(|c: char| c.is_control(), "?")
