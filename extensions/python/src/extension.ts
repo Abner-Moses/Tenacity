@@ -6,7 +6,7 @@ import * as vscode from 'vscode';
 import { LanguageClient, LanguageClientOptions } from 'vscode-languageclient/node';
 import { runFile } from './runFile';
 import { registerDebug } from './debug';
-import { discoverInterpreters, findBinary } from './tools';
+import { findBinary, findInterpreters } from './tools';
 import { registerTesting } from './testing';
 
 const INTERPRETER_KEY = 'python.interpreter';
@@ -92,8 +92,11 @@ async function selectInterpreter(context: vscode.ExtensionContext): Promise<void
 		vscode.window.showWarningMessage('Python: Select Interpreter is disabled in a restricted workspace.');
 		return;
 	}
-	const found = await discoverInterpreters(vscode.workspace.workspaceFolders?.[0]?.uri.fsPath);
-	const picked = await vscode.window.showQuickPick(found.map(i => ({ label: i.label, description: i.path })), { placeHolder: 'Select a Python interpreter' });
+	const found: vscode.QuickPickItem[] = [];
+	for await (const i of findInterpreters(vscode.workspace.workspaceFolders?.[0]?.uri.fsPath)) {
+		found.push({ label: i.label, description: i.path });
+	}
+	const picked = await vscode.window.showQuickPick(found, { placeHolder: 'Select a Python interpreter' });
 	if (picked?.description) {
 		await context.workspaceState.update(INTERPRETER_KEY, picked.description);
 		await restart(context);
