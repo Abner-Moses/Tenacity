@@ -53,7 +53,7 @@ Unloaded files: [unreachable-files.md](unreachable-files.md).
   ```
 - **Callers and risk:** one difference: a problem with an invalid severity is dropped today and kept by this version, as
   it already is below the limit.
-- **Check:** `extHostDiagnostics.test.ts` covers the limit; add one line there for the order.
+- **Check:** `extHostDiagnostics.test.ts` covers the limit and the order.
 
 ### API-4: Small leftovers in two busy files
 
