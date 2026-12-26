@@ -9,7 +9,6 @@
 # Lines starting with `#` are comments. Blank lines are ignored.
 
 .pnpmfile.mjs
-.vscode-test.js
 build/.pnpmfile.mjs
 eslint.config.js
 extensions/cpp/build/update-grammars.js
@@ -44,9 +43,11 @@ extensions/vscode-colorize-tests/test/colorize-fixtures/test.js
 extensions/vscode-colorize-tests/test/colorize-fixtures/test6916.js
 extensions/yaml/build/update-grammar.js
 gulpfile.mjs
-scripts/code-server.js
-scripts/code-web.js
-scripts/xterm-update.js
+preload/preload.js
+scripts/bundle-macos.mjs
+scripts/fetch-node.mjs
+scripts/fetch-python-tools.mjs
+scripts/stage-resources.mjs
 src/vs/base/browser/dompurify/dompurify.js
 src/vs/base/common/marked/marked.js
 src/vs/base/common/semver/semver.js
@@ -67,10 +68,6 @@ src/vs/platform/files/test/node/fixtures/service/deep/company.js
 src/vs/platform/files/test/node/fixtures/service/deep/conway.js
 src/vs/platform/files/test/node/fixtures/service/deep/employee.js
 src/vs/platform/files/test/node/fixtures/service/deep/small.js
-src/vs/sessions/test/e2e/common.cjs
-src/vs/sessions/test/e2e/extensions/sessions-e2e-mock/extension.js
-src/vs/sessions/test/e2e/generate.cjs
-src/vs/sessions/test/e2e/test.cjs
 src/vs/workbench/contrib/webview/browser/pre/service-worker.js
 src/vs/workbench/services/keybinding/test/node/linux_de_ch.js
 src/vs/workbench/services/keybinding/test/node/linux_en_uk.js
@@ -89,15 +86,7 @@ src/vs/workbench/services/search/test/node/fixtures/examples/company.js
 src/vs/workbench/services/search/test/node/fixtures/examples/employee.js
 src/vs/workbench/services/search/test/node/fixtures/examples/small.js
 test/integration/electron/testrunner.js
-test/monaco/core.js
-test/monaco/esm-check/esm-check.js
-test/monaco/esm-check/index.js
-test/monaco/runner.js
-test/monaco/webpack.config.js
-test/unit/analyzeSnapshot.js
 test/unit/assert.js
 test/unit/browser/index.js
-test/unit/coverage.js
 test/unit/fullJsonStreamReporter.js
-test/unit/node/index.js
 test/unit/reporter.js

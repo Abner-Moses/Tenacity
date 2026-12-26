@@ -65,6 +65,8 @@ cargo test -p tenacity open_files                                  # one Rust mo
 (cd extensions/python && pnpm test)                                # the Python extension
 ```
 
+No runner loads the tests under `test/electron-browser`: they compile, but a green run says nothing about them.
+
 What automated tests can't see (menus, dialogs, webviews, debugging) is listed step by step in
 [`HAND-CHECKS.md`](HAND-CHECKS.md).
 

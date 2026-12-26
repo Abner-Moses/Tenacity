@@ -98,37 +98,6 @@ export function isRemoteDiagnosticError(x: unknown): x is IRemoteDiagnosticError
 	return !!candidate?.hostName && !!candidate?.errorMessage;
 }
 
-export class NullDiagnosticsService implements IDiagnosticsService {
-	_serviceBrand: undefined;
-
-	async getPerformanceInfo(mainProcessInfo: IMainProcessDiagnostics, remoteInfo: (IRemoteDiagnosticInfo | IRemoteDiagnosticError)[], options?: { skipCache?: boolean; unbounded?: boolean }): Promise<PerformanceInfo> {
-		return {};
-	}
-
-	async getSystemInfo(mainProcessInfo: IMainProcessDiagnostics, remoteInfo: (IRemoteDiagnosticInfo | IRemoteDiagnosticError)[]): Promise<SystemInfo> {
-		return {
-			processArgs: 'nullProcessArgs',
-			gpuStatus: 'nullGpuStatus',
-			screenReader: 'nullScreenReader',
-			remoteData: [],
-			os: 'nullOs',
-			memory: 'nullMemory',
-			vmHint: 'nullVmHint',
-		};
-	}
-
-	async getDiagnostics(mainProcessInfo: IMainProcessDiagnostics, remoteInfo: (IRemoteDiagnosticInfo | IRemoteDiagnosticError)[]): Promise<string> {
-		return '';
-	}
-
-	async getWorkspaceFileExtensions(workspace: IWorkspace): Promise<{ extensions: string[] }> {
-		return { extensions: [] };
-	}
-
-	async reportWorkspaceStats(workspace: IWorkspaceInformation): Promise<void> { }
-
-}
-
 export interface IWindowDiagnostics {
 	readonly id: number;
 	readonly pid: number;

@@ -12,10 +12,7 @@
 //! shortcut: no `exit` lifecycle message at quit (the shared process exits when its parent socket
 //! closes, so its `onWillShutdown` listeners do not run).
 
-use std::io::{BufRead, BufReader, Read};
-use std::path::{Path, PathBuf};
-use std::process::{Child, Command, Stdio};
-use std::sync::mpsc::{self, Receiver};
+use std::process::{Child, Command};
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
@@ -23,30 +20,18 @@ use serde_json::{Value, json};
 use tauri::{AppHandle, Manager};
 use tokio::sync::watch;
 
-use super::message_port::{self, Ports, valid_nonce, Port};
-use super::node::{DANGEROUS_ENV, node_path};
+use super::message_port::{self, PARENT_PORT_ENV, Port, Ports, port_message, valid_nonce};
+use super::node::{node_path, spawn_host};
 use crate::window_config::Main;
 
 const IPC_READY: &str = "vscode:shared-process->electron-main=ipc-ready";
 const INIT_DONE: &str = "vscode:shared-process->electron-main=init-done";
-/// `PARENT_PORT_ENV` in `ipc.tenacityPort.ts`.
-const PARENT_PORT_ENV: &str = "VSCODE_TENACITY_PARENT_PORT";
-/// Upstream `SharedProcessChannelConnection` / `SharedProcessRawConnection`: request -> response.
-const CONNECTIONS: [(&str, &str); 2] = [
-	("vscode:createSharedProcessChannelConnection", "vscode:createSharedProcessChannelConnectionResult"),
-	("vscode:createSharedProcessRawConnection", "vscode:createSharedProcessRawConnectionResult"),
-];
-
-/// The response channel for a window's request channel; `None` for anything else.
-pub fn response_channel(request: &str) -> Option<&'static str> {
-	CONNECTIONS.iter().find(|(req, _)| *req == request).map(|(_, res)| *res)
-}
+/// Upstream `SharedProcessChannelConnection`: what a window sends, and what the shared process gets with the port.
+pub const CONNECT_REQUEST: &str = "vscode:createSharedProcessChannelConnection";
+const CONNECT_RESPONSE: &str = "vscode:createSharedProcessChannelConnectionResult";
 
 /// How long a window waits for `initDone`; a process that is alive but stuck would park it forever.
-#[cfg(not(test))]
 const READY_TIMEOUT: Duration = Duration::from_secs(60);
-#[cfg(test)]
-const READY_TIMEOUT: Duration = Duration::from_millis(50);
 /// Restarts after a crash per app run (like pty_host.rs `MAX_RESTARTS`); only on demand.
 const MAX_RESTARTS: u32 = 5;
 
@@ -68,11 +53,6 @@ fn stage_of(frame: &[u8]) -> Option<Stage> {
 	}
 }
 
-/// A parent port message that hands the shared process a new port (`data` is the payload).
-fn port_message(data: Value, socket: &Path) -> Vec<u8> {
-	json!({ "data": data, "ports": [socket] }).to_string().into_bytes()
-}
-
 /// `ISharedProcessConfiguration` (platform/sharedProcess/node/sharedProcess.ts).
 fn configuration(main: &Main) -> Value {
 	json!({
@@ -90,25 +70,20 @@ fn configuration(main: &Main) -> Value {
 struct Running {
 	parent: Port,
 	child: Mutex<Child>,
-	user_data_dir: PathBuf,
 	stage: watch::Receiver<Stage>,
 }
 
-impl Drop for Running {
-	fn drop(&mut self) {
+impl Running {
+	fn kill(&self) {
 		let mut child = self.child.lock().unwrap();
 		let _ = child.kill();
 		let _ = child.wait();
 	}
 }
 
-impl Running {
-	/// A new port to the shared process; `data` rides along (`None`: a channel client like `main`).
-	fn connect(&self, data: Option<&str>) -> std::io::Result<(Port, Receiver<Vec<u8>>)> {
-		let (tx, rx) = mpsc::channel();
-		let port = message_port::open(&self.user_data_dir, tx)?;
-		self.parent.send(port_message(data.map_or(Value::Null, Value::from), port.path()))?;
-		Ok((port, rx))
+impl Drop for Running {
+	fn drop(&mut self) {
+		self.kill();
 	}
 }
 
@@ -125,12 +100,6 @@ async fn wait_ready(mut stage: watch::Receiver<Stage>, timeout: Duration) -> Res
 	}
 }
 
-/// Counts a restart; false once `MAX_RESTARTS` are used.
-fn may_restart(restarts: &mut u32) -> bool {
-	*restarts += 1;
-	*restarts <= MAX_RESTARTS
-}
-
 #[derive(Default)]
 struct Slot {
 	running: Option<Arc<Running>>,
@@ -143,27 +112,27 @@ pub struct SharedProcess(Mutex<Slot>);
 impl SharedProcess {
 	/// Starts the shared process on the first call (upstream: when the first window asks), and
 	/// again on a request after it crashed (at most `MAX_RESTARTS` times).
-	fn running(&self, app: &AppHandle) -> Result<Arc<Running>, String> {
+	fn running(&self, start: impl FnOnce() -> std::io::Result<Arc<Running>>) -> Result<Arc<Running>, String> {
 		let mut slot = self.0.lock().unwrap();
 		if let Some(r) = &slot.running {
 			if !matches!(*r.stage.borrow(), Stage::Failed(_)) {
 				return Ok(r.clone());
 			}
-			may_restart(&mut slot.restarts);
+			slot.restarts += 1;
 		}
 		if slot.restarts > MAX_RESTARTS {
 			return Err("The shared process kept crashing and was not restarted".into());
 		}
-		let r = start(app).map_err(|e| format!("Cannot start the shared process: {e}"))?;
+		let r = start().map_err(|e| format!("Cannot start the shared process: {e}"))?;
 		slot.running = Some(r.clone());
 		Ok(r)
 	}
 
-	/// The window asked (`vscode:createSharedProcess...Connection`, `nonce`) for a port: starts the
+	/// The window asked (`CONNECT_REQUEST`, `nonce`) for a port: starts the
 	/// process if needed, waits until it is ready, then hands it the socket of the port the
-	/// window's preload opened (message_port.rs), with `response` as payload like upstream.
-	async fn connect_window(&self, app: &AppHandle, label: &str, nonce: &str, response: &str) -> Result<(), String> {
-		let running = self.running(app)?;
+	/// window's preload opened (message_port.rs), with `CONNECT_RESPONSE` as payload like upstream.
+	async fn connect_window(&self, app: &AppHandle, label: &str, nonce: &str) -> Result<(), String> {
+		let running = self.running(|| start(app))?;
 		// Claim first: an unclaimed port is dropped after 60 s, and starting can take longer.
 		let port = app.state::<Arc<Ports>>().claim(label, nonce).await.ok_or("the window never opened its port")?;
 		if let Err(e) = wait_ready(running.stage.clone(), READY_TIMEOUT).await {
@@ -172,68 +141,45 @@ impl SharedProcess {
 				let mut slot = self.0.lock().unwrap();
 				if slot.running.as_ref().is_some_and(|r| Arc::ptr_eq(r, &running)) {
 					slot.running = None;
-					may_restart(&mut slot.restarts);
+					slot.restarts += 1;
 				}
 			}
 			return Err(e);
 		}
-		running.parent.send(port_message(Value::from(response), port.path())).map_err(|e| e.to_string())?;
-		eprintln!("Tenacity: shared process connected to {label} ({response})");
+		running.parent.send(port_message(CONNECT_RESPONSE.into(), &port)).map_err(|e| e.to_string())?;
+		eprintln!("Tenacity: shared process connected to {label}");
 		Ok(())
 	}
 }
 
-/// A window's `ipcRenderer.send(<request channel>, nonce)`; other channels are ignored.
-pub fn request(app: &AppHandle, label: &str, channel: &str, args: &[Value]) {
-	let Some(response) = response_channel(channel) else { return };
+/// A window's `ipcRenderer.send(CONNECT_REQUEST, nonce)`.
+pub fn request(app: &AppHandle, label: &str, args: &[Value]) {
 	// Trust boundary: the nonce only names the window's own port entry.
 	let Some(nonce) = args.first().and_then(Value::as_str).filter(|n| valid_nonce(n)) else {
-		return eprintln!("Tenacity: bad shared process request '{channel}' {args:?}");
+		return eprintln!("Tenacity: bad shared process request {args:?}");
 	};
 	let (app, label, nonce) = (app.clone(), label.to_owned(), nonce.to_owned());
 	tauri::async_runtime::spawn(async move {
-		if let Err(e) = app.state::<SharedProcess>().connect_window(&app, &label, &nonce, response).await {
+		if let Err(e) = app.state::<SharedProcess>().connect_window(&app, &label, &nonce).await {
 			eprintln!("Tenacity: shared process connection for {label} failed: {e}");
-		}
-	});
-}
-
-fn forward(name: &'static str, pipe: impl Read + Send + 'static) {
-	std::thread::spawn(move || {
-		for line in BufReader::new(pipe).lines().map_while(Result::ok) {
-			eprintln!("[sharedProcess] {name}: {line}");
 		}
 	});
 }
 
 fn start(app: &AppHandle) -> std::io::Result<Arc<Running>> {
 	let main = app.state::<Main>();
-	let (to_main, from_child) = mpsc::channel::<Vec<u8>>();
-	let parent = message_port::open(&main.user_data_dir, to_main)?;
+	let (parent, from_child) = message_port::open(&main.user_data_dir)?;
 	let mut cmd = Command::new(node_path());
 	cmd.arg(main.app_root.join("out/bootstrap-fork.js"))
 		.arg("--type=shared-process")
 		.env("VSCODE_ESM_ENTRYPOINT", "vs/code/electron-utility/sharedProcess/sharedProcessMain")
-		.env("VSCODE_PARENT_PID", std::process::id().to_string())
-		.env(PARENT_PORT_ENV, parent.path())
-		.stdin(Stdio::null())
-		.stdout(Stdio::piped())
-		.stderr(Stdio::piped());
-	for k in DANGEROUS_ENV {
-		cmd.env_remove(k);
-	}
-	let mut child = cmd.spawn()?;
-	if let Some(p) = child.stdout.take() {
-		forward("stdout", p);
-	}
-	if let Some(p) = child.stderr.take() {
-		forward("stderr", p);
-	}
+		.env(PARENT_PORT_ENV, parent.path());
+	let child = spawn_host(&mut cmd, "sharedProcess")?;
 	// The first message must be the configuration (sharedProcessMain waits for it).
 	parent.send(json!({ "data": configuration(&main) }).to_string().into_bytes())?;
 
 	let (stage_tx, stage) = watch::channel(Stage::Starting);
-	let running = Arc::new(Running { parent, child: Mutex::new(child), user_data_dir: main.user_data_dir.clone(), stage });
+	let running = Arc::new(Running { parent, child: Mutex::new(child), stage });
 	let app = app.clone();
 	let weak = Arc::downgrade(&running);
 	std::thread::spawn(move || {
@@ -241,7 +187,6 @@ fn start(app: &AppHandle) -> std::io::Result<Arc<Running>> {
 		for frame in from_child {
 			match stage_of(&frame) {
 				Some(Stage::IpcReady) => {
-					let _ = stage_tx.send(Stage::IpcReady);
 					if let Some(r) = weak.upgrade()
 						&& let Err(e) = serve_main(&app, &r)
 					{
@@ -261,9 +206,7 @@ fn start(app: &AppHandle) -> std::io::Result<Arc<Running>> {
 		let _ = stage_tx.send(Stage::Failed("the process exited".into()));
 		// Reap the crashed child now, not at the next request or quit.
 		if let Some(r) = weak.upgrade() {
-			let mut child = r.child.lock().unwrap();
-			let _ = child.kill();
-			let _ = child.wait();
+			r.kill();
 		}
 	});
 	Ok(running)
@@ -273,7 +216,9 @@ fn start(app: &AppHandle) -> std::io::Result<Arc<Running>> {
 /// channels the shared process calls through `mainProcessService`.
 fn serve_main(app: &AppHandle, running: &Running) -> Result<(), String> {
 	let main = app.state::<Main>();
-	let (port, frames) = running.connect(None).map_err(|e| format!("cannot connect as main: {e}"))?;
+	let failed = |e| format!("cannot connect as main: {e}");
+	let (port, frames) = message_port::open(&main.user_data_dir).map_err(failed)?;
+	running.parent.send(port_message(Value::Null, &port)).map_err(failed)?;
 	let port = Arc::new(port);
 	// An IPC client sends its context first; `ChannelServer::new` then sends its Initialize.
 	let mut ctx = Vec::new();
@@ -305,13 +250,6 @@ mod tests {
 	use super::*;
 
 	#[test]
-	fn only_the_two_connection_requests_have_a_response() {
-		assert_eq!(response_channel("vscode:createSharedProcessChannelConnection"), Some("vscode:createSharedProcessChannelConnectionResult"));
-		assert_eq!(response_channel("vscode:createSharedProcessRawConnection"), Some("vscode:createSharedProcessRawConnectionResult"));
-		assert_eq!(response_channel("vscode:other"), None);
-	}
-
-	#[test]
 	fn lifecycle_messages_map_to_stages() {
 		let frame = |data: Value| json!({ "data": data }).to_string().into_bytes();
 		assert_eq!(stage_of(&frame(json!(IPC_READY))), Some(Stage::IpcReady));
@@ -323,28 +261,28 @@ mod tests {
 
 	#[tokio::test]
 	async fn wait_ready_times_out_when_never_ready() {
-		let (tx, rx) = watch::channel(Stage::IpcReady);
-		assert!(wait_ready(rx.clone(), READY_TIMEOUT).await.unwrap_err().contains("not ready"));
+		let (tx, rx) = watch::channel(Stage::Starting);
+		let timeout = Duration::from_millis(50);
+		assert!(wait_ready(rx.clone(), timeout).await.unwrap_err().contains("not ready"));
 		tx.send(Stage::Ready).unwrap();
-		assert!(wait_ready(rx.clone(), READY_TIMEOUT).await.is_ok());
+		assert!(wait_ready(rx.clone(), timeout).await.is_ok());
 		tx.send(Stage::Failed("boom".into())).unwrap();
-		assert!(wait_ready(rx, READY_TIMEOUT).await.unwrap_err().contains("boom"));
+		assert!(wait_ready(rx, timeout).await.unwrap_err().contains("boom"));
 	}
 
 	#[test]
 	fn restarts_are_capped() {
-		let mut n = 0;
-		for _ in 0..MAX_RESTARTS {
-			assert!(may_restart(&mut n));
+		let dir = std::env::temp_dir().join(format!("tn-shared-{}", std::process::id()));
+		let crashed = || {
+			let (parent, _) = message_port::open(&dir)?;
+			let child = Mutex::new(Command::new("true").spawn()?);
+			Ok(Arc::new(Running { parent, child, stage: watch::channel(Stage::Failed("boom".into())).1 }))
+		};
+		let shared = SharedProcess::default();
+		for _ in 0..=MAX_RESTARTS {
+			assert!(shared.running(crashed).is_ok());
 		}
-		assert!(!may_restart(&mut n));
-	}
-
-	#[test]
-	fn port_message_carries_payload_and_socket() {
-		let v: Value = serde_json::from_slice(&port_message(json!("x"), Path::new("/a/b.sock"))).unwrap();
-		assert_eq!(v, json!({ "data": "x", "ports": ["/a/b.sock"] }));
-		let v: Value = serde_json::from_slice(&port_message(Value::Null, Path::new("/c.sock"))).unwrap();
-		assert_eq!(v["data"], Value::Null);
+		assert!(shared.running(|| panic!("must not start again")).err().unwrap().contains("kept crashing"));
+		let _ = std::fs::remove_dir_all(dir);
 	}
 }

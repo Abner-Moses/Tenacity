@@ -56,7 +56,6 @@ export class TestSharedProcessService implements ISharedProcessService {
 
 	declare readonly _serviceBrand: undefined;
 
-	createRawConnection(): never { throw new Error('Not Implemented'); }
 	getChannel(channelName: string): any { return undefined; }
 	registerChannel(channelName: string, channel: any): void { }
 	notifyRestored(): void { }
@@ -129,7 +128,6 @@ export class TestNativeHostService implements INativeHostService {
 	async updateWindowAccentColor(color: string): Promise<void> { }
 	async setMinimumSize(width: number | undefined, height: number | undefined): Promise<void> { }
 	async saveWindowSplash(value: IPartsSplash): Promise<void> { }
-	async setBackgroundThrottling(throttling: boolean): Promise<void> { }
 	async focusWindow(options?: INativeHostOptions): Promise<void> { }
 	async showMessageBox(options: MessageBoxOptions): Promise<MessageBoxReturnValue> { throw new Error('Method not implemented.'); }
 	async showSaveDialog(options: SaveDialogOptions): Promise<SaveDialogReturnValue> { throw new Error('Method not implemented.'); }
@@ -150,14 +148,11 @@ export class TestNativeHostService implements INativeHostService {
 	async getOSVirtualMachineHint(): Promise<number> { return 0; }
 	async isGPUCompositingEnabled(): Promise<boolean> { return false; }
 	async getOSColorScheme(): Promise<IColorScheme> { return { dark: true, highContrast: false }; }
-	async hasWSLFeatureInstalled(): Promise<boolean> { return false; }
 	async getProcessId(): Promise<number> { throw new Error('Method not implemented.'); }
-	async killProcess(): Promise<void> { }
 	async setDocumentEdited(edited: boolean): Promise<void> { }
 	async setApplicationBadge(badge: IApplicationBadge | undefined): Promise<void> { }
 	async openExternal(url: string, defaultApplication?: string): Promise<boolean> { return false; }
 	async updateTouchBar(): Promise<void> { }
-	async moveItemToTrash(): Promise<void> { }
 	async getMediaAccessStatus(_mediaType: 'microphone' | 'camera' | 'screen'): Promise<'not-determined' | 'granted' | 'denied' | 'restricted' | 'unknown'> { return 'granted'; }
 	async requestScreenCaptureAccess(): Promise<boolean> { return true; }
 	async getAppWindows(): Promise<INativeAppWindows> { return { kind: 'windows', windows: [] }; }

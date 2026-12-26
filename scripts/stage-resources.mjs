@@ -26,8 +26,8 @@ await rm(stage, { recursive: true, force: true });
 await mkdir(app, { recursive: true });
 const copy = (src, dst, filter) => cp(join(root, src), join(app, dst ?? src), { recursive: true, filter });
 
-// No tests: nothing loads them at runtime and some bundled ones embed the checkout path.
-await copy('out', 'out', p => !p.endsWith('.map') && !p.endsWith('.test.js'));
+// No tests or component fixtures: nothing loads them at runtime and some bundled tests embed the checkout path.
+await copy('out', 'out', p => !/\.(map|tsbuildinfo)$|\.(test|fixture)\.js$|\/componentFixtures$/.test(p));
 await copy('resources/darwin/bin/tenacity', 'bin/tenacity'); // the `tenacity` shell command links to it (W44)
 // compile appends `//# sourceURL=file:///<checkout>/...` to some .js files (dev debugging); drop that last line, it holds the build machine's path.
 const stripSourceURL = async dir => {
@@ -102,13 +102,12 @@ for (const dir of pkgs) {
 	}
 }
 
-// Not needed at runtime: build-machine paths (pnpm store dir), other platforms' binaries, test fixtures, upstream's Electron entry points (stale copies in out/ included).
-const prune = ['node_modules/.modules.yaml', 'node_modules/.pnpm/lock.yaml', 'extensions/node_modules/.pnpm/lock.yaml', 'out/main.js', 'out/mainImpl.js'];
+// Not needed at runtime: build-machine paths (pnpm store dir), other platforms' binaries, test fixtures.
+const prune = ['node_modules/.modules.yaml', 'node_modules/.pnpm/lock.yaml', 'extensions/node_modules/.pnpm/lock.yaml'];
 for (const p of prune) await rm(join(app, p), { force: true });
 for (const d of await readdir(join(app, 'extensions'))) await rm(join(app, 'extensions', d, 'test-workspace'), { recursive: true, force: true });
-for (const base of [join(app, 'node_modules/@vscode/ripgrep-universal/bin')]) {
-	for (const d of await readdir(base).catch(() => [])) if (!d.startsWith('darwin-')) await rm(join(base, d), { recursive: true, force: true });
-}
+const ripgrep = join(app, 'node_modules/@vscode/ripgrep-universal/bin');
+for (const d of await readdir(ripgrep).catch(() => [])) if (!d.startsWith('darwin-')) await rm(join(ripgrep, d), { recursive: true, force: true });
 // node-gyp build intermediates (they embed the build machine's paths); the .node binaries stay.
 await run('find', [join(app, 'node_modules'), join(app, 'extensions/node_modules'), '(', '-name', '.deps', '-o', '-name', 'obj.target', '-o', '-name', 'config.gypi', '-o', '-name', '*.o.d', '-o', '-name', '*.mk', '-o', '-name', 'Makefile', ')', '-prune', '-exec', 'rm', '-rf', '{}', '+']);
 await cp(join(root, '.build/node'), join(stage, 'node'), { recursive: true });

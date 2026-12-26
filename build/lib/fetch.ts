@@ -8,8 +8,7 @@ import VinylFile from 'vinyl';
 import log from 'fancy-log';
 import ansiColors from 'ansi-colors';
 import crypto from 'crypto';
-import through2 from 'through2';
-import { Readable, Stream, type Duplex } from 'stream';
+import { Readable, type Duplex } from 'stream';
 
 export interface IFetchOptions {
 	base?: string;
@@ -135,96 +134,4 @@ async function readBody(response: Response, controller: AbortController, idleTim
 		clearTimeout(idleTimer);
 	}
 	return Buffer.concat(chunks);
-}
-
-const ghApiHeaders: Record<string, string> = {
-	Accept: 'application/vnd.github.v3+json',
-	'User-Agent': 'VSCode Build',
-};
-if (process.env.GITHUB_TOKEN) {
-	ghApiHeaders.Authorization = 'Basic ' + Buffer.from(process.env.GITHUB_TOKEN).toString('base64');
-}
-const ghDownloadHeaders = {
-	...ghApiHeaders,
-	Accept: 'application/octet-stream',
-};
-
-export interface IGitHubAssetOptions {
-	version: string;
-	name: string | ((name: string) => boolean);
-	checksumSha256?: string;
-	verbose?: boolean;
-	/**
-	 * When set, ignore {@link IGitHubAssetOptions.version} and resolve the asset from the latest
-	 * published GitHub release (including pre-releases) instead of a specific tagged release.
-	 */
-	latest?: boolean;
-}
-
-interface IGitHubRelease {
-	draft?: boolean;
-	published_at?: string;
-	assets: { name: string; url: string }[];
-}
-
-/**
- * @param repo for example `Microsoft/vscode`
- * @param version for example `16.17.1` - must be a valid releases tag
- * @param assetName for example (name) => name === `win-x64-node.exe` - must be an asset that exists
- * @returns a stream with the asset as file
- */
-export function fetchGithub(repo: string, options: IGitHubAssetOptions): Stream {
-	const cleanRepo = repo.replace(/^\/|\/$/g, '');
-	// When `latest` is set, list all releases and pick the most recently published one (ignoring the
-	// requested version). Otherwise fetch the specific tagged release.
-	const releaseUrl = options.latest
-		? `/repos/${cleanRepo}/releases?per_page=100`
-		: `/repos/${cleanRepo}/releases/tags/v${options.version}`;
-	return fetchUrls(releaseUrl, {
-		base: 'https://api.github.com',
-		verbose: options.verbose,
-		nodeFetchOptions: { headers: ghApiHeaders }
-	}).pipe(through2.obj(async function (file, _enc, callback) {
-		const json = JSON.parse(file.contents.toString());
-		const assetFilter = typeof options.name === 'string' ? (name: string) => name === options.name : options.name;
-		let release: IGitHubRelease | undefined;
-		let asset: { name: string; url: string } | undefined;
-		if (options.latest) {
-			// Pick the most recently published non-draft release that actually contains the
-			// requested asset. Sort by `published_at` (when the release was made public) rather than
-			// `created_at` (when the draft was first created); treat a missing/unparseable timestamp
-			// as 0 so it sorts to the end deterministically. Skipping releases without the asset makes
-			// this resilient to releases that ship other artifacts (e.g. tarballs) but no matching VSIX.
-			const publishedTime = (r: IGitHubRelease) => {
-				const time = Date.parse(r.published_at ?? '');
-				return isNaN(time) ? 0 : time;
-			};
-			const releases = (json as IGitHubRelease[])
-				.filter(r => !r.draft)
-				.sort((a, b) => publishedTime(b) - publishedTime(a));
-			for (const candidate of releases) {
-				const candidateAsset = candidate.assets.find(a => assetFilter(a.name));
-				if (candidateAsset) {
-					release = candidate;
-					asset = candidateAsset;
-					break;
-				}
-			}
-		} else {
-			release = json as IGitHubRelease;
-			asset = release.assets.find(a => assetFilter(a.name));
-		}
-		if (!asset) {
-			return callback(new Error(`Could not find asset in release of ${repo} @ ${options.latest ? 'latest' : options.version}`));
-		}
-		try {
-			callback(null, await fetchUrl(asset.url, {
-				nodeFetchOptions: { headers: ghDownloadHeaders },
-				verbose: options.verbose,
-				checksumSha256: options.checksumSha256
-			}));
-		} catch (error) {
-			callback(error);
-		}
-	}));
 }

@@ -209,8 +209,6 @@ suite('ExtensionRecommendationsService Test', () => {
 		promptedEmitter = disposableStore.add(new Emitter<void>());
 		instantiationService.stub(IExtensionGalleryService, ExtensionGalleryService);
 		instantiationService.stub(IExtensionGalleryManifestService, {
-			onDidChangeExtensionGalleryManifest: Event.None,
-			onDidChangeExtensionGalleryManifestStatus: Event.None,
 			extensionGalleryManifestStatus: ExtensionGalleryManifestStatus.Unavailable,
 			async getExtensionGalleryManifest() { return null; }
 		});

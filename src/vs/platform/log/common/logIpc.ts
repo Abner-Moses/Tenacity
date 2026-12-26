@@ -7,7 +7,6 @@ import { URI } from '../../../base/common/uri.js';
 import { Event } from '../../../base/common/event.js';
 import { IChannel, IServerChannel } from '../../../base/parts/ipc/common/ipc.js';
 import { AbstractLoggerService, AbstractMessageLogger, AdapterLogger, DidChangeLoggersEvent, ILogger, ILoggerOptions, ILoggerResource, ILoggerService, isLogLevel, LogLevel } from './log.js';
-import { Disposable } from '../../../base/common/lifecycle.js';
 import { IURITransformer } from '../../../base/common/uriIpc.js';
 
 export class LoggerChannelClient extends AbstractLoggerService implements ILoggerService {
@@ -145,32 +144,4 @@ export class LoggerChannel implements IServerChannel {
 		};
 	}
 
-}
-
-export class RemoteLoggerChannelClient extends Disposable {
-
-	constructor(loggerService: ILoggerService, channel: IChannel) {
-		super();
-
-		channel.call('setLogLevel', [loggerService.getLogLevel()]);
-		this._register(loggerService.onDidChangeLogLevel(arg => channel.call('setLogLevel', [arg])));
-
-		channel.call<ILoggerResource[]>('getRegisteredLoggers').then(loggers => {
-			for (const loggerResource of loggers) {
-				loggerService.registerLogger({ ...loggerResource, resource: URI.revive(loggerResource.resource) });
-			}
-		});
-
-		this._register(channel.listen<[URI, boolean]>('onDidChangeVisibility')(([resource, visibility]) => loggerService.setVisibility(URI.revive(resource), visibility)));
-
-		this._register(channel.listen<DidChangeLoggersEvent>('onDidChangeLoggers')(({ added, removed }) => {
-			for (const loggerResource of added) {
-				loggerService.registerLogger({ ...loggerResource, resource: URI.revive(loggerResource.resource) });
-			}
-			for (const loggerResource of removed) {
-				loggerService.deregisterLogger(loggerResource.resource);
-			}
-		}));
-
-	}
 }

@@ -6,10 +6,9 @@
 import { through } from './streams.ts';
 import duplexer from 'duplexer';
 import fs from 'fs';
-import { gulp, bom, sourcemaps } from './gulp/facade.ts';
+import { gulp, bom } from './gulp/facade.ts';
 import path from 'path';
 import * as monacodts from './monaco-api.ts';
-import * as nls from './nls.ts';
 import { createReporter } from './reporter.ts';
 import * as util from './util.ts';
 import fancyLog from 'fancy-log';
@@ -19,7 +18,7 @@ import File from 'vinyl';
 import * as task from './gulp/task.ts';
 import ts from 'typescript';
 import watch from './watch/index.ts';
-import * as tsb from './tsb/index.ts';
+import { createTranspileStream } from './tsb.ts';
 import { createTsgoStream, spawnTsgo } from './tsgo.ts';
 import { apiProposalNamesSource, checkApiProposalNames, generateApiProposalNames } from './apiProposalNames.ts';
 
@@ -31,85 +30,21 @@ import { extractExtensionPointNamesFromFile } from './extractExtensionPoints.ts'
 
 const reporter = createReporter();
 
-function getTypeScriptCompilerOptions(src: string): ts.CompilerOptions {
-	const rootDir = path.join(import.meta.dirname, `../../${src}`);
-	const options: ts.CompilerOptions = {};
-	options.verbose = false;
-	options.sourceMap = true;
-	if (process.env['VSCODE_NO_SOURCEMAP']) { // To be used by developers in a hurry
-		options.sourceMap = false;
-	}
-	options.rootDir = rootDir;
-	options.baseUrl = rootDir;
-	options.sourceRoot = util.toFileUri(rootDir);
-	options.newLine = /\r\n/.test(fs.readFileSync(import.meta.filename, 'utf8')) ? 0 : 1;
-	return options;
-}
+function createCompile(projectPath: string): NodeJS.ReadWriteStream {
+	const tsFilter = util.filter(data => /\.ts$/.test(data.path));
+	const isUtf8Test = (f: File) => /(\/|\\)test(\/|\\).*utf8/.test(f.path);
+	const isRuntimeJs = (f: File) => f.path.endsWith('.js') && !f.path.includes('fixtures');
 
-interface ICompileTaskOptions {
-	readonly build: boolean;
-	readonly emitError: boolean;
-	readonly transpileOnly: boolean | { esbuild: boolean };
-	readonly preserveEnglish: boolean;
-}
+	const input = through();
+	const output = input
+		.pipe(util.$if(isUtf8Test, bom())) // this is required to preserve BOM in test files that loose it otherwise
+		.pipe(util.$if(isRuntimeJs, util.appendOwnPathSourceURL()))
+		.pipe(tsFilter)
+		.pipe(createTranspileStream(projectPath, err => reporter(err)))
+		.pipe(tsFilter.restore)
+		.pipe(reporter.end(true));
 
-export function createCompile(src: string, { build, emitError, transpileOnly, preserveEnglish }: ICompileTaskOptions) {
-	const projectPath = path.join(import.meta.dirname, '../../', src, 'tsconfig.json');
-	const overrideOptions = { ...getTypeScriptCompilerOptions(src), inlineSources: Boolean(build) };
-	if (!build) {
-		overrideOptions.inlineSourceMap = true;
-	}
-	const compilation = tsb.create(projectPath, overrideOptions, {
-		verbose: false,
-		transpileOnly: Boolean(transpileOnly),
-		transpileWithEsbuild: typeof transpileOnly !== 'boolean' && transpileOnly.esbuild
-	}, err => reporter(err));
-
-	function pipeline(token?: util.ICancellationToken) {
-
-		const tsFilter = util.filter(data => /\.ts$/.test(data.path));
-		const isUtf8Test = (f: File) => /(\/|\\)test(\/|\\).*utf8/.test(f.path);
-		const isRuntimeJs = (f: File) => f.path.endsWith('.js') && !f.path.includes('fixtures');
-		const noDeclarationsFilter = util.filter(data => !(/\.d\.ts$/.test(data.path)));
-
-		const input = through();
-		const output = input
-			.pipe(util.$if(isUtf8Test, bom())) // this is required to preserve BOM in test files that loose it otherwise
-			.pipe(util.$if(!build && isRuntimeJs, util.appendOwnPathSourceURL()))
-			.pipe(tsFilter)
-			.pipe(util.loadSourcemaps())
-			.pipe(compilation(token))
-			.pipe(noDeclarationsFilter)
-			.pipe(util.$if(build, nls.nls({ preserveEnglish })))
-			.pipe(noDeclarationsFilter.restore)
-			.pipe(util.$if(!transpileOnly, sourcemaps.write('.', {
-				addComment: false,
-				includeContent: !!build,
-				sourceRoot: overrideOptions.sourceRoot
-			})))
-			.pipe(tsFilter.restore)
-			.pipe(reporter.end(!!emitError));
-
-		return duplexer(input, output);
-	}
-	pipeline.projectPath = projectPath;
-	return pipeline;
-}
-
-export function transpileTask(src: string, out: string, esbuild?: boolean): task.StreamTask {
-
-	const task = () => {
-
-		const transpile = createCompile(src, { build: false, emitError: true, transpileOnly: { esbuild: !!esbuild }, preserveEnglish: false });
-		const srcPipe = gulp.src(`${src}/**`, { base: `${src}` });
-
-		return srcPipe
-			.pipe(transpile())
-			.pipe(gulp.dest(out));
-	};
-
-	task.taskName = `transpile-${path.basename(src)}`;
-	return task;
+	return duplexer(input, output);
 }
 
 export function compileTask(src: string, out: string): task.Task {
@@ -120,7 +55,7 @@ export function compileTask(src: string, out: string): task.Task {
 			throw new Error('compilation requires 4GB of RAM');
 		}
 
-		const compile = createCompile(src, { build: false, emitError: true, transpileOnly: { esbuild: true }, preserveEnglish: false });
+		const projectPath = path.join(import.meta.dirname, '../../', src, 'tsconfig.json');
 		const srcPipe = gulp.src(`${src}/**`, { base: `${src}` });
 		const generator = new MonacoGenerator(false);
 		if (src === 'src') {
@@ -129,10 +64,10 @@ export function compileTask(src: string, out: string): task.Task {
 
 		const emit = util.streamToPromise(srcPipe
 			.pipe(generator.stream)
-			.pipe(compile())
+			.pipe(createCompile(projectPath))
 			.pipe(gulp.dest(out)));
 
-		const typecheck = spawnTsgo(compile.projectPath, { taskName: `compile-${path.basename(src)}`, noEmit: true });
+		const typecheck = spawnTsgo(projectPath, { taskName: `compile-${path.basename(src)}`, noEmit: true });
 
 		await Promise.all([emit, typecheck]);
 	};

@@ -20,7 +20,6 @@ import { distinct } from '../../../../base/common/arrays.js';
 import { AuxiliaryEditorPart, AuxiliaryEditorPartImpl, IAuxiliaryEditorPartOpenOptions } from './auxiliaryEditorPart.js';
 import { ModalEditorPart } from './modalEditorPart.js';
 import { ContentPart } from './contentPart.js';
-import { PART_GRID_CLASS } from './partGridClass.js';
 import { MultiWindowParts } from '../../part.js';
 import { DeferredPromise } from '../../../../base/common/async.js';
 import { IStorageService, IStorageValueChangeEvent, StorageScope, StorageTarget } from '../../../../platform/storage/common/storage.js';
@@ -39,10 +38,6 @@ import { EditorPartModalVisibleContext } from '../../../common/contextkeys.js';
 import { ILifecycleService } from '../../../services/lifecycle/common/lifecycle.js';
 import { IDialogService } from '../../../../platform/dialogs/common/dialogs.js';
 import { IEditorTransferVeto, showEditorTransferVeto } from './editorTransferVeto.js';
-
-function isInPartGrid(element: Element | null): boolean {
-	return !!element?.closest(`.${PART_GRID_CLASS}`);
-}
 
 interface IEditorPartsUIState {
 	readonly auxiliary: IAuxiliaryEditorPartState[];
@@ -461,10 +456,9 @@ export class EditorParts extends MultiWindowParts<EditorPart, IEditorPartsMement
 
 		// Focus arriving from another window, such as by a click outside the editors of
 		// this window, changes the active group wherever it lands. Within a window,
-		// only focus in the grid of its parts does, and focus in an overlay, such as
-		// a quick input, keeps the active part.
+		// focus outside the editor parts keeps the active part.
 		const fromOtherWindow = !!this.lastActiveGroup && activeGroup.windowId !== this.lastActiveGroup.windowId;
-		if (!fromOtherWindow && (documentParts.length < 2 || !isInPartGrid(target))) {
+		if (!fromOtherWindow) {
 			return;
 		}
 
@@ -522,12 +516,6 @@ export class EditorParts extends MultiWindowParts<EditorPart, IEditorPartsMement
 
 			if (focusedPart) {
 				return focusedPart;
-			}
-
-			// Focus elsewhere in the grid of the parts, such as in its title row:
-			// the main part of the window, which is the first part created in it
-			if (isInPartGrid(activeElement)) {
-				return documentParts[0];
 			}
 
 			// Otherwise, such as with focus in a quick input or a dialog,

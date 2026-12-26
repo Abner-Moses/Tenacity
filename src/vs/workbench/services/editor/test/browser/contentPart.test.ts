@@ -25,8 +25,7 @@ import { ContentPart } from '../../../../browser/parts/editor/contentPart.js';
 import { EditorExtensions, IEditorFactoryRegistry } from '../../../../common/editor.js';
 import { SideBySideEditorInput } from '../../../../common/editor/sideBySideEditorInput.js';
 import { createEditorParts, registerTestEditor, TestFileEditorInput, workbenchInstantiationService } from '../../../../test/browser/workbenchTestServices.js';
-import { BeforeAuxiliaryWindowUnloadEvent, IAuxiliaryWindow, IAuxiliaryWindowService } from '../../../auxiliaryWindow/browser/auxiliaryWindowService.js';
-import { bindEditorPartsToWindow } from '../../browser/editorPartWindowBinding.js';
+import { IAuxiliaryWindowService } from '../../../auxiliaryWindow/browser/auxiliaryWindowService.js';
 import { ILifecycleService } from '../../../lifecycle/common/lifecycle.js';
 import { GroupDirection, GroupsOrder, IContentPart, IEditorGroupsService, IEditorPart } from '../../common/editorGroupsService.js';
 
@@ -395,89 +394,5 @@ suite('Content Part', () => {
 		const keysOf = (part: IEditorPart) => Object.keys((contextKeyService.getContext(parts.getGroup(part.activeGroup.id)!.element) as Context).collectAllValues()).sort();
 
 		assert.deepStrictEqual(keysOf(part), keysOf(parts.mainPart));
-	});
-
-	suite('bindEditorPartsToWindow', () => {
-
-		function createWindow() {
-			const onBeforeUnload = disposables.add(new Emitter<BeforeAuxiliaryWindowUnloadEvent>());
-			const onUnload = disposables.add(new Emitter<void>());
-
-			return { onBeforeUnload, onUnload, window: { onBeforeUnload: onBeforeUnload.event, onUnload: onUnload.event } as unknown as IAuxiliaryWindow };
-		}
-
-		test('vetoes unload for editors that cannot move and closes parts on unload', async () => {
-			const parts = await createServices();
-			const { onBeforeUnload, onUnload, window } = createWindow();
-
-			const movable = parts.createEditorPart({ container: createContainer() });
-			const pinned = parts.createEditorPart({ container: createContainer() });
-			const input = createInput('/content/pinned.txt');
-			input.canMove = () => 'cannot move';
-			await movable.activeGroup.openEditor(createInput('/content/free.txt'));
-			await pinned.activeGroup.openEditor(input);
-
-			disposables.add(bindEditorPartsToWindow(window, [movable, pinned], parts));
-
-			const veto = () => {
-				const vetoes: string[] = [];
-				onBeforeUnload.fire({ veto: (reason: string | true) => { if (typeof reason === 'string') { vetoes.push(reason); } } } as never);
-				return vetoes;
-			};
-
-			const vetoed = veto();
-			input.canMove = () => true;
-			const allowed = veto();
-			onUnload.fire();
-
-			assert.deepStrictEqual({
-				vetoed,
-				allowed,
-				movableListed: parts.parts.includes(movable as never),
-				pinnedListed: parts.parts.includes(pinned as never)
-			}, { vetoed: ['cannot move'], allowed: [], movableListed: false, pinnedListed: false });
-		});
-
-		test('does not veto unload for editors that close with the window, such as the chats of a chat window', async () => {
-			const parts = await createServices();
-			const { onBeforeUnload, onUnload, window } = createWindow();
-
-			const part = parts.createEditorPart({ container: createContainer() });
-			const chat = createInput('/content/chat.txt');
-			chat.canMove = () => 'chat cannot move';
-			const pinned = createInput('/content/pinned.txt');
-			pinned.canMove = () => 'cannot move';
-			await part.activeGroup.openEditor(chat, { pinned: true });
-			await part.activeGroup.openEditor(pinned, { pinned: true });
-
-			disposables.add(bindEditorPartsToWindow(window, [part], parts, editor => editor === chat));
-
-			const vetoes: string[] = [];
-			const fire = () => onBeforeUnload.fire({ veto: (reason: string | true) => { if (typeof reason === 'string') { vetoes.push(reason); } } } as never);
-			fire();
-			pinned.canMove = () => true;
-			fire();
-			onUnload.fire();
-
-			assert.deepStrictEqual(vetoes, ['cannot move']);
-		});
-
-		test('a part whose editors cannot move back is still closed and released when its window unloads', async () => {
-			const parts = await createServices();
-			const { onUnload, window } = createWindow();
-
-			const part = parts.createEditorPart({ container: createContainer() });
-			const input = createInput('/content/stuck.txt');
-			input.setDirty();
-			input.canMove = () => 'cannot move';
-			await part.activeGroup.openEditor(input);
-			const groupIds = part.groups.map(group => group.id);
-			const refused = part.close(); // what the unload tries first
-
-			disposables.add(bindEditorPartsToWindow(window, [part], parts));
-			onUnload.fire();
-
-			assert.deepStrictEqual({ refused, listed: parts.parts.includes(part as never), groupsLeft: parts.groups.filter(group => groupIds.includes(group.id)).length }, { refused: false, listed: false, groupsLeft: 0 });
-		});
 	});
 });

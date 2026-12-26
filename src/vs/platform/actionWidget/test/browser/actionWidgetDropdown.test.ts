@@ -17,8 +17,7 @@ import { IAnchor } from '../../../../base/browser/ui/contextview/contextview.js'
 import { IActionListCloseAnimation, IActionListDelegate, IActionListItem, IActionListOptions, IActionListUpdateOptions } from '../../browser/actionList.js';
 import { IActionWidgetService } from '../../browser/actionWidget.js';
 import { ACTION_WIDGET_DROPDOWN_MOTION_CLASS, ActionWidgetDropdown, actionWidgetDropdownCloseAnimation, IActionWidgetDropdownAction, withActionWidgetDropdownMotion } from '../../browser/actionWidgetDropdown.js';
-import { ActionWidgetDropdownActionViewItem } from '../../../actions/browser/actionWidgetDropdownActionViewItem.js';
-import { MockContextKeyService, MockKeybindingService } from '../../../keybinding/test/common/mockKeybindingService.js';
+import { MockKeybindingService } from '../../../keybinding/test/common/mockKeybindingService.js';
 import { NullTelemetryService } from '../../../telemetry/common/telemetryUtils.js';
 
 interface ICapturedAction {
@@ -73,12 +72,6 @@ class TestActionWidgetService extends mock<IActionWidgetService>() {
 				role: accessibilityProvider?.getRole?.(item),
 			}] : [];
 		});
-	}
-}
-
-class TestActionWidgetDropdownActionViewItem extends ActionWidgetDropdownActionViewItem {
-	refreshTooltip(): void {
-		this.updateTooltip();
 	}
 }
 
@@ -277,39 +270,5 @@ suite('ActionWidgetDropdown', () => {
 			{ first: firstHeaderText, second: secondHeaderText },
 			{ first: 'Initial', second: 'Updated' }
 		);
-	});
-
-	test('preserves expanded state when refreshing the action view item tooltip', () => {
-		const action = toAction({ id: 'picker', label: 'Picker', tooltip: 'Initial tooltip', run: () => { } });
-		const actionViewItem = disposables.add(new TestActionWidgetDropdownActionViewItem(
-			action,
-			{ actions: [] },
-			new TestActionWidgetService(),
-			new MockKeybindingService(),
-			new MockContextKeyService(),
-			NullTelemetryService,
-		));
-		const container = mainWindow.document.createElement('div');
-		actionViewItem.render(container);
-		actionViewItem.show();
-		const label = container.querySelector<HTMLElement>('.action-label');
-		assert.ok(label);
-		const beforeRefresh = label.getAttribute('aria-expanded');
-		const ariaLabelBeforeRefresh = label.ariaLabel;
-
-		action.tooltip = 'Updated tooltip';
-		actionViewItem.refreshTooltip();
-
-		assert.deepStrictEqual({
-			beforeRefresh,
-			afterRefresh: label.getAttribute('aria-expanded'),
-			ariaLabelBeforeRefresh,
-			ariaLabelAfterRefresh: label.ariaLabel,
-		}, {
-			beforeRefresh: 'true',
-			afterRefresh: 'true',
-			ariaLabelBeforeRefresh: 'Initial tooltip - Picker',
-			ariaLabelAfterRefresh: 'Updated tooltip - Picker',
-		});
 	});
 });

@@ -78,10 +78,9 @@ impl Channel {
 				open.insert(path.clone(), db);
 			}
 			let db = open.get_mut(&path).unwrap();
-			run(db, command, &arg).map_err(|e| match e {
-				Error::Sql(e) => CallError::message(format!("Storage {}: {e}", path.display())),
-				Error::Call(e) => e,
-			})?
+			run(db, command, &arg)
+				.map_err(|e| CallError::message(format!("Storage {}: {e}", path.display())))?
+				.ok_or_else(|| CallError::message(format!("Call not found: {command}")))?
 		};
 		// Workspace storage is not broadcast: only one window ever writes it.
 		if !arg["workspace"].is_object() {
@@ -129,19 +128,9 @@ fn broadcast(db: &Path, skip: &str, update: &Json) {
 	LISTENERS.lock().unwrap().retain(|l| l.db != db || (!skip.is_empty() && l.ctx == skip) || l.tx.unbounded_send(event.clone()).is_ok());
 }
 
-enum Error {
-	Sql(rusqlite::Error),
-	Call(CallError),
-}
-
-impl From<rusqlite::Error> for Error {
-	fn from(e: rusqlite::Error) -> Self {
-		Error::Sql(e)
-	}
-}
-
-fn run(db: &mut Connection, command: &str, arg: &Json) -> Result<Value, Error> {
-	Ok(match command {
+/// `None`: not a storage command.
+fn run(db: &mut Connection, command: &str, arg: &Json) -> rusqlite::Result<Option<Value>> {
+	Ok(Some(match command {
 		"getItems" => {
 			let mut stmt = db.prepare("SELECT key, value FROM ItemTable")?;
 			let rows = stmt.query_map([], |row| Ok(json!([row.get::<_, String>(0)?, text(row.get_ref(1)?)])))?;
@@ -175,8 +164,8 @@ fn run(db: &mut Connection, command: &str, arg: &Json) -> Result<Value, Error> {
 			db.execute_batch("VACUUM")?;
 			Value::Undefined
 		}
-		_ => return Err(Error::Call(CallError::message(format!("Call not found: {command}")))),
-	})
+		_ => return Ok(None),
+	}))
 }
 
 fn get(db: &Connection, key: &str) -> rusqlite::Result<Option<String>> {
@@ -198,8 +187,8 @@ fn open_database(path: &Path, workspace: &Json) -> rusqlite::Result<Connection> 
 	if !folder.exists() {
 		let _ = std::fs::create_dir_all(folder);
 		let meta = match (&workspace["uri"], &workspace["configPath"]) {
-			(uri, _) if uri.is_object() => Some(json!({ "folder": uri_string(uri) })),
-			(_, config) if config.is_object() => Some(json!({ "workspace": uri_string(config) })),
+			(uri, _) if uri.is_object() => Some(json!({ "folder": super::uri_to_string(uri) })),
+			(_, config) if config.is_object() => Some(json!({ "workspace": super::uri_to_string(config) })),
 			_ => None,
 		};
 		if let Some(meta) = meta {
@@ -209,15 +198,6 @@ fn open_database(path: &Path, workspace: &Json) -> rusqlite::Result<Connection> 
 	let db = Connection::open(path)?;
 	db.execute_batch("PRAGMA user_version = 1; CREATE TABLE IF NOT EXISTS ItemTable (key TEXT UNIQUE ON CONFLICT REPLACE, value BLOB);")?;
 	Ok(db)
-}
-
-/// `URI#toString()` for a `file:` URI: `encodeURIComponentFast` keeps unreserved chars and `/`.
-/// shortcut: `file:` with an empty authority only (what local windows send); others need the full
-/// `_asFormatted` port.
-fn uri_string(uri: &Json) -> String {
-	const PATH: &percent_encoding::AsciiSet = &percent_encoding::NON_ALPHANUMERIC.remove(b'-').remove(b'.').remove(b'_').remove(b'~').remove(b'/');
-	let path = uri["path"].as_str().unwrap_or_default();
-	format!("{}://{}", uri["scheme"].as_str().unwrap_or("file"), percent_encoding::utf8_percent_encode(path, PATH))
 }
 
 impl ServerChannel for Channel {
@@ -274,6 +254,7 @@ mod tests {
 		assert_eq!(call("isUsed", json!({ "payload": dir.join("data/User/workspaceStorage").to_str() })), Value::Object(true.into()));
 		assert_eq!(call("isUsed", json!({ "payload": "/elsewhere" })), Value::Object(false.into()));
 		assert!(channel.handle("getItems", json!({ "workspace": { "id": "../x" } })).is_err());
+		assert!(matches!(channel.handle("nope", app), Err(CallError::Error(e)) if e.message == "Call not found: nope"));
 		std::fs::remove_dir_all(dir).unwrap();
 	}
 

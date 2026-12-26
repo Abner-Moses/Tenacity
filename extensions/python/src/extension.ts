@@ -3,10 +3,10 @@
  *  Licensed under the MIT License. See License.txt in the project root for license information.
  *--------------------------------------------------------------------------------------------*/
 import * as vscode from 'vscode';
-import { LanguageClient, LanguageClientOptions, ServerOptions } from 'vscode-languageclient/node';
+import { LanguageClient, LanguageClientOptions } from 'vscode-languageclient/node';
 import { runFile } from './runFile';
 import { registerDebug } from './debug';
-import { discoverInterpreters, findBinary } from './tools';
+import { findBinary, findInterpreters } from './tools';
 import { registerTesting } from './testing';
 
 const INTERPRETER_KEY = 'python.interpreter';
@@ -22,7 +22,24 @@ function currentInterpreter(context: vscode.ExtensionContext): string {
 	return context.workspaceState.get<string>(INTERPRETER_KEY) || config().get<string>('interpreter', '');
 }
 
-async function startServer(context: vscode.ExtensionContext, id: string, name: string, binary: string, settingPath: string, args: string[], interpreter?: string): Promise<LanguageClient | undefined> {
+/** What only ty needs to know: whether the folder is trusted, and the picked interpreter (through its `ty` settings section). */
+function tyOptions(interpreter: string): LanguageClientOptions {
+	return {
+		initializationOptions: { untrustedWorkspace: !vscode.workspace.isTrusted },
+		middleware: interpreter ? {
+			workspace: {
+				// `configuration.environment.python` selects the interpreter.
+				// Source: docs/reference/editor-settings.md and docs/python-version.md in github.com/astral-sh/ty.
+				configuration: async (params, token, next) => {
+					const result = await next(params, token);
+					return result instanceof Error ? result : params.items.map((item, i) => item.section === 'ty' ? { configuration: { environment: { python: interpreter } } } : result[i]);
+				}
+			}
+		} : undefined
+	};
+}
+
+async function startServer(context: vscode.ExtensionContext, id: string, name: string, binary: string, settingPath: string, args: string[], options?: LanguageClientOptions): Promise<LanguageClient | undefined> {
 	const command = findBinary(binary, settingPath, process.env.TENACITY_TOOLS_DIR, process.env.PATH);
 	if (!command) {
 		const key = `python.hideNotFound.${binary}`;
@@ -32,22 +49,10 @@ async function startServer(context: vscode.ExtensionContext, id: string, name: s
 		}
 		return undefined;
 	}
-	const serverOptions: ServerOptions = { command, args, options: { cwd: vscode.workspace.workspaceFolders?.[0]?.uri.fsPath } };
-	const clientOptions: LanguageClientOptions = {
-		initializationOptions: binary === 'ty' ? { untrustedWorkspace: !vscode.workspace.isTrusted } : undefined,
+	const client = new LanguageClient(id, name, { command, args, options: { cwd: vscode.workspace.workspaceFolders?.[0]?.uri.fsPath } }, {
 		documentSelector: [{ scheme: 'file', language: 'python' }, { scheme: 'untitled', language: 'python' }],
-		middleware: interpreter ? {
-			workspace: {
-				// ty reads its settings from workspace/configuration (section "ty"); `configuration.environment.python` selects the interpreter.
-				// Source: docs/reference/editor-settings.md and docs/python-version.md in github.com/astral-sh/ty.
-				configuration: async (params, token, next) => {
-					const result = await next(params, token);
-					return result instanceof Error ? result : params.items.map((item, i) => item.section === 'ty' ? { configuration: { environment: { python: interpreter } } } : result[i]);
-				}
-			}
-		} : undefined
-	};
-	const client = new LanguageClient(id, name, serverOptions, clientOptions);
+		...options
+	});
 	try {
 		await client.start();
 		return client;
@@ -76,7 +81,7 @@ async function startAll(context: vscode.ExtensionContext): Promise<void> {
 			started.push(await startServer(context, 'basedpyright', 'basedpyright', 'basedpyright-langserver', '', ['--stdio']));
 		}
 	} else {
-		started.push(await startServer(context, 'ty', 'ty', 'ty', cfg.get<string>('ty.path', ''), ['server'], currentInterpreter(context) || undefined));
+		started.push(await startServer(context, 'ty', 'ty', 'ty', cfg.get<string>('ty.path', ''), ['server'], tyOptions(currentInterpreter(context))));
 	}
 	clients = started.filter((c): c is LanguageClient => !!c);
 }
@@ -87,8 +92,11 @@ async function selectInterpreter(context: vscode.ExtensionContext): Promise<void
 		vscode.window.showWarningMessage('Python: Select Interpreter is disabled in a restricted workspace.');
 		return;
 	}
-	const found = await discoverInterpreters(vscode.workspace.workspaceFolders?.[0]?.uri.fsPath);
-	const picked = await vscode.window.showQuickPick(found.map(i => ({ label: i.label, description: i.path })), { placeHolder: 'Select a Python interpreter' });
+	const found: vscode.QuickPickItem[] = [];
+	for await (const i of findInterpreters(vscode.workspace.workspaceFolders?.[0]?.uri.fsPath)) {
+		found.push({ label: i.label, description: i.path });
+	}
+	const picked = await vscode.window.showQuickPick(found, { placeHolder: 'Select a Python interpreter' });
 	if (picked?.description) {
 		await context.workspaceState.update(INTERPRETER_KEY, picked.description);
 		await restart(context);
@@ -100,20 +108,21 @@ let pending: Promise<void> = Promise.resolve();
 const restart = (context: vscode.ExtensionContext) => pending = pending.then(() => startAll(context));
 
 export function activate(context: vscode.ExtensionContext): void {
+	const interpreter = () => currentInterpreter(context);
 	context.subscriptions.push(
 		vscode.commands.registerCommand('tenacity.python.selectInterpreter', () => selectInterpreter(context)),
-		vscode.commands.registerCommand('tenacity.python.runFile', () => runFile(currentInterpreter(context))),
+		vscode.commands.registerCommand('tenacity.python.runFile', () => runFile(interpreter())),
 		vscode.commands.registerCommand('tenacity.python.restartServers', () => restart(context)),
 		vscode.workspace.onDidChangeConfiguration(e => e.affectsConfiguration('tenacity.python') && restart(context)),
 		vscode.workspace.onDidGrantWorkspaceTrust(() => restart(context)),
 	);
-	registerDebug(context, () => currentInterpreter(context));
+	registerDebug(context, interpreter);
 	restart(context);
 	// pytest runs the workspace's code, so never in a restricted workspace
 	if (vscode.workspace.isTrusted) {
-		registerTesting(context, () => currentInterpreter(context));
+		registerTesting(context, interpreter);
 	} else {
-		const d = vscode.workspace.onDidGrantWorkspaceTrust(() => { d.dispose(); registerTesting(context, () => currentInterpreter(context)); });
+		const d = vscode.workspace.onDidGrantWorkspaceTrust(() => { d.dispose(); registerTesting(context, interpreter); });
 		context.subscriptions.push(d);
 	}
 }

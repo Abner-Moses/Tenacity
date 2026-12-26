@@ -89,11 +89,6 @@ export const UserTunnelSource = {
 	source: TunnelSource.User,
 	description: nls.localize('tunnel.source.user', "User Forwarded")
 };
-export const AutoTunnelSource = {
-	source: TunnelSource.Auto,
-	description: nls.localize('tunnel.source.auto', "Auto Forwarded")
-};
-
 export function mapHasAddress<T>(map: Map<string, T>, host: string, port: number): T | undefined {
 	const initialAddress = map.get(makeAddress(host, port));
 	if (initialAddress) {

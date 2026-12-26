@@ -51,7 +51,6 @@ import '../../../../browser/parts/editor/media/modalEditorPart.css';
 import '../../../../browser/parts/media/paneCompositePart.css';
 import '../../../../browser/parts/sidebar/media/sidebarpart.css';
 import '../../../../browser/parts/auxiliarybar/media/auxiliaryBarPart.css';
-import '../../../chat/browser/widget/media/chatViewWelcome.css';
 import '../../browser/media/sidebarColors.css';
 import '../../../../browser/parts/statusbar/media/statusbarpart.css';
 import '../../../../browser/parts/titlebar/media/menubarControl.css';
@@ -3304,7 +3303,7 @@ suite('ModernUIContribution', () => {
 		}), Array.from({ length: 2 }, () => ['rgb(238, 238, 238)', 'rgb(34, 34, 34)', 'rgb(238, 238, 238)', 'rgb(51, 51, 51)', 'rgb(221, 221, 221)']));
 	});
 
-	test('preserves inherited header colors and themes chat welcome titles in side bars', () => {
+	test('preserves inherited header colors in side bars', () => {
 		const root = appendElement(document.body, 'monaco-workbench modern-ui floating-panels');
 		root.style.cssText = [
 			'--vscode-foreground: #222222',
@@ -3322,19 +3321,14 @@ suite('ModernUIContribution', () => {
 			header.style.color = 'var(--vscode-sideBarSectionHeader-foreground)';
 			const icon = appendElement(header, 'icon');
 			icon.style.color = 'var(--vscode-sideBarSectionHeader-foreground, var(--vscode-foreground))';
-			const welcome = appendElement(appendElement(sidebar, 'chat-welcome-view'), 'chat-welcome-view-title');
-			return { title, header, icon, welcome };
+			return { title, header, icon };
 		});
-		const panel = appendElement(root, 'part panel');
-		const panelWelcome = appendElement(appendElement(panel, 'chat-welcome-view'), 'chat-welcome-view-title');
-		const read = () => surfaces.map(({ title, header, icon, welcome }) => ({
+		const read = () => surfaces.map(({ title, header, icon }) => ({
 			title: getWindow(title).getComputedStyle(title).color,
 			header: getWindow(header).getComputedStyle(header).color,
 			icon: getWindow(icon).getComputedStyle(icon).color,
-			welcome: getWindow(welcome).getComputedStyle(welcome).color,
 		}));
 		const floating = read();
-		const panelColor = getWindow(panelWelcome).getComputedStyle(panelWelcome).color;
 		root.style.setProperty('--vscode-sideBarSectionHeader-foreground', '#777777');
 		const explicitHeader = read();
 		root.style.removeProperty('--vscode-sideBarSectionHeader-foreground');
@@ -3355,15 +3349,14 @@ suite('ModernUIContribution', () => {
 		root.classList.remove('modern-ui');
 		const legacy = read();
 
-		const expected = (title: string, header: string, icon: string, welcome: string) => Array.from({ length: 2 }, () => ({ title, header, icon, welcome }));
-		assert.deepStrictEqual({ floating, panelColor, explicitHeader, explicitTitle, docked, unset, legacy }, {
-			floating: expected('rgb(68, 68, 68)', 'rgb(68, 68, 68)', 'rgb(34, 34, 34)', 'rgb(255, 255, 255)'),
-			panelColor: 'rgb(34, 34, 34)',
-			explicitHeader: expected('rgb(68, 68, 68)', 'rgb(119, 119, 119)', 'rgb(119, 119, 119)', 'rgb(255, 255, 255)'),
-			explicitTitle: expected('rgb(153, 153, 153)', 'rgb(85, 85, 85)', 'rgb(34, 34, 34)', 'rgb(255, 255, 255)'),
-			docked: expected('rgb(34, 34, 34)', 'rgb(34, 34, 34)', 'rgb(34, 34, 34)', 'rgb(255, 255, 255)'),
-			unset: expected('rgb(34, 34, 34)', 'rgb(34, 34, 34)', 'rgb(34, 34, 34)', 'rgb(34, 34, 34)'),
-			legacy: expected('rgb(34, 34, 34)', 'rgb(34, 34, 34)', 'rgb(34, 34, 34)', 'rgb(34, 34, 34)'),
+		const expected = (title: string, header: string, icon: string) => Array.from({ length: 2 }, () => ({ title, header, icon }));
+		assert.deepStrictEqual({ floating, explicitHeader, explicitTitle, docked, unset, legacy }, {
+			floating: expected('rgb(68, 68, 68)', 'rgb(68, 68, 68)', 'rgb(34, 34, 34)'),
+			explicitHeader: expected('rgb(68, 68, 68)', 'rgb(119, 119, 119)', 'rgb(119, 119, 119)'),
+			explicitTitle: expected('rgb(153, 153, 153)', 'rgb(85, 85, 85)', 'rgb(34, 34, 34)'),
+			docked: expected('rgb(34, 34, 34)', 'rgb(34, 34, 34)', 'rgb(34, 34, 34)'),
+			unset: expected('rgb(34, 34, 34)', 'rgb(34, 34, 34)', 'rgb(34, 34, 34)'),
+			legacy: expected('rgb(34, 34, 34)', 'rgb(34, 34, 34)', 'rgb(34, 34, 34)'),
 		});
 	});
 

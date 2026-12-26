@@ -4,7 +4,7 @@
  *--------------------------------------------------------------------------------------------*/
 
 import { DisposableStore, IDisposable } from '../../../base/common/lifecycle.js';
-import { DebugLocation, derivedOpts, IObservable, IReader, observableFromEvent, observableFromEventOpts } from '../../../base/common/observable.js';
+import { DebugLocation, derivedOpts, IObservable, IReader, observableFromEventOpts } from '../../../base/common/observable.js';
 import { IConfigurationService } from '../../configuration/common/configuration.js';
 import { ContextKeyValue, IContextKeyService, RawContextKey } from '../../contextkey/common/contextkey.js';
 
@@ -41,9 +41,4 @@ export function bindContextKey<T extends ContextKeyValue>(
 		return value;
 	}, debugLocation).recomputeInitiallyAndOnChange(store);
 	return store;
-}
-
-
-export function observableContextKey<T>(key: string, contextKeyService: IContextKeyService, debugLocation = DebugLocation.ofCaller()): IObservable<T | undefined> {
-	return observableFromEvent(undefined, contextKeyService.onDidChangeContext, () => contextKeyService.getContextKeyValue<T>(key), debugLocation);
 }

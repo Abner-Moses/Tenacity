@@ -419,16 +419,6 @@ export class MainThreadCommentController extends Disposable implements ICommentC
 		}
 	}
 
-	updateInput(input: string) {
-		const thread = this.activeEditingCommentThread;
-
-		if (thread && thread.input) {
-			const commentInput = thread.input;
-			commentInput.value = input;
-			thread.input = commentInput;
-		}
-	}
-
 	updateCommentingRanges(resourceHints?: languages.CommentingRangeResourceHint) {
 		this._commentService.updateCommentingRanges(this._uniqueId, resourceHints);
 	}

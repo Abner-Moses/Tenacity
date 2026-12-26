@@ -78,10 +78,6 @@ export function isRecentFolder(curr: IRecent): curr is IRecentFolder {
 	return curr.hasOwnProperty('folderUri');
 }
 
-export function isRecentFile(curr: IRecent): curr is IRecentFile {
-	return curr.hasOwnProperty('fileUri');
-}
-
 //#endregion
 
 //#region Workspace File Utilities
@@ -111,11 +107,6 @@ export interface IStoredWorkspace extends IBaseWorkspace {
 export interface IWorkspaceFolderCreationData {
 	readonly uri: URI;
 	readonly name?: string;
-}
-
-export interface IUntitledWorkspaceInfo {
-	readonly workspace: IWorkspaceIdentifier;
-	readonly remoteAuthority?: string;
 }
 
 export interface IEnterWorkspaceResult {

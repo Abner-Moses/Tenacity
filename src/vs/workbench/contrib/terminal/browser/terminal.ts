@@ -34,7 +34,6 @@ import type { IProgressState } from '@xterm/addon-progress';
 import type { IEditorOptions } from '../../../../platform/editor/common/editor.js';
 import type { TerminalEditorInput } from './terminalEditorInput.js';
 import type { MaybePromise } from '../../../../base/common/async.js';
-import type { IAction } from '../../../../base/common/actions.js';
 import { isNumber, type SingleOrMany } from '../../../../base/common/types.js';
 
 export const ITerminalService = createDecorator<ITerminalService>('terminalService');
@@ -100,63 +99,6 @@ export interface ITerminalInstanceService {
 
 	getRegisteredBackends(): IterableIterator<ITerminalBackend>;
 	didRegisterBackend(backend: ITerminalBackend): void;
-}
-
-/**
- * A lightweight command detection source for terminals connected via the Agent Host Protocol.
- * Provides a subset of {@link ICommandDetectionCapability} driven by AHP protocol actions
- * (`terminal/commandExecuted`, `terminal/commandFinished`) rather than local shell integration.
- */
-export interface IAhpTerminalCommandSource extends IDisposable {
-	readonly commands: readonly ITerminalCommand[];
-	readonly executingCommandObject: ITerminalCommand | undefined;
-	readonly onCommandExecuted: Event<ITerminalCommand>;
-	readonly onCommandFinished: Event<ITerminalCommand>;
-	getCommandById(id: string): ITerminalCommand | undefined;
-}
-
-/**
- * Service enabling communication between the chat tool implementation in terminal contrib and workbench contribs.
- * Acts as a communication mechanism for chat-related terminal features.
- */
-export interface IChatTerminalToolProgressPart {
-	readonly elementIndex: number;
-	readonly contentIndex: number;
-	readonly terminalToolSessionId: string | undefined;
-	/** Opens the complete output associated with this progress part, when available. */
-	readonly fullOutputAction?: IAction;
-	focusTerminal(): Promise<void>;
-	toggleOutputFromKeyboard(): Promise<void>;
-	toggleOutputFromAction(): Promise<void>;
-	continueInBackground(): void;
-	didRegisterOutputSource(terminalToolSessionId: string): void;
-	markContinuedInBackground(): void;
-	focusOutput(): void;
-	getCommandAndOutputAsText(): string | undefined;
-}
-
-/** Where the retained output of a {@link IChatTerminalOutputSource} sits in its stream. */
-export interface IChatTerminalOutputPosition {
-	/** Changes whenever the output is replaced rather than appended to. Sources never share one, so a renderer that switches sources starts over. */
-	readonly generation: number;
-	/** How many characters of the stream were dropped before the retained output. */
-	readonly start: number;
-}
-
-/** A read-only output stream rendered by chat without a workbench terminal instance. */
-export interface IChatTerminalOutputSource {
-	readonly onDidChange: Event<void>;
-	/** The retained output. Once the stream outgrows the retention limit, its oldest output is dropped. */
-	readonly output: string;
-	/** Lets a renderer that already shows earlier output write only what was appended since. */
-	readonly outputPosition: IChatTerminalOutputPosition;
-	/**
-	 * Whether the underlying command has finished. A command can exit without
-	 * reporting an {@link exitCode}, so completion must be read from here
-	 * rather than inferred from the code being present.
-	 */
-	readonly hasExited: boolean;
-	readonly exitCode: number | undefined;
 }
 
 /**

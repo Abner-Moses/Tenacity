@@ -12,18 +12,16 @@ const HINT_KEY = 'tenacity.clangd.hideInstallHint';
 const run = promisify(execFile);
 let client: LanguageClient | undefined;
 
-export async function activate(context: ExtensionContext): Promise<void> {
-	context.subscriptions.push(commands.registerCommand('cpp.restartServer', () => client?.restart()));
-	if (workspace.isTrusted) {
-		await start(context);
-	} else {
-		context.subscriptions.push(workspace.onDidGrantWorkspaceTrust(() => start(context)));
-	}
-}
+// start/stop run one at a time, so a restart during a start can't leave two clients.
+let queue: Promise<unknown> = Promise.resolve();
+const serial = (f: () => Promise<void>): Promise<void> => (queue = queue.then(f, f)) as Promise<void>;
 
 async function start(context: ExtensionContext): Promise<void> {
+	if (client || !workspace.isTrusted) {
+		return;
+	}
 	const config = workspace.getConfiguration('tenacity.clangd');
-	if (client || !config.get<boolean>('server.enable', true)) {
+	if (!config.get<boolean>('server.enable', true)) {
 		return;
 	}
 
@@ -42,10 +40,9 @@ async function start(context: ExtensionContext): Promise<void> {
 	if (!command) {
 		if (!context.globalState.get<boolean>(HINT_KEY)) {
 			const dontShow = "Don't show again";
-			const pick = await window.showInformationMessage('clangd was not found. Install Xcode command-line tools (`xcode-select --install`) or `brew install llvm`.', dontShow);
-			if (pick === dontShow) {
-				await context.globalState.update(HINT_KEY, true);
-			}
+			// not awaited: a restart has to work while the message is still open
+			window.showInformationMessage('clangd was not found. Install Xcode command-line tools (`xcode-select --install`) or `brew install llvm`.', dontShow)
+				.then(pick => pick && context.globalState.update(HINT_KEY, true));
 		}
 		return;
 	}
@@ -61,6 +58,20 @@ async function start(context: ExtensionContext): Promise<void> {
 	await client.start().catch(e => client?.outputChannel.appendLine(`Failed to start: ${e instanceof Error ? e.message : e}`));
 }
 
-export async function deactivate(): Promise<void> {
-	await client?.stop();
+async function stop(): Promise<void> {
+	const c = client;
+	client = undefined;
+	await c?.stop().catch(() => undefined); // stopping a client that failed to start rejects
+}
+
+export async function activate(context: ExtensionContext): Promise<void> {
+	context.subscriptions.push(
+		commands.registerCommand('cpp.restartServer', () => serial(async () => { await stop(); await start(context); })),
+		workspace.onDidGrantWorkspaceTrust(() => serial(() => start(context))),
+	);
+	await serial(() => start(context));
+}
+
+export function deactivate(): Promise<void> {
+	return serial(stop);
 }

@@ -4,7 +4,7 @@
  *--------------------------------------------------------------------------------------------*/
 
 import * as performance from './vs/base/common/performance.js';
-import { removeGlobalNodeJsModuleLookupPaths, devInjectNodeModuleLookupPath } from './bootstrap-node.js';
+import { removeGlobalNodeJsModuleLookupPaths } from './bootstrap-node.js';
 import { bootstrapESM } from './bootstrap-esm.js';
 import { installTenacityParentPort } from './vs/base/parts/ipc/node/ipc.tenacityPort.js';
 import { enableNodeCompileCache, getNodeCompileCacheKindForUtilityProcess } from './vs/base/node/nodeCompileCache.js';
@@ -191,32 +191,10 @@ function terminateWhenParentTerminates(): void {
 	}
 }
 
-function configureCrashReporter(): void {
-	const crashReporterProcessType = process.env['VSCODE_CRASH_REPORTER_PROCESS_TYPE'];
-	if (crashReporterProcessType) {
-		try {
-			//@ts-expect-error
-			if (process['crashReporter'] && typeof process['crashReporter'].addExtraParameter === 'function' /* Electron only */) {
-				//@ts-expect-error
-				process['crashReporter'].addExtraParameter('processType', crashReporterProcessType);
-			}
-		} catch (error) {
-			console.error(error);
-		}
-	}
-}
-
 //#endregion
 
-// Crash reporter
-configureCrashReporter();
-
-// Remove global paths from the node module lookup (node.js only)
+// Remove global paths from the node module lookup
 removeGlobalNodeJsModuleLookupPaths();
-
-if (process.env['VSCODE_DEV_INJECT_NODE_MODULE_LOOKUP_PATH']) {
-	devInjectNodeModuleLookupPath(process.env['VSCODE_DEV_INJECT_NODE_MODULE_LOOKUP_PATH']);
-}
 
 // Configure: pipe logging to parent process
 if (!!process.send && process.env['VSCODE_PIPE_LOGGING'] === 'true') {

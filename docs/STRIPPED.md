@@ -149,3 +149,7 @@ then fix `pnpm run typecheck-client` errors by deleting the dependent code.
   agents-window settings/profile, `policyFile` (511c62cb, 1b00cc5e; a kept GraphQL test restored in 4e6452b3);
   sessions-window mode (e8eea203) and its dead `when` clauses. Gates: typecheck 0, layers OK, compile OK,
   test-node 10,371 passing + 14 known failures, cargo test 26 passed.
+- 2026-12-26, simplify round (`git log --grep=simplify`): files nothing loads (web workbench, browser-only extension
+  services, part grid, component leftovers), telemetry-only contributions, chat, agent and voice leftovers in kept
+  features, the private marketplace, the Electron archive (`node_modules.asar`) paths, and the web, server, Windows and
+  Linux packaging.

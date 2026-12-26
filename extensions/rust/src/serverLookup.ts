@@ -5,14 +5,6 @@
 import * as fs from 'node:fs';
 import * as path from 'node:path';
 
-export interface LookupEnv {
-	readonly home: string;
-	readonly pathEnv: string;
-	/** `rustup which rust-analyzer`: the path, undefined if rustup says it is not installed, null if rustup is missing. */
-	rustupWhich(): Promise<string | undefined | null>;
-	isExecutable(file: string): boolean;
-}
-
 export function isExecutable(file: string): boolean {
 	try {
 		fs.accessSync(file, fs.constants.X_OK);
@@ -23,19 +15,18 @@ export function isExecutable(file: string): boolean {
 }
 
 /**
- * Setting, then `rustup which`, then ~/.cargo/bin, then PATH. Returns undefined if none is executable.
+ * Setting, then rustup, then ~/.cargo/bin, then PATH. Returns undefined if none is executable.
+ * `rustupWhich` answers with the path, undefined if the component is not installed, or null if there is no rustup.
  * ~/.cargo/bin/rust-analyzer is a rustup proxy that exists even when the component is not installed,
- * so when rustup is present and says "not installed" that proxy is skipped.
+ * so when rustup says "not installed" that proxy is skipped.
  */
-export async function findServer(setting: string, env: LookupEnv): Promise<string | undefined> {
+export async function findServer(setting: string, home: string, pathEnv: string, rustupWhich: () => Promise<string | undefined | null>, check = isExecutable): Promise<string | undefined> {
 	if (setting) {
-		return env.isExecutable(setting) ? setting : undefined;
+		return check(setting) ? setting : undefined;
 	}
-	const viaRustup = await env.rustupWhich();
-	if (viaRustup && env.isExecutable(viaRustup)) {
-		return viaRustup;
-	}
-	const proxy = path.join(env.home, '.cargo', 'bin', 'rust-analyzer');
-	const candidates = [proxy, ...env.pathEnv.split(path.delimiter).filter(Boolean).map(dir => path.join(dir, 'rust-analyzer'))];
-	return candidates.find(c => !(viaRustup === undefined && c === proxy) && env.isExecutable(c));
+	const proxy = path.join(home, '.cargo', 'bin', 'rust-analyzer');
+	const onPath = pathEnv.split(path.delimiter).filter(Boolean).map(dir => path.join(dir, 'rust-analyzer'));
+	const viaRustup = await rustupWhich();
+	const candidates = viaRustup === undefined ? onPath.filter(c => c !== proxy) : [...(viaRustup ? [viaRustup] : []), proxy, ...onPath];
+	return candidates.find(check);
 }

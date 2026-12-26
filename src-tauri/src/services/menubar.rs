@@ -9,9 +9,9 @@ use std::sync::Arc;
 
 use futures::future::{BoxFuture, FutureExt, ready};
 use serde_json::Value as Json;
-use tauri::menu::{CheckMenuItemBuilder, Menu, MenuItemBuilder, PredefinedMenuItem, Submenu};
+use tauri::menu::{CheckMenuItem, Menu, MenuItem, MenuItemBuilder, PredefinedMenuItem, Submenu};
 use tauri::{AppHandle, Manager, Wry};
-use vscode_ipc::{CallError, EventStream, ServerChannel, Value};
+use vscode_ipc::{CallError, ServerChannel, Value};
 
 /// Prefix of our menu item ids, so clicks on predefined items (About, Quit, ...) are ignored.
 const ID_PREFIX: &str = "cmd:";
@@ -45,7 +45,7 @@ fn menu_id(command: &str, keybinding: Option<&str>) -> String {
 	}
 }
 
-/// Shared state: the app (the window's event channel lives in `ipc::Windows`).
+/// Shared state: the app (the window's event channel lives in `windows::Windows`).
 pub struct Menubar {
 	app: AppHandle,
 }
@@ -64,7 +64,7 @@ impl Menubar {
 			self.app.exit(0);
 			return;
 		}
-		let Some(label) = self.app.state::<crate::ipc::Windows>().focused() else {
+		let Some(label) = self.app.state::<crate::windows::Windows>().focused() else {
 			// The app outlives its last window (macOS). Like upstream, only a short list acts with no window:
 			// new window / new untitled file open an empty window, Open Recent opens the entry in one.
 			// shortcut: Open Recent files (`file:`) open an empty window without the file, and Open Folder/Workspace
@@ -74,25 +74,25 @@ impl Menubar {
 				return;
 			}
 			let folder = id.strip_prefix(OPEN_PREFIX).map(Into::into);
-			if let Err(e) = crate::open_window(&self.app, folder) {
+			if let Err(e) = crate::windows::open_window(&self.app, folder) {
 				eprintln!("Tenacity: cannot open a window: {e}");
 			}
 			return;
 		};
 		// Upstream main opens recent entries itself: the window that has it open, else the focused window.
 		if let Some(path) = id.strip_prefix(OPEN_PREFIX) {
-			if let Err(e) = self.app.state::<Arc<crate::services::native_host::NativeHost>>().open_in(&label, path.into(), true) {
+			if let Err(e) = super::native_host::open::open_in(&self.app, &label, path.into(), true) {
 				eprintln!("Tenacity: cannot open recent: {e}");
 			}
 			return;
 		}
 		if let Some(path) = id.strip_prefix(FILE_PREFIX) {
-			let files = [serde_json::json!({ "fileUri": crate::window_config::file_uri(std::path::Path::new(path)) })];
-			self.app.state::<crate::ipc::Windows>().send_focused(&serde_json::json!({ "channel": "vscode:openFiles", "args": [{ "filesToOpenOrCreate": files }] }));
+			let event = super::native_host::open::open_files_event(&[path.into()]);
+			self.app.state::<crate::windows::Windows>().send_focused(&event);
 			return;
 		}
 		let Some(event) = click_event(id) else { return };
-		self.app.state::<crate::ipc::Windows>().send_focused(&event);
+		self.app.state::<crate::windows::Windows>().send_focused(&event);
 	}
 
 	fn update(&self, data: Json) {
@@ -162,7 +162,7 @@ fn fill(app: &AppHandle, submenu: &Submenu<Wry>, items: &[Json], keybindings: &J
 			submenu.append(&PredefinedMenuItem::separator(app)?)?;
 			continue;
 		}
-		let label = strip_mnemonic(item["label"].as_str().unwrap_or_default());
+		let label = super::strip_mnemonics(item["label"].as_str().unwrap_or_default());
 		if let Some(children) = item["submenu"]["items"].as_array() {
 			let child = Submenu::new(app, label, true)?;
 			fill(app, &child, children, keybindings)?;
@@ -188,53 +188,21 @@ fn fill(app: &AppHandle, submenu: &Submenu<Wry>, items: &[Json], keybindings: &J
 				let enabled = item["enabled"].as_bool().unwrap_or(true);
 				let key = &keybindings[id];
 				let accelerator = if key["isNative"].as_bool().unwrap_or(true) { key["userSettingsLabel"].as_str().and_then(accelerator) } else { None };
-				let checked = item["checked"].as_bool();
 				// A key tauri cannot parse fails the build: retry without the shortcut.
-				let build = |accelerator: &Option<String>| -> tauri::Result<()> {
-					let menu_id = menu_id(id, accelerator.as_ref().and(key["userSettingsLabel"].as_str()));
-					if let Some(checked) = checked {
-						let mut b = CheckMenuItemBuilder::with_id(&menu_id, &label).enabled(enabled).checked(checked);
-						if let Some(a) = accelerator {
-							b = b.accelerator(a);
-						}
-						submenu.append(&b.build(app)?)
-					} else {
-						let mut b = MenuItemBuilder::with_id(&menu_id, &label).enabled(enabled);
-						if let Some(a) = accelerator {
-							b = b.accelerator(a);
-						}
-						submenu.append(&b.build(app)?)
+				let build = |accelerator: Option<&str>| {
+					let menu_id = menu_id(id, accelerator.and(key["userSettingsLabel"].as_str()));
+					match item["checked"].as_bool() {
+						Some(checked) => submenu.append(&CheckMenuItem::with_id(app, menu_id, &label, enabled, checked, accelerator)?),
+						None => submenu.append(&MenuItem::with_id(app, menu_id, &label, enabled, accelerator)?),
 					}
 				};
-				if build(&accelerator).is_err() {
-					build(&None)?;
+				if build(accelerator.as_deref()).is_err() {
+					build(None)?;
 				}
 			}
 		}
 	}
 	Ok(())
-}
-
-/// `mnemonicLabel` on macOS: drops `(&&x)` and `&&`.
-fn strip_mnemonic(label: &str) -> String {
-	let mut out = String::new();
-	let mut rest = label;
-	while let Some(c) = rest.chars().next() {
-		if let Some(after) = rest.strip_prefix("(&&") {
-			let mut it = after.chars();
-			if let (Some(_), Some(')')) = (it.next(), it.next()) {
-				rest = it.as_str();
-				continue;
-			}
-		}
-		if let Some(after) = rest.strip_prefix("&&") {
-			rest = after;
-			continue;
-		}
-		out.push(c);
-		rest = &rest[c.len_utf8()..];
-	}
-	out
 }
 
 /// `userSettingsLabel` (`shift+cmd+p`) → a Tauri accelerator string, or None for a chord.
@@ -280,22 +248,11 @@ impl ServerChannel for Channel {
 		};
 		ready(result).boxed()
 	}
-
-	fn listen(&self, _ctx: &str, event: &str, _arg: Value) -> Result<EventStream, CallError> {
-		Err(CallError::message(format!("Event not found: {event}")))
-	}
 }
 
 #[cfg(test)]
 mod tests {
 	use super::*;
-
-	#[test]
-	fn mnemonics() {
-		assert_eq!(strip_mnemonic("&&File"), "File");
-		assert_eq!(strip_mnemonic("Открыть (&&O)"), "Открыть ");
-		assert_eq!(strip_mnemonic("a & b"), "a & b");
-	}
 
 	#[test]
 	fn click_ids() {

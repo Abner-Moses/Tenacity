@@ -20,11 +20,11 @@ use std::sync::{Arc, Mutex};
 use futures::channel::mpsc::{UnboundedSender, unbounded};
 use futures::future::{BoxFuture, FutureExt};
 use futures::stream::StreamExt;
-use percent_encoding::{AsciiSet, NON_ALPHANUMERIC, percent_decode_str, utf8_percent_encode};
+use percent_encoding::percent_decode_str;
 use serde_json::{Value as Json, json};
 use vscode_ipc::{CallError, EventStream, ServerChannel, Value};
 
-use super::storage;
+use super::{storage, uri_to_string};
 
 const KEY: &str = "history.recentlyOpenedPathsList";
 const MAX_TOTAL_RECENT_ENTRIES: usize = 500;
@@ -111,12 +111,7 @@ impl ServerChannel for Channel {
 	fn call(&self, _ctx: &str, command: &str, arg: Value) -> BoxFuture<'static, Result<Value, CallError>> {
 		// shortcut: each call is its own spawn_blocking and the Mutex is not FIFO, so un-awaited calls (add then remove) may apply out of order; use one worker queue if the workbench ever relies on it.
 		let (inner, command) = (self.0.clone(), command.to_owned());
-		async move {
-			tauri::async_runtime::spawn_blocking(move || inner.handle(&command, arg.into_json()).map(Value::from_json))
-				.await
-				.map_err(|e| CallError::message(e.to_string()))?
-		}
-		.boxed()
+		super::blocking(move || inner.handle(&command, arg.into_json()).map(Value::from_json)).boxed()
 	}
 
 	fn listen(&self, _ctx: &str, event: &str, _arg: Value) -> Result<EventStream, CallError> {
@@ -147,31 +142,21 @@ fn key(uri: &str) -> String {
 	uri.to_lowercase()
 }
 
-fn add(existing: Vec<Json>, incoming: Vec<Json>, untitled_home: &Path) -> Vec<Json> {
-	// Entries to add, minus duplicates, untitled workspaces and git's common scratch files.
-	let mut fresh: Vec<Json> = vec![];
-	for e in incoming {
-		let seen = |same: &dyn Fn(&Json) -> bool| fresh.iter().any(same);
-		let keep = if e.get("workspace").is_some() {
-			let config = parse_uri(&location(&e));
-			let untitled = Path::new(config["path"].as_str().unwrap_or_default()).starts_with(untitled_home);
-			!untitled && !seen(&|o| o["workspace"]["id"] == e["workspace"]["id"])
-		} else if e.get("folderUri").is_some() {
-			!seen(&|o| o.get("folderUri").is_some() && key(&location(o)) == key(&location(&e)))
-		} else {
-			let uri = parse_uri(&location(&e));
-			let name = uri["path"].as_str().unwrap_or_default().rsplit('/').next().unwrap_or_default().to_owned();
-			let filtered = uri["scheme"] == "file" && COMMON_FILES_FILTER.contains(&name.as_str());
-			!filtered && !seen(&|o| o.get("fileUri").is_some() && key(&location(o)) == key(&location(&e)))
-		};
-		if keep {
-			fresh.push(e);
-		}
+/// Untitled workspaces and git's scratch files are never remembered.
+fn wanted(e: &Json, untitled_home: &Path) -> bool {
+	let uri = parse_uri(&location(e));
+	let path = Path::new(uri["path"].as_str().unwrap_or_default());
+	if e.get("workspace").is_some() {
+		return !path.starts_with(untitled_home);
 	}
+	let scratch = uri["scheme"] == "file" && COMMON_FILES_FILTER.iter().any(|name| path.ends_with(name));
+	e.get("folderUri").is_some() || !scratch
+}
 
-	// Merge: new entries first, then stored ones not already present; a stored label fills a missing one.
+fn add(existing: Vec<Json>, incoming: Vec<Json>, untitled_home: &Path) -> Vec<Json> {
+	// New entries first, then stored ones. Of duplicates the first stays; a later label fills a missing one.
 	let (mut workspaces, mut files) = (vec![], vec![]);
-	for e in fresh.into_iter().chain(existing) {
+	for e in incoming.into_iter().filter(|e| wanted(e, untitled_home)).chain(existing) {
 		let list: &mut Vec<Json> = if is_workspace_entry(&e) { &mut workspaces } else { &mut files };
 		match list.iter_mut().find(|o| key(&location(o)) == key(&location(&e))) {
 			Some(o) => {
@@ -237,30 +222,8 @@ fn to_wire(entries: &[Json]) -> Json {
 	json!({ "workspaces": workspaces, "files": files })
 }
 
-// shortcut: minimal `URI#toString` / `URI.parse` (no Windows drive letters, no `%` edge cases beyond
-// percent-coding); upgrade with Windows or remote support.
-const COMPONENT: &AsciiSet = &NON_ALPHANUMERIC.remove(b'-').remove(b'.').remove(b'_').remove(b'~');
-const PATH: &AsciiSet = &COMPONENT.remove(b'/');
-const AUTHORITY: &AsciiSet = &COMPONENT.remove(b'@').remove(b':');
-
-fn uri_to_string(u: &Json) -> String {
-	let scheme = u["scheme"].as_str().unwrap_or("file");
-	let authority = u["authority"].as_str().unwrap_or_default();
-	let enc = |s: &str, set: &'static AsciiSet| utf8_percent_encode(s, set).to_string();
-	let mut s = format!("{scheme}:");
-	if !authority.is_empty() || scheme == "file" {
-		s += &format!("//{}", enc(authority, AUTHORITY));
-	}
-	s += &enc(u["path"].as_str().unwrap_or_default(), PATH);
-	if let Some(q) = u["query"].as_str().filter(|q| !q.is_empty()) {
-		s += &format!("?{}", enc(q, COMPONENT));
-	}
-	if let Some(f) = u["fragment"].as_str().filter(|f| !f.is_empty()) {
-		s += &format!("#{}", enc(f, COMPONENT));
-	}
-	s
-}
-
+// shortcut: minimal `URI.parse` (no Windows drive letters, no `%` edge cases beyond percent-coding);
+// upgrade with Windows or remote support.
 fn parse_uri(s: &str) -> Json {
 	let dec = |s: &str| percent_decode_str(s).decode_utf8_lossy().into_owned();
 	let (rest, fragment) = s.split_once('#').unwrap_or((s, ""));

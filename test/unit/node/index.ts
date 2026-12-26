@@ -41,7 +41,6 @@ const { getWorkerCount, getWorkerCountForFiles, removeArgument, runInWorkers, wr
 
 interface IArgs extends minimist.ParsedArgs {
 	build: boolean;
-	coverage: boolean;
 	help: boolean;
 	run?: string | string[];
 	runList?: string;
@@ -55,15 +54,14 @@ interface IArgs extends minimist.ParsedArgs {
 }
 
 const args = minimist<IArgs>(process.argv.slice(2), {
-	boolean: ['build', 'coverage', 'help'],
-	string: ['run', 'runList', 'grep', 'coveragePath', 'coverageFormats', 'timeout', 'rerun-failed-files', 'workers', 'worker', 'workerDir'],
+	boolean: ['build', 'help'],
+	string: ['run', 'runList', 'grep', 'timeout', 'rerun-failed-files', 'workers', 'worker', 'workerDir'],
 	alias: {
 		h: 'help',
 		t: 'timeout'
 	},
 	default: {
 		build: false,
-		coverage: false,
 		help: false
 	}
 });
@@ -76,10 +74,9 @@ Options:
 --run <file>     Run a single file
 --runList <file> Only run the tests whose files are listed in <file>, one per line
 --grep <pattern> Only run tests matching <pattern>
---coverage       Generate a coverage report
 --timeout <ms>   Test timeout (default: 5000 locally, 30000 in CI; alias: -t)
 --rerun-failed-files <count>  Rerun failed tests (suites for failed hooks) in a fresh process up to <count> more times; use whole files for many failures
---workers <n>    Run all test files, or those of --runList, in <n> parallel processes, at most one per CPU and per 2 GB of memory; with --runList, one per 75 test files that run, but at least 2 and at most one per file; ignored with --run, --runGlob, --grep or --coverage; reruns use one process
+--workers <n>    Run all test files, or those of --runList, in <n> parallel processes, at most one per CPU and per 2 GB of memory; with --runList, one per 75 test files that run, but at least 2 and at most one per file; ignored with --run, --runGlob or --grep; reruns use one process
 --help           Show help`);
 	process.exit(0);
 }
@@ -180,7 +177,6 @@ function main() {
 
 	// Test file operations that are common across platforms. Used for test infra, namely snapshot tests
 	Object.assign(globalThis, {
-		// __analyzeSnapshotInTests: takeSnapshotAndCountClasses,
 		__readFileInTests: (path: string) => fs.promises.readFile(path, 'utf-8'),
 		__writeFileInTests: (path: string, contents: string) => fs.promises.writeFile(path, contents),
 		__readDirInTests: (path: string) => fs.promises.readdir(path),
@@ -443,7 +439,7 @@ interface IRerunRecord {
  * @param result the result of the first attempt, which failed
  */
 function rerunFailedTests(result: IAttemptResult): number {
-	const maxReruns = args.coverage ? 0 : Math.max(0, Number(args['rerun-failed-files']) || 0);
+	const maxReruns = Math.max(0, Number(args['rerun-failed-files']) || 0);
 
 	/** every failure that was a rerun target, by key */
 	const records = new Map<string, IRerunRecord>();
@@ -687,10 +683,10 @@ try {
 	console.error((error as Error).message);
 	process.exit(1);
 }
-const workersApply = workerCount > 1 && !args.run && !args.runGlob && !args.grep && !args.coverage;
+const workersApply = workerCount > 1 && !args.run && !args.runGlob && !args.grep;
 if (!workersApply) {
 	if (workerCount > 1) {
-		console.log('Running in a single process, because --workers only applies when all test files or those of --runList run, without --run, --runGlob, --grep or --coverage');
+		console.log('Running in a single process, because --workers only applies when all test files or those of --runList run, without --run, --runGlob or --grep');
 	}
 	main();
 } else if (!runList) {

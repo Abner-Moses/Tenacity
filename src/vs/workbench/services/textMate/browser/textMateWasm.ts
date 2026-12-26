@@ -5,7 +5,7 @@
 
 import type * as vscodeTextmate from 'vscode-textmate';
 import { importAMDNodeModule, resolveAmdNodeModulePath } from '../../../../amdX.js';
-import { FileAccess, nodeModulesAsarUnpackedPath, nodeModulesPath } from '../../../../base/common/network.js';
+import { FileAccess, nodeModulesPath } from '../../../../base/common/network.js';
 import { isWeb } from '../../../../base/common/platform.js';
 import { parse as parsePList } from '../../themes/common/plistParser.js';
 
@@ -15,13 +15,12 @@ const textMateWasmPath = 'release/wasm/vscode-textmate.wasm';
 
 /**
  * The URI of the `.wasm` of `vscode-textmate/wasm`, the WebAssembly build of vscode-textmate.
- * Like `onig.wasm`, it is unpacked from the ASAR archive of built desktop products.
  */
-export function getTextMateWasmUri(isBuilt: boolean): string {
+export function getTextMateWasmUri(): string {
 	if (isWeb) {
 		return resolveAmdNodeModulePath('vscode-textmate', textMateWasmPath);
 	}
-	return FileAccess.asBrowserUri(`${isBuilt ? nodeModulesAsarUnpackedPath : nodeModulesPath}/vscode-textmate/${textMateWasmPath}`).toString(true);
+	return FileAccess.asBrowserUri(`${nodeModulesPath}/vscode-textmate/${textMateWasmPath}`).toString(true);
 }
 
 /**
@@ -62,9 +61,9 @@ let rendererTextMateWasm: Promise<VSCodeTextmate> | undefined;
  * The WebAssembly build of this window. Grammars and states of one instance can't be used with another,
  * so the tokenization support and the background tokenizers of the window share this one.
  */
-export function getTextMateWasm(isBuilt: boolean): Promise<VSCodeTextmate> {
+export function getTextMateWasm(): Promise<VSCodeTextmate> {
 	if (!rendererTextMateWasm) {
-		rendererTextMateWasm = loadTextMateWasm(getTextMateWasmUri(isBuilt));
+		rendererTextMateWasm = loadTextMateWasm(getTextMateWasmUri());
 		rendererTextMateWasm.catch(() => {
 			rendererTextMateWasm = undefined;
 		});

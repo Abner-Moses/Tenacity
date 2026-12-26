@@ -10,7 +10,7 @@ Rust. The design is deliberately small: two Rust language servers plus one thin 
 | syntax highlighting, brackets, comments | `extensions/python` (grammar + language config) | |
 | lint, format, organize imports, quick fixes | **Ruff** (`ruff server`, Rust, Astral) | LSP over stdio |
 | types, completion, hover, go-to-definition, references, rename, signature help | **ty** (`ty server`, Rust, Astral) | LSP over stdio. Fallback setting: `tenacity.python.typeServer: "basedpyright"` (Node) if ty can't cover a feature |
-| interpreter / venv selection | `extensions/python` | discovers `.venv`, `venv`, any other venv folder in the project root, uv (`uv python find`), conda, pyenv, Homebrew, `/usr/bin/python3` |
+| interpreter / venv selection | `extensions/python` | discovers `.venv`, `venv`, any other venv folder in the project root, uv (`uv python find`; when nothing is picked, asked only if there is no venv), Homebrew, `/usr/bin/python3` |
 | run file | `src/runFile.ts` | "Run Python File" in the integrated terminal, with the venv activated |
 | debugging | **debugpy** (`python -m debugpy.adapter`) | DAP. Offers `uv pip install debugpy` / `pip install debugpy` if it's missing |
 | tests | `src/testing.ts`, `src/pytest.ts` (Testing API) | pytest: `--collect-only -q` for discovery, JUnit XML for results |

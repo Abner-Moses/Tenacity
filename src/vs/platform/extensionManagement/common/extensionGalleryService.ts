@@ -242,7 +242,6 @@ type ExtensionsCriteria = {
 	readonly compatible: boolean;
 	readonly includePreRelease: boolean | (IExtensionIdentifier & { includePreRelease: boolean })[];
 	readonly versions?: (IExtensionIdentifier & { version: string })[];
-	readonly includeBlockedVersions?: boolean;
 	readonly isQueryForReleaseVersionFromPreReleaseVersion?: boolean;
 };
 
@@ -257,7 +256,6 @@ type ExtensionVersionCriteria = {
 	readonly targetPlatform: TargetPlatform;
 	readonly compatible: boolean;
 	readonly version: VersionKind | string;
-	readonly includeBlockedVersions?: boolean;
 };
 
 class Query {
@@ -301,10 +299,6 @@ class Query {
 
 	withFlags(...flags: Flag[]): Query {
 		return new Query({ ...this.state, flags: distinct(flags) });
-	}
-
-	withAssetTypes(...assetTypes: string[]): Query {
-		return new Query({ ...this.state, assetTypes });
 	}
 
 	withSource(source: string): Query {
@@ -827,7 +821,6 @@ export abstract class AbstractExtensionGalleryService implements IExtensionGalle
 				versions,
 				compatible: !!options.compatible,
 				productVersion: options.productVersion ?? { version: this.productService.version, date: this.productService.date },
-				includeBlockedVersions: options.includeBlockedVersions,
 				isQueryForReleaseVersionFromPreReleaseVersion
 			},
 			extensionGalleryManifest,
@@ -1318,8 +1311,7 @@ export abstract class AbstractExtensionGalleryService implements IExtensionGalle
 						targetPlatform: criteria.targetPlatform,
 						productVersion: criteria.productVersion,
 						version: criteria.versions?.find(extensionIdentifierWithVersion => areSameExtensions(extensionIdentifierWithVersion, extensionIdentifier))?.version
-							?? (includePreRelease ? VersionKind.Latest : VersionKind.Release),
-						includeBlockedVersions: criteria.includeBlockedVersions
+							?? (includePreRelease ? VersionKind.Latest : VersionKind.Release)
 					},
 					allTargetPlatforms
 				);
@@ -1355,8 +1347,7 @@ export abstract class AbstractExtensionGalleryService implements IExtensionGalle
 					targetPlatform: criteria.targetPlatform,
 					productVersion: criteria.productVersion,
 					version: criteria.versions?.find(extensionIdentifierWithVersion => areSameExtensions(extensionIdentifierWithVersion, extensionIdentifier))?.version
-						?? (includePreRelease ? VersionKind.Latest : VersionKind.Release),
-					includeBlockedVersions: criteria.includeBlockedVersions
+						?? (includePreRelease ? VersionKind.Latest : VersionKind.Release)
 				},
 				allTargetPlatforms
 			);
@@ -1434,9 +1425,6 @@ export abstract class AbstractExtensionGalleryService implements IExtensionGalle
 				return rawGalleryExtensionVersion;
 			}
 			if (version && rawGalleryExtensionVersion.version === version) {
-				if (criteria.includeBlockedVersions && isBlocked(rawGalleryExtensionVersion.flags, rawGalleryExtensionVersion.blocking)) {
-					return rawGalleryExtensionVersion;
-				}
 				return null;
 			}
 		}
@@ -1515,7 +1503,7 @@ export abstract class AbstractExtensionGalleryService implements IExtensionGalle
 		});
 
 		const headers = {
-			...await this.getRequestHeaders(extensionsQueryApi),
+			...await this.commonHeadersPromise,
 			'Content-Type': 'application/json',
 			'Accept': 'application/json;api-version=3.0-preview.1',
 			'Accept-Encoding': 'gzip',
@@ -1653,7 +1641,7 @@ export abstract class AbstractExtensionGalleryService implements IExtensionGalle
 
 		try {
 			const headers = {
-				...await this.getRequestHeaders(uri.toString(true)),
+				...await this.commonHeadersPromise,
 				'Content-Type': 'application/json',
 				'Accept': 'application/json;api-version=7.2-preview',
 				'Accept-Encoding': 'gzip',
@@ -1756,7 +1744,7 @@ export abstract class AbstractExtensionGalleryService implements IExtensionGalle
 		const url = format2(resource, { publisher, name, version, statTypeName: type });
 
 		const Accept = '*/*;api-version=4.0-preview.1';
-		const headers = { ...await this.getRequestHeaders(url), Accept };
+		const headers = { ...await this.commonHeadersPromise, Accept };
 		try {
 			await this.requestService.request({
 				type: 'POST',
@@ -1946,17 +1934,11 @@ export abstract class AbstractExtensionGalleryService implements IExtensionGalle
 		return result;
 	}
 
-	private async getRequestHeaders(url: string, headers?: IHeaders): Promise<IHeaders> {
-		const commonHeaders = await this.commonHeadersPromise;
-		const accessToken = await this.extensionGalleryManifestService.getAccessToken(url);
-		return { ...commonHeaders, ...headers, ...(accessToken ? { Authorization: `Bearer ${accessToken}` } : {}) };
-	}
-
 	private async getAsset(extension: string, asset: IGalleryExtensionAsset, assetType: string, extensionVersion: string, callSite: string, options: Omit<IRequestOptions, 'callSite'> = {}, token: CancellationToken = CancellationToken.None): Promise<IRequestContext> {
 		options = { ...options, type: 'GET' };
 		const url = asset.uri;
 		const fallbackUrl = asset.fallbackUri;
-		const firstOptions = { ...options, headers: await this.getRequestHeaders(url, options.headers), url, timeout: this.getRequestTimeout(), callSite };
+		const firstOptions = { ...options, headers: { ...await this.commonHeadersPromise, ...options.headers }, url, timeout: this.getRequestTimeout(), callSite };
 
 		let context;
 		try {
@@ -2002,7 +1984,7 @@ export abstract class AbstractExtensionGalleryService implements IExtensionGalle
 				endToEndId: this.getHeaderValue(context?.res.headers, END_END_ID_HEADER_NAME),
 			});
 
-			const fallbackOptions = { ...options, headers: await this.getRequestHeaders(fallbackUrl, options.headers), url: fallbackUrl, timeout: this.getRequestTimeout(), callSite: `${callSite}.fallback` };
+			const fallbackOptions = { ...options, headers: { ...await this.commonHeadersPromise, ...options.headers }, url: fallbackUrl, timeout: this.getRequestTimeout(), callSite: `${callSite}.fallback` };
 			return this.requestService.request(fallbackOptions, token);
 		}
 	}
@@ -2018,11 +2000,9 @@ export abstract class AbstractExtensionGalleryService implements IExtensionGalle
 			return { malicious: [], deprecated: {}, search: [], autoUpdate: {} };
 		}
 
-		const accessToken = await this.extensionGalleryManifestService.getAccessToken(this.extensionsControlUrl);
 		const context = await this.requestService.request({
 			type: 'GET',
 			url: this.extensionsControlUrl,
-			headers: accessToken ? { Authorization: `Bearer ${accessToken}` } : undefined,
 			timeout: this.getRequestTimeout(),
 			callSite: 'extensionGalleryService.getExtensionsControlManifest'
 		}, CancellationToken.None);

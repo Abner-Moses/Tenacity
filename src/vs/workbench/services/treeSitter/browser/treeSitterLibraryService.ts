@@ -13,22 +13,16 @@ import { IConfigurationService } from '../../../../platform/configuration/common
 import { FileOperationResult, IFileContent, IFileService, toFileOperationResult } from '../../../../platform/files/common/files.js';
 import { observableConfigValue } from '../../../../platform/observable/common/platformObservableUtils.js';
 import { CachedFunction } from '../../../../base/common/cache.js';
-import { IEnvironmentService } from '../../../../platform/environment/common/environment.js';
-import { AppResourcePath, FileAccess, nodeModulesAsarUnpackedPath, nodeModulesPath } from '../../../../base/common/network.js';
+import { AppResourcePath, FileAccess, nodeModulesPath } from '../../../../base/common/network.js';
 import { Disposable } from '../../../../base/common/lifecycle.js';
-import { isWeb } from '../../../../base/common/platform.js';
 import { URI } from '../../../../base/common/uri.js';
 
 export const EDITOR_EXPERIMENTAL_PREFER_TREESITTER = 'editor.experimental.preferTreeSitter';
 export const TREESITTER_ALLOWED_SUPPORT = ['css', 'typescript', 'ini', 'regex'];
 
-const MODULE_LOCATION_SUBPATH = `@vscode/tree-sitter-wasm/wasm`;
 const FILENAME_TREESITTER_WASM = `tree-sitter.wasm`;
 
-export function getModuleLocation(environmentService: IEnvironmentService): AppResourcePath {
-	const useAsarUnpacked = environmentService.isBuilt && !isWeb;
-	return `${useAsarUnpacked ? nodeModulesAsarUnpackedPath : nodeModulesPath}/${MODULE_LOCATION_SUBPATH}`;
-}
+const MODULE_LOCATION: AppResourcePath = `${nodeModulesPath}/@vscode/tree-sitter-wasm/wasm`;
 
 export class TreeSitterLibraryService extends Disposable implements ITreeSitterLibraryService {
 	_serviceBrand: undefined;
@@ -36,11 +30,10 @@ export class TreeSitterLibraryService extends Disposable implements ITreeSitterL
 
 	private readonly _treeSitterImport = new Lazy(async () => {
 		const TreeSitter = await importAMDNodeModule<typeof import('@vscode/tree-sitter-wasm')>('@vscode/tree-sitter-wasm', 'wasm/tree-sitter.js');
-		const environmentService = this._environmentService;
 		const isTest = this.isTest;
 		await TreeSitter.Parser.init({
 			locateFile(_file: string, _folder: string) {
-				const location: AppResourcePath = `${getModuleLocation(environmentService)}/${FILENAME_TREESITTER_WASM}`;
+				const location: AppResourcePath = `${MODULE_LOCATION}/${FILENAME_TREESITTER_WASM}`;
 				if (isTest) {
 					return FileAccess.asFileUri(location).toString(true);
 				} else {
@@ -57,7 +50,7 @@ export class TreeSitterLibraryService extends Disposable implements ITreeSitterL
 
 	private readonly _languagesCache = new CachedFunction((languageId: string) => {
 		return ObservablePromise.fromFn(async () => {
-			const languageLocation = getModuleLocation(this._environmentService);
+			const languageLocation = MODULE_LOCATION;
 			const grammarName = `tree-sitter-${languageId}`;
 
 			const wasmPath: AppResourcePath = `${languageLocation}/${grammarName}.wasm`;
@@ -109,7 +102,6 @@ export class TreeSitterLibraryService extends Disposable implements ITreeSitterL
 	constructor(
 		@IConfigurationService private readonly _configurationService: IConfigurationService,
 		@IFileService private readonly _fileService: IFileService,
-		@IEnvironmentService private readonly _environmentService: IEnvironmentService,
 	) {
 		super();
 	}

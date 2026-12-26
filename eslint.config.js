@@ -31,7 +31,6 @@ const codeLayers = {
 	'browser': ['common'],
 	'electron-browser': ['common', 'browser'],
 	'electron-utility': ['common', 'node'],
-	'electron-main': ['common', 'node', 'electron-utility'],
 };
 
 export default [
@@ -84,7 +83,6 @@ export default [
 			], // non-complete list of globals that are easy to access unintentionally
 			'no-var': 'warn',
 			'@stylistic/semi': 'warn',
-			'local/code-translation-remind': 'warn',
 			'local/code-no-declare-const-enum': 'warn',
 			'local/code-parameter-properties-must-have-explicit-accessibility': 'warn',
 			'local/code-no-nls-in-standalone-editor': 'warn',
@@ -104,7 +102,6 @@ export default [
 			'local/code-no-icons-in-localized-strings': 'warn',
 			'local/code-no-http-import': ['warn', { target: 'src/vs/**' }],
 			'local/code-no-deep-import-of-internal': ['error', { '.*Internal': true, 'searchExtTypesInternal': false }],
-			'local/code-no-private-agent-host-meta-import': 'error',
 			'local/code-layering': ['warn', codeLayers],
 			'header/header': [
 				2,
@@ -116,15 +113,6 @@ export default [
 					' *--------------------------------------------------------------------------------------------'
 				]
 			]
-		},
-	},
-	{
-		files: [
-			'src/vs/workbench/**/*.ts',
-			'src/vs/sessions/**/*.ts',
-		],
-		rules: {
-			'local/code-agent-host-uri-mapping': 'error',
 		},
 	},
 	// Production filesystem operations must not block the event loop.
@@ -140,8 +128,6 @@ export default [
 			// Core synchronous helpers and startup/shutdown infrastructure.
 			'src/vs/base/node/pfs.ts',
 			'src/vs/platform/environment/node/wait.ts',
-			'src/vs/server/node/remoteExtensionHostAgentServer.ts',
-			'src/vs/server/node/server.main.ts',
 			'src/vs/workbench/api/node/extHostCLIServer.ts',
 			'src/vs/workbench/api/node/extHostExtensionService.ts',
 			'src/vs/workbench/api/node/extHostStoragePaths.ts',
@@ -155,7 +141,6 @@ export default [
 			'extensions/vscode-api-tests/**',
 			// These isolated CLI/askpass processes do not share the application's event loop.
 			'src/vs/code/node/cli.ts',
-			'src/vs/server/node/server.cli.ts',
 			'extensions/git/src/askpass-main.ts',
 		],
 		rules: {
@@ -165,8 +150,6 @@ export default [
 	// Enforce this rule in migrated areas only.
 	{
 		files: [
-			'src/vs/platform/agentHost/node/claude/**/*.ts',
-			'src/vs/workbench/api/browser/mainThreadMcp.ts',
 			'src/vs/workbench/api/common/extHostQuickOpen.ts',
 		],
 		rules: {
@@ -239,7 +222,6 @@ export default [
 		ignores: [
 			'src/bootstrap-node.ts',
 			'build/lib/extensions.ts',
-			'build/lib/test/render.test.ts',
 			'extensions/debug-auto-launch/src/extension.ts',
 			'extensions/emmet/src/updateImageSize.ts',
 			'extensions/emmet/src/util.ts',
@@ -257,7 +239,6 @@ export default [
 			'src/vs/base/common/observableInternal/logging/debugger/devToolsLogger.ts',
 			'src/vs/base/test/common/snapshot.ts',
 			'src/vs/base/test/common/timeTravelScheduler.ts',
-			'src/vs/editor/browser/controller/editContext/native/debugEditContext.ts',
 			'src/vs/editor/browser/gpu/gpuUtils.ts',
 			'src/vs/editor/browser/gpu/taskQueue.ts',
 			'src/vs/editor/browser/view.ts',
@@ -279,13 +260,9 @@ export default [
 			'src/vs/platform/hover/browser/hoverService.ts',
 			'src/vs/platform/hover/browser/hoverWidget.ts',
 			'src/vs/platform/instantiation/common/instantiationService.ts',
-			'src/vs/platform/mcp/common/mcpManagementCli.ts',
-			'src/vs/workbench/api/browser/mainThreadChatSessions.ts',
 			'src/vs/workbench/api/browser/mainThreadDebugService.ts',
 			'src/vs/workbench/api/browser/mainThreadTesting.ts',
 			'src/vs/workbench/api/common/extHost.api.impl.ts',
-			'src/vs/workbench/api/common/extHostChatAgents2.ts',
-			'src/vs/workbench/api/common/extHostChatSessions.ts',
 			'src/vs/workbench/api/common/extHostDebugService.ts',
 			'src/vs/workbench/api/common/extHostNotebookKernels.ts',
 			'src/vs/workbench/api/common/extHostQuickOpen.ts',
@@ -302,50 +279,21 @@ export default [
 			'src/vs/workbench/browser/workbench.ts',
 			'src/vs/workbench/common/notifications.ts',
 			'src/vs/workbench/contrib/accessibility/browser/accessibleView.ts',
-			'src/vs/workbench/contrib/chat/browser/attachments/chatAttachmentResolveService.ts',
-			'src/vs/workbench/contrib/chat/browser/widget/chatContentParts/chatAttachmentsContentPart.ts',
-			'src/vs/workbench/contrib/chat/browser/widget/chatContentParts/chatConfirmationWidget.ts',
-			'src/vs/workbench/contrib/chat/browser/widget/chatContentParts/chatElicitationContentPart.ts',
-			'src/vs/workbench/contrib/chat/browser/widget/chatContentParts/chatReferencesContentPart.ts',
-			'src/vs/workbench/contrib/chat/browser/widget/chatContentParts/chatTreeContentPart.ts',
-			'src/vs/workbench/contrib/chat/browser/widget/chatContentParts/toolInvocationParts/abstractToolConfirmationSubPart.ts',
-			'src/vs/workbench/contrib/chat/browser/chatEditing/chatEditingSession.ts',
-			'src/vs/workbench/contrib/chat/browser/chatEditing/chatEditingSessionStorage.ts',
-			'src/vs/workbench/contrib/chat/browser/widget/chatContentParts/chatInlineAnchorWidget.ts',
-			'src/vs/workbench/contrib/chat/browser/accessibility/chatResponseAccessibleView.ts',
-			'src/vs/workbench/contrib/chat/browser/widget/input/editor/chatInputCompletions.ts',
-			'src/vs/workbench/contrib/chat/common/model/chatModel.ts',
-			'src/vs/workbench/contrib/chat/test/common/promptSyntax/testUtils/mockFilesystem.test.ts',
-			'src/vs/workbench/contrib/chat/test/common/promptSyntax/testUtils/mockFilesystem.ts',
-			'src/vs/workbench/contrib/chat/test/common/tools/builtinTools/manageTodoListTool.test.ts',
 			'src/vs/workbench/contrib/debug/browser/debugAdapterManager.ts',
 			'src/vs/workbench/contrib/debug/browser/variablesView.ts',
 			'src/vs/workbench/contrib/debug/browser/watchExpressionsView.ts',
 			'src/vs/workbench/contrib/debug/common/debugModel.ts',
 			'src/vs/workbench/contrib/debug/common/debugger.ts',
 			'src/vs/workbench/contrib/debug/common/replAccessibilityAnnouncer.ts',
-			'src/vs/workbench/contrib/editTelemetry/browser/helpers/documentWithAnnotatedEdits.ts',
 			'src/vs/workbench/contrib/extensions/common/extensionQuery.ts',
 			'src/vs/workbench/contrib/interactive/browser/interactiveEditorInput.ts',
-			'src/vs/workbench/contrib/issue/browser/issueFormService.ts',
-			'src/vs/workbench/contrib/issue/browser/issueQuickAccess.ts',
 			'src/vs/workbench/contrib/markers/browser/markersView.ts',
-			'src/vs/workbench/contrib/mcp/browser/mcpElicitationService.ts',
-			'src/vs/workbench/contrib/mcp/common/mcpLanguageModelToolContribution.ts',
-			'src/vs/workbench/contrib/mcp/common/mcpResourceFilesystem.ts',
-			'src/vs/workbench/contrib/mcp/common/mcpSamplingLog.ts',
-			'src/vs/workbench/contrib/mcp/common/mcpServer.ts',
-			'src/vs/workbench/contrib/mcp/common/mcpServerRequestHandler.ts',
-			'src/vs/workbench/contrib/mcp/test/common/mcpRegistryTypes.ts',
-			'src/vs/workbench/contrib/mcp/test/common/mcpServerRequestHandler.test.ts',
 			'src/vs/workbench/contrib/notebook/browser/controller/cellOutputActions.ts',
-			'src/vs/workbench/contrib/notebook/browser/controller/chat/notebook.chat.contribution.ts',
 			'src/vs/workbench/contrib/notebook/browser/controller/coreActions.ts',
 			'src/vs/workbench/contrib/notebook/browser/view/renderers/backLayerWebView.ts',
 			'src/vs/workbench/contrib/notebook/browser/viewParts/notebookKernelView.ts',
 			'src/vs/workbench/contrib/output/browser/outputView.ts',
 			'src/vs/workbench/contrib/preferences/browser/settingsTree.ts',
-			'src/vs/workbench/contrib/remoteTunnel/electron-browser/remoteTunnel.contribution.ts',
 			'src/vs/workbench/contrib/testing/browser/explorerProjections/listProjection.ts',
 			'src/vs/workbench/contrib/testing/browser/explorerProjections/treeProjection.ts',
 			'src/vs/workbench/contrib/testing/browser/testCoverageBars.ts',
@@ -355,7 +303,6 @@ export default [
 			'src/vs/workbench/contrib/testing/browser/testResultsView/testResultsTree.ts',
 			'src/vs/workbench/contrib/testing/common/testCoverageService.ts',
 			'src/vs/workbench/contrib/testing/common/testResultService.ts',
-			'src/vs/workbench/contrib/testing/common/testingChatAgentTool.ts',
 			'src/vs/workbench/contrib/testing/test/browser/testObjectTree.ts',
 			'src/vs/workbench/contrib/themes/browser/themes.contribution.ts',
 			'src/vs/workbench/contrib/welcomeGettingStarted/browser/gettingStarted.contribution.ts',
@@ -365,42 +312,10 @@ export default [
 			'src/vs/workbench/services/remote/common/tunnelModel.ts',
 			'src/vs/workbench/services/search/common/textSearchManager.ts',
 			'src/vs/workbench/test/browser/workbenchTestServices.ts',
-			'src/vs/platform/agentHost/common/state/protocol/**',
 			'.eslint-plugin-local/**/*',
 		],
 		rules: {
 			'local/code-no-in-operator': 'warn',
-		}
-	},
-	// Guard the agent host protocol `_meta` bag: no untyped field access or casts.
-	{
-		files: [
-			'src/vs/platform/agentHost/**/*.ts',
-			'src/vs/workbench/contrib/chat/browser/agentSessions/**/*.ts',
-			'src/vs/workbench/services/agentHost/**/*.ts',
-			'src/vs/workbench/contrib/sessions/**/*.ts',
-			'src/vs/workbench/contrib/sessionChanges/**/*.ts',
-			'src/vs/workbench/services/sessions/**/*.ts',
-			'src/vs/workbench/browser/parts/sessions/**/*.ts',
-			'src/vs/sessions/**/*.ts',
-		],
-		ignores: [
-			// Tests assert on the raw `_meta` wire shape on purpose (verifying
-			// producers); routing them through readers would weaken them.
-			'**/test/**',
-			'**/*.test.ts',
-			'**/*.integrationTest.ts',
-			// This directory is the validation boundary for typed metadata
-			// readers. Callers elsewhere must consume those readers.
-			'src/vs/platform/agentHost/common/meta/**',
-			// Copilot SDK metadata is already typed and is not an AHP `_meta`
-			// bag. Keep its access isolated in one adapter.
-			'src/vs/platform/agentHost/node/copilot/copilotSdkMeta.ts',
-			// Codex's own generated app-server protocol (not AHP `_meta`).
-			'src/vs/platform/agentHost/node/codex/protocol/**',
-		],
-		rules: {
-			'local/code-no-untyped-meta-access': 'warn',
 		}
 	},
 	// Strict no explicit `any`
@@ -409,7 +324,6 @@ export default [
 			// Extensions
 			'extensions/git/src/**/*.ts',
 			'extensions/git-base/src/**/*.ts',
-			'extensions/github/src/**/*.ts',
 			// vscode
 			'src/**/*.ts',
 		],
@@ -420,7 +334,6 @@ export default [
 			'extensions/git/src/git.ts',
 			'extensions/git/src/util.ts',
 			'extensions/git-base/src/decorators.ts',
-			'extensions/github/src/util.ts',
 			// vscode d.ts
 			'src/vs/amdX.ts',
 			'src/vs/monaco.d.ts',
@@ -497,7 +410,6 @@ export default [
 			'src/vs/platform/contextview/browser/contextView.ts',
 			'src/vs/platform/debug/common/extensionHostDebugIpc.ts',
 			'src/vs/platform/diagnostics/common/diagnostics.ts',
-			'src/vs/platform/download/common/downloadIpc.ts',
 			'src/vs/platform/extensions/common/extensions.ts',
 			'src/vs/platform/instantiation/common/descriptors.ts',
 			'src/vs/platform/instantiation/common/extensions.ts',
@@ -515,7 +427,6 @@ export default [
 			'src/vs/platform/log/common/logIpc.ts',
 			'src/vs/platform/observable/common/wrapInHotClass.ts',
 			'src/vs/platform/observable/common/wrapInReloadableClass.ts',
-			'src/vs/platform/policy/common/policyIpc.ts',
 			'src/vs/platform/profiling/common/profilingTelemetrySpec.ts',
 			'src/vs/platform/quickinput/browser/quickInputActions.ts',
 			'src/vs/platform/quickinput/common/quickInput.ts',
@@ -526,14 +437,8 @@ export default [
 			'src/vs/platform/remote/common/remoteAuthorityResolver.ts',
 			'src/vs/platform/remote/electron-browser/electronRemoteResourceLoader.ts',
 			'src/vs/platform/remote/electron-browser/remoteAuthorityResolverService.ts',
-			'src/vs/platform/remoteTunnel/node/remoteTunnelService.ts',
 			'src/vs/platform/request/common/request.ts',
-			'src/vs/platform/request/common/requestIpc.ts',
 			'src/vs/platform/request/node/proxy.ts',
-			'src/vs/platform/telemetry/browser/errorTelemetry.ts',
-			'src/vs/platform/telemetry/common/errorTelemetry.ts',
-			'src/vs/platform/telemetry/common/remoteTelemetryChannel.ts',
-			'src/vs/platform/telemetry/node/errorTelemetry.ts',
 			'src/vs/platform/theme/common/iconRegistry.ts',
 			'src/vs/platform/theme/common/tokenClassificationRegistry.ts',
 			'src/vs/platform/update/common/updateIpc.ts',
@@ -579,22 +484,17 @@ export default [
 			'src/vs/editor/contrib/inlineCompletions/browser/view/inlineEdits/inlineEditsViews/debugVisualization.ts',
 			'src/vs/editor/contrib/inlineCompletions/browser/view/inlineEdits/utils/utils.ts',
 			// Workbench
-			'src/vs/workbench/api/browser/mainThreadChatSessions.ts',
 			'src/vs/workbench/api/common/extHost.api.impl.ts',
 			'src/vs/workbench/api/common/extHost.protocol.ts',
-			'src/vs/workbench/api/common/extHostChatSessions.ts',
 			'src/vs/workbench/api/common/extHostCodeInsets.ts',
 			'src/vs/workbench/api/common/extHostCommands.ts',
 			'src/vs/workbench/api/common/extHostConsoleForwarder.ts',
-			'src/vs/workbench/api/common/extHostDataChannels.ts',
 			'src/vs/workbench/api/common/extHostDebugService.ts',
 			'src/vs/workbench/api/common/extHostExtensionActivator.ts',
 			'src/vs/workbench/api/common/extHostExtensionService.ts',
 			'src/vs/workbench/api/common/extHostFileSystemConsumer.ts',
 			'src/vs/workbench/api/common/extHostFileSystemEventService.ts',
 			'src/vs/workbench/api/common/extHostLanguageFeatures.ts',
-			'src/vs/workbench/api/common/extHostLanguageModelTools.ts',
-			'src/vs/workbench/api/common/extHostMcp.ts',
 			'src/vs/workbench/api/common/extHostMemento.ts',
 			'src/vs/workbench/api/common/extHostMessageService.ts',
 			'src/vs/workbench/api/common/extHostNotebookDocument.ts',
@@ -625,7 +525,6 @@ export default [
 			'src/vs/workbench/api/node/extHostConsoleForwarder.ts',
 			'src/vs/workbench/api/node/extHostDownloadService.ts',
 			'src/vs/workbench/api/node/extHostExtensionService.ts',
-			'src/vs/workbench/api/node/extHostMcpNode.ts',
 			'src/vs/workbench/api/node/extensionHostProcess.ts',
 			'src/vs/workbench/api/node/proxyResolver.ts',
 			'src/vs/workbench/api/test/common/testRPCProtocol.ts',
@@ -634,7 +533,6 @@ export default [
 			'src/vs/workbench/api/worker/extensionHostWorker.ts',
 			'src/vs/workbench/contrib/accessibility/browser/accessibilityConfiguration.ts',
 			'src/vs/workbench/contrib/accessibilitySignals/browser/commands.ts',
-			'src/vs/workbench/contrib/authentication/browser/actions/manageTrustedMcpServersForAccountAction.ts',
 			'src/vs/workbench/contrib/bulkEdit/browser/bulkTextEdits.ts',
 			'src/vs/workbench/contrib/bulkEdit/browser/preview/bulkEditPane.ts',
 			'src/vs/workbench/contrib/bulkEdit/browser/preview/bulkEditPreview.ts',
@@ -666,9 +564,6 @@ export default [
 			'src/vs/workbench/contrib/debug/common/debugger.ts',
 			'src/vs/workbench/contrib/debug/common/replModel.ts',
 			'src/vs/workbench/contrib/debug/test/common/mockDebug.ts',
-			'src/vs/workbench/contrib/editTelemetry/browser/helpers/documentWithAnnotatedEdits.ts',
-			'src/vs/workbench/contrib/editTelemetry/browser/helpers/utils.ts',
-			'src/vs/workbench/contrib/editTelemetry/browser/telemetry/arcTelemetrySender.ts',
 			'src/vs/workbench/contrib/extensions/browser/extensionEditor.ts',
 			'src/vs/workbench/contrib/extensions/browser/extensionRecommendationNotificationService.ts',
 			'src/vs/workbench/contrib/extensions/browser/extensions.contribution.ts',
@@ -679,9 +574,6 @@ export default [
 			'src/vs/workbench/contrib/extensions/browser/extensionsWorkbenchService.ts',
 			'src/vs/workbench/contrib/extensions/common/extensions.ts',
 			'src/vs/workbench/contrib/extensions/electron-browser/runtimeExtensionsEditor.ts',
-			'src/vs/workbench/contrib/inlineChat/browser/inlineChatActions.ts',
-			'src/vs/workbench/contrib/inlineChat/browser/inlineChatController.ts',
-			'src/vs/workbench/contrib/inlineChat/browser/inlineChatStrategies.ts',
 			'src/vs/workbench/contrib/markdown/browser/markdownDocumentRenderer.ts',
 			'src/vs/workbench/contrib/markers/browser/markers.contribution.ts',
 			'src/vs/workbench/contrib/markers/browser/markersView.ts',
@@ -694,7 +586,6 @@ export default [
 			'src/vs/workbench/contrib/notebook/browser/contrib/layout/layoutActions.ts',
 			'src/vs/workbench/contrib/notebook/browser/contrib/profile/notebookProfile.ts',
 			'src/vs/workbench/contrib/notebook/browser/contrib/troubleshoot/layout.ts',
-			'src/vs/workbench/contrib/notebook/browser/controller/chat/cellChatActions.ts',
 			'src/vs/workbench/contrib/notebook/browser/controller/coreActions.ts',
 			'src/vs/workbench/contrib/notebook/browser/controller/editActions.ts',
 			'src/vs/workbench/contrib/notebook/browser/controller/notebookIndentationActions.ts',
@@ -724,7 +615,6 @@ export default [
 			'src/vs/workbench/contrib/preferences/browser/settingsEditor2.ts',
 			'src/vs/workbench/contrib/preferences/browser/settingsTree.ts',
 			'src/vs/workbench/contrib/preferences/browser/settingsTreeModels.ts',
-			'src/vs/workbench/contrib/remote/browser/tunnelView.ts',
 			'src/vs/workbench/contrib/search/browser/AISearch/aiSearchModel.ts',
 			'src/vs/workbench/contrib/search/browser/AISearch/aiSearchModelBase.ts',
 			'src/vs/workbench/contrib/search/browser/notebookSearch/notebookSearchModel.ts',
@@ -779,7 +669,6 @@ export default [
 			'src/vs/workbench/services/extensions/common/rpcProtocol.ts',
 			'src/vs/workbench/services/extensions/worker/polyfillNestedWorker.ts',
 			'src/vs/workbench/services/keybinding/browser/keybindingService.ts',
-			'src/vs/workbench/services/keybinding/browser/keyboardLayoutService.ts',
 			'src/vs/workbench/services/keybinding/common/keybindingEditing.ts',
 			'src/vs/workbench/services/keybinding/common/keymapInfo.ts',
 			'src/vs/workbench/services/language/common/languageService.ts',
@@ -807,9 +696,6 @@ export default [
 			'src/vs/workbench/test/common/workbenchTestServices.ts',
 			'src/vs/workbench/test/electron-browser/workbenchTestServices.ts',
 			// Server
-			'src/vs/server/node/remoteAgentEnvironmentImpl.ts',
-			'src/vs/server/node/remoteExtensionHostAgentServer.ts',
-			'src/vs/server/node/remoteExtensionsScanner.ts',
 			// Tests
 			'**/*.test.ts',
 			'**/*.integrationTest.ts'
@@ -869,8 +755,6 @@ export default [
 				{
 					// Files should (only) be removed from the list once they no longer poll
 					'exclude': [
-						'src/vs/sessions/contrib/layout/test/browser/chatLayoutOwnership.test.ts',
-						'src/vs/sessions/contrib/layout/test/browser/desktopLayoutController.test.ts',
 					]
 				}
 			]
@@ -1075,7 +959,6 @@ export default [
 			'local/code-no-static-node-module-import': [
 				'error',
 				// Files that run in separate processes, not on the startup path
-				'src/vs/platform/agentHost/node/**/*.ts',
 				'src/vs/platform/files/node/watcher/**/*.ts',
 				'src/vs/platform/terminal/node/**/*.ts',
 				// Files that use small, safe modules
@@ -1606,34 +1489,6 @@ export default [
 					]
 				},
 				{
-					'target': 'src/vs/platform/agentHost/node/diffWorkerMain.ts',
-					'layer': 'node',
-					'restrictions': [
-						'vs/base/~',
-						'vs/base/parts/*/~',
-						'vs/platform/*/~',
-						'vs/editor/common/diff/**', // diffing logic used by the agent host
-					]
-				},
-				{
-					'target': 'src/vs/platform/agentHost/~',
-					'restrictions': [
-						'vs/base/~',
-						'vs/base/parts/*/~',
-						'vs/platform/*/~',
-						'tas-client', // node module allowed even in /common/
-						'@microsoft/1ds-core-js', // node module allowed even in /common/
-						'@microsoft/1ds-post-js', // node module allowed even in /common/
-						'@xterm/headless', // node module allowed even in /common/
-						'@vscode/fs-copyfile', // used by agentHost for file copying after worktree creation
-						'@vscode/tree-sitter-wasm', // used by agentHost for command auto-approval
-						'@vscode/copilot-api', // used by agentHost for Copilot API requests
-						'zod', // used by agentHost for Claude client-tool MCP input schemas
-						{ 'when': 'hasNode', 'pattern': 'libsodium-wrappers' },
-						{ 'when': 'hasNode', 'pattern': '@hpke/core' },
-					]
-				},
-				{
 					'target': 'src/vs/platform/*/~',
 					'restrictions': [
 						'vs/base/~',
@@ -1643,7 +1498,7 @@ export default [
 						'@microsoft/1ds-core-js', // node module allowed even in /common/
 						'@microsoft/1ds-post-js', // node module allowed even in /common/
 						'@xterm/headless', // node module allowed even in /common/
-						'@vscode/tree-sitter-wasm' // used by agentHost for command auto-approval
+						'@vscode/tree-sitter-wasm'
 					]
 				},
 				{
@@ -1713,8 +1568,7 @@ export default [
 					]
 				},
 				{
-					// Component fixtures render Agents window UI for screenshots. They are test-only and are
-					// the one place under vs/workbench that may import vs/sessions. Must precede
+					// Component fixtures are test-only. Must precede
 					// 'src/vs/workbench/~', which also matches them; the first matching target wins.
 					'target': 'src/vs/workbench/test/browser/componentFixtures/**',
 					'layer': 'browser',
@@ -1728,11 +1582,6 @@ export default [
 						'vs/workbench/~',
 						'vs/workbench/services/*/~',
 						'vs/workbench/contrib/*/~',
-						'vs/workbench/contrib/sessions/providers/*/~',
-						'vs/sessions/~',
-						'vs/sessions/contrib/*/~',
-						'vs/sessions/contrib/providers/*/~',
-						'vs/sessions/services/*/~',
 						'assert',
 					]
 				},
@@ -1792,41 +1641,6 @@ export default [
 							'when': 'hasBrowser',
 							'pattern': '@xterm/xterm'
 						} // node module allowed even in /browser/
-					]
-				},
-				{
-					// Session providers: may import shared sessions code and sibling providers, never vs/sessions.
-					// Other code, including vs/workbench/contrib/sessions/~, cannot import them: the import pattern
-					// 'vs/workbench/contrib/*/~' expands to layer folders and does not match 'contrib/sessions/providers/*/'.
-					'target': 'src/vs/workbench/contrib/sessions/providers/*/~',
-					'restrictions': [
-						'vs/base/~',
-						'vs/base/parts/*/~',
-						'vs/platform/*/~',
-						'vs/editor/~',
-						'vs/editor/contrib/*/~',
-						'vs/workbench/~',
-						'vs/workbench/services/*/~',
-						'vs/workbench/contrib/*/~',
-						'vs/workbench/contrib/sessions/providers/*/~',
-						'@microsoft/dev-tunnels-connections', // type-only browser bundle conformance check
-						'@microsoft/dev-tunnels-management', // type-only browser bundle conformance check
-					]
-				},
-				{
-					// Shared sessions model, services and UI: the Agents window (vs/sessions) builds on them, never the reverse.
-					'target': 'src/vs/workbench/contrib/sessions/~',
-					'restrictions': [
-						'vs/base/~',
-						'vs/base/parts/*/~',
-						'vs/platform/*/~',
-						'vs/editor/~',
-						'vs/editor/contrib/*/~',
-						'vs/workbench/~',
-						'vs/workbench/services/*/~',
-						'vs/workbench/contrib/*/~',
-						'vs/workbench/contrib/terminal/terminalContribChatExports*',
-						'vs/workbench/contrib/terminal/terminalContribExports*',
 					]
 				},
 				{
@@ -1900,14 +1714,6 @@ export default [
 						'vs/code/~',
 						{
 							'when': 'hasBrowser',
-							'pattern': 'vs/workbench/workbench.web.main.js'
-						},
-						{
-							'when': 'hasBrowser',
-							'pattern': 'vs/workbench/workbench.web.main.internal.js'
-						},
-						{
-							'when': 'hasBrowser',
 							'pattern': 'vs/workbench/~'
 						},
 						{
@@ -1917,41 +1723,10 @@ export default [
 					]
 				},
 				{
-					'target': 'src/vs/sessions/electron-browser/sessions.ts',
-					'layer': 'electron-browser',
-					'restrictions': [
-						'vs/base/~',
-						'vs/base/parts/*/~',
-						'vs/platform/*/~',
-						'vs/sessions/~',
-						'vs/sessions/sessions.desktop.main.js'
-					]
-				},
-				{
-					'target': 'src/vs/server/~',
-					'restrictions': [
-						'vs/base/~',
-						'vs/base/parts/*/~',
-						'vs/platform/*/~',
-						'vs/workbench/~',
-						'vs/workbench/api/~',
-						'vs/workbench/services/*/~',
-						'vs/workbench/contrib/*/~',
-						'vs/server/~'
-					]
-				},
-				{
 					'target': 'src/vs/workbench/contrib/terminal/terminal.all.ts',
 					'layer': 'browser',
 					'restrictions': [
 						'vs/workbench/contrib/**'
-					]
-				},
-				{
-					'target': 'src/vs/workbench/contrib/terminal/terminalContribChatExports.ts',
-					'layer': 'browser',
-					'restrictions': [
-						'vs/workbench/contrib/terminalContrib/*/~'
 					]
 				},
 				{
@@ -1976,43 +1751,7 @@ export default [
 						'vs/workbench/api/~',
 						'vs/workbench/services/*/~',
 						'vs/workbench/contrib/*/~',
-						'vs/workbench/contrib/sessions/providers/*/~', // the sessions providers of editor windows (see IEditorWindowSessionsRuntime)
 						'vs/workbench/contrib/terminal/terminal.all.js',
-						'vs/sessions/sessions.core.main.js',
-					]
-				},
-				{
-					'target': 'src/vs/workbench/workbench.web.main.ts',
-					'layer': 'browser',
-					'restrictions': [
-						'vs/base/~',
-						'vs/base/parts/*/~',
-						'vs/platform/*/~',
-						'vs/editor/~',
-						'vs/editor/contrib/*/~',
-						'vs/editor/editor.all.js',
-						'vs/workbench/~',
-						'vs/workbench/api/~',
-						'vs/workbench/services/*/~',
-						'vs/workbench/contrib/*/~',
-						'vs/workbench/workbench.common.main.js'
-					]
-				},
-				{
-					'target': 'src/vs/workbench/workbench.web.main.internal.ts',
-					'layer': 'browser',
-					'restrictions': [
-						'vs/base/~',
-						'vs/base/parts/*/~',
-						'vs/platform/*/~',
-						'vs/editor/~',
-						'vs/editor/contrib/*/~',
-						'vs/editor/editor.all.js',
-						'vs/workbench/~',
-						'vs/workbench/api/~',
-						'vs/workbench/services/*/~',
-						'vs/workbench/contrib/*/~',
-						'vs/workbench/workbench.web.main.js'
 					]
 				},
 				{
@@ -2062,268 +1801,6 @@ export default [
 						'*' // node.js
 					]
 				},
-				{
-					'target': 'src/vs/sessions/{sessions.core.main.ts,sessions.common.main.ts}',
-					'layer': 'browser',
-					'restrictions': [
-						'vs/base/~',
-						'vs/base/parts/*/~',
-						'vs/platform/*/~',
-						'vs/editor/~',
-						'vs/editor/contrib/*/~',
-						'vs/editor/editor.all.js',
-						'vs/workbench/contrib/sessions/providers/*/~',
-						'vs/sessions/~',
-						'vs/sessions/services/*/~',
-						'vs/sessions/contrib/*/~',
-						'vs/sessions/contrib/providers/*/~',
-						'vs/workbench/~',
-						'vs/workbench/api/~',
-						'vs/workbench/services/*/~',
-						'vs/workbench/contrib/*/~',
-						'vs/workbench/contrib/terminal/terminal.all.js',
-					]
-				},
-				{
-					'target': 'src/vs/sessions/sessions.desktop.main.ts',
-					'layer': 'electron-browser',
-					'restrictions': [
-						'vs/base/*/~',
-						'vs/base/parts/*/~',
-						'vs/platform/*/~',
-						'vs/editor/~',
-						'vs/editor/contrib/*/~',
-						'vs/editor/editor.all.js',
-						'vs/workbench/contrib/sessions/providers/*/~',
-						'vs/sessions/~',
-						'vs/sessions/services/*/~',
-						'vs/sessions/contrib/*/~',
-						'vs/sessions/contrib/providers/*/~',
-						'vs/workbench/~',
-						'vs/workbench/api/~',
-						'vs/workbench/services/*/~',
-						'vs/workbench/contrib/*/~',
-						'vs/sessions/sessions.common.main.js'
-					]
-				},
-				{
-					'target': 'src/vs/sessions/{sessions.core.web.main.ts,sessions.web.main.ts}',
-					'layer': 'browser',
-					'restrictions': [
-						'vs/base/~',
-						'vs/base/parts/*/~',
-						'vs/platform/*/~',
-						'vs/editor/~',
-						'vs/editor/contrib/*/~',
-						'vs/editor/editor.all.js',
-						'vs/workbench/contrib/sessions/providers/*/~',
-						'vs/sessions/~',
-						'vs/sessions/services/*/~',
-						'vs/sessions/contrib/*/~',
-						'vs/sessions/contrib/providers/*/~',
-						'vs/workbench/~',
-						'vs/workbench/api/~',
-						'vs/workbench/services/*/~',
-						'vs/workbench/contrib/*/~',
-						'vs/sessions/sessions.core.main.js',
-						'vs/sessions/sessions.core.web.main.js',
-						'vs/sessions/sessions.common.main.js'
-					]
-				},
-				{
-					// The phone entry is an allow-list: it composes the shared core and
-					// individual contributions, never the desktop entry points.
-					'target': 'src/vs/sessions/agents.web.mobile.main.ts',
-					'layer': 'browser',
-					'restrictions': [
-						'vs/base/~',
-						'vs/base/parts/*/~',
-						'vs/platform/*/~',
-						'vs/editor/~',
-						'vs/editor/contrib/*/~',
-						'vs/editor/editor.all.js',
-						'vs/sessions/~',
-						'vs/sessions/services/*/~',
-						'vs/sessions/contrib/*/~',
-						'vs/sessions/contrib/providers/*/~',
-						'vs/workbench/~',
-						'vs/workbench/api/~',
-						'vs/workbench/services/*/~',
-						'vs/workbench/contrib/*/~',
-						'vs/workbench/contrib/terminalContrib/*/~',
-						'vs/sessions/sessions.core.main.js',
-						'vs/sessions/sessions.core.web.main.js'
-					]
-				},
-				{
-					'target': 'src/vs/sessions/sessions.web.main.internal.ts',
-					'layer': 'browser',
-					'restrictions': [
-						'vs/base/~',
-						'vs/base/parts/*/~',
-						'vs/platform/*/~',
-						'vs/workbench/contrib/sessions/providers/*/~',
-						'vs/sessions/~',
-						'vs/sessions/contrib/*/~',
-						'vs/sessions/contrib/providers/*/~',
-						'vs/workbench/~',
-						'vs/workbench/browser/**',
-						'vs/workbench/services/*/~',
-						'vs/workbench/contrib/*/~',
-						'vs/sessions/sessions.web.main.js'
-					]
-				},
-				{
-					'target': 'src/vs/sessions/agents.web.mobile.main.internal.ts',
-					'layer': 'browser',
-					'restrictions': [
-						'vs/base/~',
-						'vs/base/parts/*/~',
-						'vs/platform/*/~',
-						'vs/sessions/~',
-						'vs/sessions/contrib/*/~',
-						'vs/sessions/contrib/providers/*/~',
-						'vs/workbench/~',
-						'vs/workbench/browser/**',
-						'vs/workbench/services/*/~',
-						'vs/workbench/contrib/*/~',
-						'vs/sessions/agents.web.mobile.main.js'
-					]
-				},
-				{
-					'target': 'src/vs/sessions/test/sessions.web.test.internal.ts',
-					'layer': 'browser',
-					'restrictions': [
-						'vs/base/~',
-						'vs/base/parts/*/~',
-						'vs/platform/*/~',
-						'vs/sessions/~',
-						'vs/sessions/test/**',
-						'vs/sessions/contrib/*/~',
-						'vs/sessions/contrib/providers/*/~',
-						'vs/workbench/~',
-						'vs/workbench/browser/**',
-						'vs/workbench/services/*/~',
-						'vs/workbench/contrib/*/~',
-						'vs/sessions/sessions.web.main.js'
-					]
-				},
-				{
-					'target': 'src/vs/sessions/test/agents.web.mobile.test.internal.ts',
-					'layer': 'browser',
-					'restrictions': [
-						'vs/base/~',
-						'vs/base/parts/*/~',
-						'vs/platform/*/~',
-						'vs/sessions/~',
-						'vs/sessions/test/**',
-						'vs/sessions/contrib/*/~',
-						'vs/sessions/contrib/providers/*/~',
-						'vs/workbench/~',
-						'vs/workbench/browser/**',
-						'vs/workbench/services/*/~',
-						'vs/workbench/contrib/*/~',
-						'vs/sessions/agents.web.mobile.main.js'
-					]
-				},
-				{
-					'target': 'src/vs/sessions/test/{web.test.ts,web.test.factory.ts,web.test.terminal.ts}',
-					'layer': 'browser',
-					'restrictions': [
-						'vs/base/~',
-						'vs/base/parts/*/~',
-						'vs/platform/*/~',
-						'vs/sessions/~',
-						'vs/sessions/services/*/~',
-						'vs/sessions/test/**',
-						'vs/sessions/contrib/*/~',
-						'vs/workbench/~',
-						'vs/workbench/browser/**',
-						'vs/workbench/services/*/~',
-						'vs/workbench/contrib/*/~'
-					]
-				},
-				{
-					'target': 'src/vs/sessions/~',
-					'restrictions': [
-						'vs/base/~',
-						'vs/base/parts/*/~',
-						'vs/platform/*/~',
-						'vs/editor/~',
-						'vs/editor/contrib/*/~',
-						'vs/workbench/~',
-						'vs/workbench/browser/**',
-						'vs/workbench/services/*/~',
-						'vs/workbench/contrib/sessions/~', // shared sessions model, services and UI
-						'vs/sessions/~',
-						'vs/sessions/services/*/~'
-					]
-				},
-				{
-					'target': 'src/vs/sessions/contrib/providers/*/~',
-					'restrictions': [
-						'vs/base/~',
-						'vs/base/parts/*/~',
-						'vs/platform/*/~',
-						'vs/editor/~',
-						'vs/editor/contrib/*/~',
-						'vs/workbench/~',
-						'vs/workbench/browser/**',
-						'vs/workbench/services/*/~',
-						'vs/workbench/contrib/*/~',
-						'vs/workbench/contrib/sessions/providers/*/~',
-						'vs/sessions/~',
-						'vs/sessions/contrib/*/~',
-						'vs/sessions/contrib/providers/*/~',
-						'vs/sessions/services/*/~',
-						'@microsoft/dev-tunnels-connections', // type-only browser bundle conformance check
-						'@microsoft/dev-tunnels-management', // type-only browser bundle conformance check
-					]
-				},
-				{
-					'target': 'src/vs/sessions/contrib/*/~',
-					'restrictions': [
-						'vs/base/~',
-						'vs/base/parts/*/~',
-						'vs/platform/*/~',
-						'vs/editor/~',
-						'vs/editor/contrib/*/~',
-						'vs/workbench/~',
-						'vs/workbench/browser/**',
-						'vs/workbench/services/*/~',
-						'vs/workbench/contrib/*/~',
-						'vs/sessions/~',
-						'vs/sessions/contrib/*/~',
-						'vs/sessions/services/*/~',
-					]
-				},
-				{
-					'target': 'src/vs/sessions/services/*/~',
-					'restrictions': [
-						'vs/base/~',
-						'vs/base/parts/*/~',
-						'vs/platform/*/~',
-						'vs/editor/~',
-						'vs/editor/contrib/*/~',
-						'vs/workbench/~',
-						'vs/workbench/services/*/~',
-						'vs/sessions/~',
-						'vs/sessions/services/*/~',
-						'vs/workbench/contrib/*/~',
-						{
-							'when': 'test',
-							'pattern': 'vs/workbench/contrib/*/~'
-						}, // TODO@layers
-						'tas-client', // node module allowed even in /common/
-						'vscode-textmate', // node module allowed even in /common/
-						'@vscode/vscode-languagedetection', // node module allowed even in /common/
-						'@vscode/tree-sitter-wasm', // type import
-						{
-							'when': 'hasBrowser',
-							'pattern': '@xterm/xterm'
-						} // node module allowed even in /browser/
-					]
-				},
 			]
 		}
 	},
@@ -2352,16 +1829,6 @@ export default [
 					]
 				},
 				{
-					'target': 'test/monaco/**',
-					'restrictions': [
-						'test/monaco/**',
-						'@vscode/*',
-						'@parcel/*',
-						'@playwright/*',
-						'*' // node modules
-					]
-				},
-				{
 					'target': 'test/componentFixtures/playwright/**',
 					'restrictions': [
 						'test/componentFixtures/playwright/**',
@@ -2386,66 +1853,6 @@ export default [
 				],
 			}],
 		},
-	},
-	{
-		// `IAgentSessionsService` and the agent sessions model are provider-internal
-		// to Copilot. Only the Copilot chat sessions provider may consume them; the
-		// rest of the Agents window (sessions workbench) must stay provider-agnostic.
-		// See src/vs/sessions/SESSIONS.md.
-		files: [
-			'src/vs/sessions/**/*.ts',
-			'src/vs/workbench/contrib/sessions/**/*.ts',
-			'src/vs/workbench/contrib/sessionChanges/**/*.ts',
-			'src/vs/workbench/services/sessions/**/*.ts',
-			'src/vs/workbench/browser/parts/sessions/**/*.ts'
-		],
-		ignores: [
-			'src/vs/sessions/contrib/providers/copilotChatSessions/**/*.ts',
-			'src/vs/workbench/contrib/sessions/providers/copilotChatSessions/**/*.ts'
-		],
-		rules: {
-			'no-restricted-imports': [
-				'warn',
-				{
-					'patterns': [
-						{
-							'group': ['dompurify*'],
-							'message': 'Use domSanitize instead of dompurify directly'
-						},
-						{
-							'group': ['**/agentSessions/agentSessionsService', '**/agentSessions/agentSessionsService.js'],
-							'message': 'IAgentSessionsService is provider-internal to Copilot. Only contrib/providers/copilotChatSessions may import it; the rest of the Agents window must stay provider-agnostic. See src/vs/sessions/SESSIONS.md.'
-						}
-					]
-				}
-			]
-		}
-	},
-	{
-		// Sessions depends on chat, never the reverse: contrib/chat must not import contrib/sessions.
-		files: [
-			'src/vs/workbench/contrib/chat/**/*.ts'
-		],
-		ignores: [
-			// Existing violations; remove entries as they are fixed (https://github.com/microsoft/vscode/issues/346756)
-			'src/vs/workbench/contrib/chat/browser/agentSessions/agentHost/agentHostCustomizationService.ts',
-			'src/vs/workbench/contrib/chat/browser/chatTipCatalog.ts',
-			'src/vs/workbench/contrib/chat/test/browser/chatTipService.test.ts',
-			'src/vs/workbench/contrib/chat/test/browser/widget/chatContentParts/chatToolAuthenticationSubPart.test.ts'
-		],
-		rules: {
-			'local/code-no-restricted-path-imports': [
-				'error',
-				{
-					'paths': [
-						{
-							'pattern': 'src/vs/workbench/contrib/sessions/**',
-							'message': 'contrib/chat must not import from contrib/sessions: Sessions depends on chat, never the reverse. See https://github.com/microsoft/vscode/issues/346756'
-						}
-					]
-				}
-			]
-		}
 	},
 	{
 		files: [

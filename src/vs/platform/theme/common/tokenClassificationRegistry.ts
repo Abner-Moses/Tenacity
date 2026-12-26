@@ -11,7 +11,6 @@ import { Disposable } from '../../../base/common/lifecycle.js';
 import * as nls from '../../../nls.js';
 import { Extensions as JSONExtensions, IJSONContributionRegistry } from '../../jsonschemas/common/jsonContributionRegistry.js';
 import * as platform from '../../registry/common/platform.js';
-import { IColorTheme } from './themeService.js';
 
 const TOKEN_TYPE_WILDCARD = '*';
 const TOKEN_CLASSIFIER_LANGUAGE_SEPARATOR = ':';
@@ -126,10 +125,6 @@ export namespace TokenStyle {
 }
 
 export type ProbeScope = string[];
-
-export interface TokenStyleFunction {
-	(theme: IColorTheme): TokenStyle | undefined;
-}
 
 export interface TokenStyleDefaults {
 	scopesToProbe?: ProbeScope[];

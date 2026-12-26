@@ -230,6 +230,8 @@ src/                 Workbench + shared TypeScript (from Code-OSS). Layers: comm
                      electron-utility (shared process, runs under Node). electron-main is gone.
 src-tauri/           Rust main process (Tauri 2 app, crate `tenacity`)
   src/lib.rs         app setup: window creation, protocol + IPC registration
+  src/windows.rs     window registry, opening windows and files
+  src/launch.rs      command line and single instance
   src/ipc.rs         renderer IPC: vscode:hello / vscode:message / named vscode:* channels
   src/protocol.rs    vscode-file:// (serves app files, allowed-roots check)
   tauri.conf.json    product name, bundle id, bundle settings
@@ -271,7 +273,8 @@ How to add a Rust channel in detail: `src-tauri/src/services/README.md`.
 
 Status as of 2026-12-26: all planned code is written (ROADMAP Levels 1-8) and Electron is out of the tree.
 The checks in `docs/HAND-CHECKS.md` are done except its `OWNER` lines. What is left: those, and signing. Everything is merged
-into the main line. The current branch, gate results and next task are
+into the main line, including the first simplify round (`docs/simplify/README.md` "Done so far"). What each
+feature depends on: `docs/FEATURES.md`. The current branch, gate results and next task are
 in `docs/HANDOFF.md` "Now"; the status per step is in `docs/PLAN.md`.
 - Kept on purpose: `IEditSessionIdentityService` (the git extension uses it); `IRemoteAgentService`,
   `platform/remote`, `services/remote`; `platform/github` (the extension API's GitHub bridge uses it).

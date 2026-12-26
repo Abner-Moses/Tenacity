@@ -74,9 +74,8 @@ import { ShowCurrentReleaseNotesActionId } from '../../update/common/update.js';
 import { IViewsService } from '../../../services/views/common/viewsService.js';
 import { IQuickInputService } from '../../../../platform/quickinput/common/quickInput.js';
 import { escapeUntrustedMarkdown, IMarkdownString, MarkdownString } from '../../../../base/common/htmlContent.js';
-import { ExtensionGalleryResourceType, ExtensionGalleryServiceUrlConfigKey, getExtensionGalleryManifestResourceUri, IExtensionGalleryManifest, IExtensionGalleryManifestService } from '../../../../platform/extensionManagement/common/extensionGalleryManifest.js';
+import { ExtensionGalleryResourceType, getExtensionGalleryManifestResourceUri, IExtensionGalleryManifestService } from '../../../../platform/extensionManagement/common/extensionGalleryManifest.js';
 import { fromNow } from '../../../../base/common/date.js';
-import { hash } from '../../../../base/common/hash.js';
 import { IUserDataProfilesService } from '../../../../platform/userDataProfile/common/userDataProfile.js';
 
 interface IExtensionStateProvider<T> {
@@ -93,10 +92,6 @@ type ExtensionsLoadClassification = {
 	readonly extensionIds: { classification: 'PublicNonPersonalData'; purpose: 'FeatureInsight'; comment: 'The list of extension ids that are installed.' };
 	readonly count: { classification: 'PublicNonPersonalData'; purpose: 'FeatureInsight'; comment: 'The number of extensions that are installed.' };
 };
-
-function getExtensionVersionKey(extension: { readonly identifier: { readonly id: string }; readonly version: string }): string {
-	return `${extension.identifier.id.toLowerCase()}@${extension.version}`;
-}
 
 export class Extension implements IExtension {
 
@@ -751,8 +746,7 @@ class Extensions extends Disposable {
 	async syncInstalledExtensionsWithGallery(
 		galleryExtensions: IGalleryExtension[],
 		productVersion: IProductVersion,
-		flagExtensionsMissingFromGallery?: IExtensionInfo[],
-		installedVersionBlockingInfo?: ReadonlyMap<string, IExtensionBlockingInfo | undefined>
+		flagExtensionsMissingFromGallery?: IExtensionInfo[]
 	): Promise<void> {
 		const metadataChanged = new Set<Extension>();
 		const latestGalleries = new Map<Extension, IGalleryExtension>();
@@ -771,12 +765,7 @@ class Extensions extends Disposable {
 				if (extension.local && extension.local.type !== ExtensionType.System && !extension.local.identifier.uuid) {
 					extension.local = await this.updateMetadata(extension.local, gallery);
 				}
-				const installedVersionKey = getExtensionVersionKey(extension);
-				const installedBlockingInfoChanged = extension.version === gallery.version
-					? extension.setInstalledBlockingInfo(gallery.blockingInfo)
-					: installedVersionBlockingInfo?.has(installedVersionKey)
-						? extension.setInstalledBlockingInfo(installedVersionBlockingInfo.get(installedVersionKey))
-						: false;
+				const installedBlockingInfoChanged = extension.version === gallery.version && extension.setInstalledBlockingInfo(gallery.blockingInfo);
 				if (!extension.gallery
 					|| extension.gallery.version !== gallery.version
 					|| extension.gallery.properties.targetPlatform !== gallery.properties.targetPlatform
@@ -1231,15 +1220,6 @@ export class ExtensionsWorkbenchService extends Disposable implements IExtension
 		}
 
 		this.initializeAutoUpdate();
-		this.extensionGalleryManifestService.getExtensionGalleryManifest()
-			.then(manifest => {
-				if (this._store.isDisposed) {
-					return;
-				}
-				this.updateExtensionGalleryManifest(manifest);
-				this._register(this.extensionGalleryManifestService.onDidChangeExtensionGalleryManifest(manifest => this.updateExtensionGalleryManifest(manifest)));
-			})
-			.catch(e => this.logService.error('Error while fetching extension gallery manifest', e));
 		this.updateExtensionsNotificaiton();
 		this.reportInstalledExtensionsTelemetry();
 		this._register(this.storageService.onDidChangeValue(StorageScope.PROFILE, EXTENSIONS_DISMISSED_NOTIFICATIONS_KEY, this._store)(e => this.onDidDismissedNotificationsValueChange()));
@@ -1248,11 +1228,6 @@ export class ExtensionsWorkbenchService extends Disposable implements IExtension
 		this._register(Event.debounce(this.onChange, () => undefined, 100)(() => {
 			this.updateExtensionsNotificaiton();
 			this.reportProgressFromOtherSources();
-		}));
-		this._register(this.configurationService.onDidChangeConfiguration(e => {
-			if (e.affectsConfiguration(ExtensionGalleryServiceUrlConfigKey)) {
-				this.updateExtensionsNotificaiton();
-			}
 		}));
 	}
 
@@ -1323,12 +1298,6 @@ export class ExtensionsWorkbenchService extends Disposable implements IExtension
 				this.registerAutoRestartListener();
 			}
 		}));
-	}
-
-	private extensionGalleryManifest: IExtensionGalleryManifest | null = null;
-	private updateExtensionGalleryManifest(manifest: IExtensionGalleryManifest | null): void {
-		this.extensionGalleryManifest = manifest;
-		this.updateExtensionsNotificaiton();
 	}
 
 	private isAutoUpdateEnabled(): boolean {
@@ -1724,24 +1693,6 @@ export class ExtensionsWorkbenchService extends Disposable implements IExtension
 				severity: Severity.Warning,
 				extensions: deprecatedExtensions,
 				key: 'deprecatedExtensions:' + deprecatedExtensions.sort((a, b) => a.identifier.id.localeCompare(b.identifier.id)).map(e => e.identifier.id.toLowerCase()).join('-'),
-			});
-		}
-
-		const privateMarketplaceUrl = this.configurationService.inspect<string>(ExtensionGalleryServiceUrlConfigKey).policyValue;
-		if (privateMarketplaceUrl) {
-			const message = new MarkdownString();
-			let linkUri: string | undefined = this.extensionGalleryManifest ? getExtensionGalleryManifestResourceUri(this.extensionGalleryManifest, ExtensionGalleryResourceType.ContactSupportUri) : undefined;
-			if (!linkUri) {
-				const settingsQuery = `@hasPolicy ${ExtensionGalleryServiceUrlConfigKey}`;
-				linkUri = `command:workbench.action.openSettings?${encodeURIComponent(JSON.stringify(settingsQuery))}`;
-				message.isTrusted = { enabledCommands: ['workbench.action.openSettings'] };
-			}
-			message.appendMarkdown(nls.localize('privateMarketplace', "This window is connected to a [private extension marketplace]({0}) managed by your organization.", linkUri));
-			computedNotificiations.push({
-				message,
-				severity: Severity.Info,
-				extensions: [],
-				key: `privateMarketplace:${hash(privateMarketplaceUrl)}:${hash(linkUri)}`,
 			});
 		}
 
@@ -2210,39 +2161,8 @@ export class ExtensionsWorkbenchService extends Disposable implements IExtension
 			this.logService.trace(`Checking updates for extensions`, infos.map(e => e.id).join(', '));
 			const galleryExtensions = await this.galleryService.getExtensions(infos, { targetPlatform, compatible: true, productVersion: this.getProductVersion() }, CancellationToken.None);
 			if (galleryExtensions.length) {
-				const installedVersionBlockingInfo = await this.getInstalledVersionBlockingInfo(galleryExtensions);
-				await this.syncInstalledExtensionsWithGallery(galleryExtensions, infos, installedVersionBlockingInfo);
+				await this.syncInstalledExtensionsWithGallery(galleryExtensions, infos);
 			}
-		}
-	}
-
-	private async getInstalledVersionBlockingInfo(galleryExtensions: IGalleryExtension[]): Promise<ReadonlyMap<string, IExtensionBlockingInfo | undefined>> {
-		const result = new Map<string, IExtensionBlockingInfo | undefined>();
-		if (!this.configurationService.getValue<string>(ExtensionGalleryServiceUrlConfigKey)) {
-			return result;
-		}
-		const extensionInfos: IExtensionInfo[] = [];
-		for (const installed of this.local) {
-			const gallery = galleryExtensions.find(gallery => areSameExtensions(gallery.identifier, installed.identifier));
-			if (!gallery
-				|| gallery.blockingInfo?.scope === ExtensionBlockingScope.Extension
-				|| gallery.version === installed.version) {
-				continue;
-			}
-			extensionInfos.push({ ...installed.identifier, version: installed.version });
-		}
-		if (!extensionInfos.length) {
-			return result;
-		}
-		try {
-			const installedGalleryExtensions = await this.galleryService.getExtensions(extensionInfos, { includeBlockedVersions: true }, CancellationToken.None);
-			for (const installedGallery of installedGalleryExtensions) {
-				result.set(getExtensionVersionKey(installedGallery), installedGallery.blockingInfo);
-			}
-			return result;
-		} catch (error) {
-			this.logService.error('Error while refreshing installed extension blocking metadata.', getErrorMessage(error));
-			return new Map();
 		}
 	}
 
@@ -2355,8 +2275,7 @@ export class ExtensionsWorkbenchService extends Disposable implements IExtension
 
 	private async syncInstalledExtensionsWithGallery(
 		gallery: IGalleryExtension[],
-		flagExtensionsMissingFromGallery?: IExtensionInfo[],
-		installedVersionBlockingInfo?: ReadonlyMap<string, IExtensionBlockingInfo | undefined>
+		flagExtensionsMissingFromGallery?: IExtensionInfo[]
 	): Promise<void> {
 		const extensions: Extensions[] = [];
 		if (this.localExtensions) {
@@ -2371,7 +2290,7 @@ export class ExtensionsWorkbenchService extends Disposable implements IExtension
 		if (!extensions.length) {
 			return;
 		}
-		await Promise.allSettled(extensions.map(extensions => extensions.syncInstalledExtensionsWithGallery(gallery, this.getProductVersion(), flagExtensionsMissingFromGallery, installedVersionBlockingInfo)));
+		await Promise.allSettled(extensions.map(extensions => extensions.syncInstalledExtensionsWithGallery(gallery, this.getProductVersion(), flagExtensionsMissingFromGallery)));
 		if (this.outdated.length) {
 			this.logService.info(`Auto updating outdated extensions.`, this.outdated.map(e => e.identifier.id).join(', '));
 			this.eventuallyAutoUpdateExtensions();
