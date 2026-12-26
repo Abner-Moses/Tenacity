@@ -6,26 +6,22 @@ each). The plan itself lives in `docs/ROADMAP.md`; don't duplicate it here.
 
 ## Now
 
-- Updated: 2026-12-26 by Claude (Opus 5.6 lead). Stopped mid-item at the owner's request.
-- Where to work: the worktree `.claude/worktrees/final` (branch `claude/9-final`; it has a real `node_modules` and the last build in `target/release/bundle/macos/`). Push it with `git push origin claude/9-final:claude/6.2-python`. The main line `claude/great-johnson-yfcc6q` gets it only after the checks pass and the owner agrees.
+- Updated: 2026-12-26 (evening) by Claude (Opus 5.6 lead).
+- Where to work: the worktree `.claude/worktrees/final` (branch `claude/9-final`; it has a real `node_modules` and the last build in `target/release/bundle/macos/Tenacity.app`). Push it with `git push origin claude/9-final:claude/6.2-python`. The main line `claude/great-johnson-yfcc6q` gets it only after the checks pass and the owner agrees.
 - Active work: nobody. The next agent, Claude or Codex, claims the checks (CODEX-ROADMAP Part C). Codex: start from `docs/BRANCHES.md` "Current base", never on Claude's branch.
 - Current item: the GUI checks in `docs/HAND-CHECKS.md`, run with screen control on the built app. Results are on each line there. No code is left half-done.
-- Skills to load first: `ponytail:ponytail`; `computer-use` (the checks); `superpowers:systematic-debugging` (items 1 and 2); `superpowers:verification-before-completion` before calling anything done. Screen control needs the owner's approval again in a new chat: ask for "Tenacity" and full-screen control.
-- Fixed this round:
-  - The app hung at start after a crash, on macOS's "reopen windows" alert (W74).
-  - The app crashed when opened with a file or folder before setup finished (W75).
-  - The Markdown extension didn't start in the built app: `@vscode/hubrpc` and `zod` were devDependencies.
-  - macOS blocked every webview in the built app, because plain HTTP is refused there (W76).
-  - Extensions can be installed again: the app checks Open VSX's own signature (W77).
+- Skills to load first: `ponytail:ponytail`; `computer-use` (the checks); `superpowers:systematic-debugging` for anything that fails; `superpowers:verification-before-completion` before calling anything done. Screen control needs the owner's approval in a new chat: ask for "Tenacity" (`com.continuum.tenacity`), the renamed app.
+- Done this round:
+  - Webviews render: Markdown preview and extension README checked in a copy of the built app (W78). To debug a webview, copy the .app to a scratch folder, remove the CSP line from its `pre/index.html`, and `fetch` log lines to a small server on `http://log.localhost:<port>`.
+  - Cancel in 3-button dialogs: not reproduced. Two Cancel clicks kept the edit and left the file alone; Don't Save discarded the edit. No code changed.
+  - Product renamed from Tenacity OSS to Tenacity, internal names included (DECISIONS 2026-12-26). Old data folders are left in place and unused.
 - Next task, in this order:
-  1. **Cancel in 3-button dialogs (possible data loss; cause not proven).** Clicking Cancel in "Save / Don't Save / Cancel" saved the file, and Cancel in the signature prompt installed the extension. A temporary trace in `show_message_box` (`src-tauri/src/services/native_host.rs`) showed the dialog plugin itself returning `Custom("Save")`, so the TypeScript side and our index mapping are fine. But one prompt also answered "Save" with no click from the agent, at the same moment as an input event on the Mac, so someone using the keyboard may explain some of it. Repeat it with nobody at the Mac, clicking Cancel by its accessibility element (`app_click` with `element_index`), then with Escape. If it is real, fix it and add a test; Escape should cancel too (it did nothing in the one try).
-  2. **Webviews are still blank** (Markdown preview, probably the extension README too). `index.html` now loads and its service worker registers and activates, but the inner `fake.html` frame is never requested. Suspect: `workerReady` in `src/vs/workbench/contrib/webview/browser/pre/index.html` (about line 277-295) waits for a `controllerchange` event that never arrives or was missed. Not confirmed; check `navigator.serviceWorker.controller` in Safari's Web Inspector on a debug build first.
-  3. **Install an extension from the Extensions view** (HAND-CHECKS A3.3). Signature checking is in (W77) and a real install passes through the same installer code from the command line; only the click in the view is unchecked.
-  4. Run the `NOT RUN` lines in HAND-CHECKS. B1 needs a `main.py` in `~/tc/py`. The scratch folders `~/tc/a`, `~/tc/b` and `~/tc/py` exist.
-  5. Rerun the CI `dmg` workflow by hand. The last run was cancelled because GitHub had no macOS runner free, not by a build error.
-  6. When all checks pass: ask the owner about the merge into the main line, then prune merged branches and worktrees.
+  1. Run the `NOT RUN` lines in HAND-CHECKS on `Tenacity.app`, starting with A4.1 again (the renamed build itself has not been looked at yet) and A3.3 (the owner agreed to installing Prettier from Open VSX). `~/tc/a`, `~/tc/b` and `~/tc/py` (with `main.py`, `.venv`, `.venv2`) are ready.
+  2. Escape in a save prompt: background screen control can't send the key, so press it by hand. It should act as Cancel.
+  3. The CI `dmg` job: see the latest manual run of `macos.yml`.
+  4. When all checks pass: ask the owner about the merge into the main line, then prune merged branches and worktrees.
 - Small things seen, not looked into: `out/cli.js` can't find `cliProcessMain.js` in the unbundled app (`src/vs/code/node/cli.ts` line 122-131 picks the bundled path unless `VSCODE_DEV` is set), so CLI commands such as `--install-extension` fail there; the log line `Unexpected response MIME type. Expected 'application/wasm'` (highlighting works); the Welcome page still shows "Connect to…"; the Extensions view says "Marketplace"; `vscode:disconnect` is logged as an unported channel on reload.
-- Gate results (2026-12-26, with this round's fixes): typecheck 0; layers OK; compile OK; test-node 10,280 / 0; cargo test 118 + 16 / 0. The start, open-event and transport fixes were also checked in the built app.
+- Gate results (2026-12-26, webview fix and rename merged): typecheck 0; layers OK; compile OK; test-node 10,286 / 0 (run with `--workers 4`, which takes seconds); cargo test 118 + 16 / 0; the .app and .dmg build.
 - Known and accepted:
   - `pnpm audit`: 2 high in `domutils` (through `node-html-parser`). Not reachable: it passes its own adapter to `css-select`, and the fixed version is an ES-module major.
   - `capabilities/workbench.json` still grants `core:default`; try dropping it with a check of the app.
@@ -33,6 +29,8 @@ each). The plan itself lives in `docs/ROADMAP.md`; don't duplicate it here.
   - Running a release app from a new location refuses the old cached `seti.woff` path once at startup.
 - Unreviewed [codex] commits: none.
 - Open questions (owner):
+  - `LICENSE.txt` line 3 still says "Continuum (Tenacity OSS)"; agents may not edit that file.
+  - Is the name Tenacity free to use? An audio editor may already have it (not checked).
   - Is the public repository intended now? Turn on private vulnerability reporting in the GitHub settings, which `SECURITY.md` relies on.
   - An Apple Developer ID, for signing and notarization.
 
