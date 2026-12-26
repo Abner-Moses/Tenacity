@@ -9,7 +9,7 @@ import { ActionButton } from './actionButton';
 import { GitArtifactProvider } from './artifactProvider';
 import { GitQuickDiffProvider, StagedResourceQuickDiffProvider } from './quickDiffProvider';
 import type { GitResourceGroup, IRepositoryResolver, Repository } from './repository';
-import { debounceEvent, dispose, EmptyDisposable, eventToPromise, filterEvent, IDisposable, isCopilotWorktreeFolder, onceEvent } from './util';
+import { debounceEvent, dispose, EmptyDisposable, eventToPromise, filterEvent, IDisposable, onceEvent } from './util';
 import { OperationKind } from './operation';
 import type { CommitCommandsCenter } from './postCommitCommands';
 import type { IRemoteSourcePublisherRegistry } from './remotePublisher';
@@ -138,9 +138,7 @@ export class GitSourceControl implements Disposable {
 		const icon = repository.kind === 'submodule'
 			? new ThemeIcon('archive')
 			: repository.kind === 'worktree'
-				? isCopilotWorktreeFolder(repository.root)
-					? new ThemeIcon('chat-sparkle')
-					: new ThemeIcon('worktree')
+				? new ThemeIcon('worktree')
 				: new ThemeIcon('repo');
 
 		const root = Uri.file(repository.root);

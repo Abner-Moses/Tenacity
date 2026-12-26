@@ -2906,7 +2906,7 @@ export class Repository {
 		}
 	}
 
-	async getStatus(opts?: { limit?: number; ignoreSubmodules?: boolean; similarityThreshold?: number; untrackedChanges?: 'mixed' | 'separate' | 'hidden'; cancellationToken?: CancellationToken }): Promise<{ status: IFileStatus[]; statusLength: number; didHitLimit: boolean }> {
+	async getStatus(opts?: { limit?: number; ignoreSubmodules?: boolean; similarityThreshold?: number; untrackedChanges?: 'mixed' | 'separate' | 'hidden'; cancellationToken?: CancellationToken }): Promise<{ status: IFileStatus[]; didHitLimit: boolean }> {
 		if (opts?.cancellationToken && opts?.cancellationToken.isCancellationRequested) {
 			throw new CancellationError();
 		}
@@ -2933,7 +2933,7 @@ export class Repository {
 
 		const child = this.stream(args, { env });
 
-		let result = new Promise<{ status: IFileStatus[]; statusLength: number; didHitLimit: boolean }>((c, e) => {
+		let result = new Promise<{ status: IFileStatus[]; didHitLimit: boolean }>((c, e) => {
 			const parser = new GitStatusParser();
 
 			const onClose = (exitCode: number) => {
@@ -2949,7 +2949,7 @@ export class Repository {
 					}));
 				}
 
-				c({ status: parser.status, statusLength: parser.status.length, didHitLimit: false });
+				c({ status: parser.status, didHitLimit: false });
 			};
 
 			const limit = opts?.limit ?? 10000;
@@ -2961,7 +2961,7 @@ export class Repository {
 					child.stdout?.removeListener('data', onStdoutData);
 					child.kill();
 
-					c({ status: parser.status.slice(0, limit), statusLength: parser.status.length, didHitLimit: true });
+					c({ status: parser.status.slice(0, limit), didHitLimit: true });
 				}
 			};
 
@@ -2981,7 +2981,7 @@ export class Repository {
 		});
 
 		if (opts?.cancellationToken) {
-			const cancellationPromise = new Promise<{ status: IFileStatus[]; statusLength: number; didHitLimit: boolean }>((_, e) => {
+			const cancellationPromise = new Promise<{ status: IFileStatus[]; didHitLimit: boolean }>((_, e) => {
 				disposables.push(onceEvent(opts.cancellationToken!.onCancellationRequested)(() => {
 					try {
 						child.kill();
@@ -2997,8 +2997,8 @@ export class Repository {
 		}
 
 		try {
-			const { status, statusLength, didHitLimit } = await result;
-			return { status, statusLength, didHitLimit };
+			const { status, didHitLimit } = await result;
+			return { status, didHitLimit };
 		}
 		finally {
 			dispose(disposables);
