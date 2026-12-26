@@ -5,9 +5,7 @@
 
 import { Cancellation } from '@vscode/sync-api-common/lib/common/messageCancellation';
 import * as vscode from 'vscode';
-import { RequestArgs } from '../commands/tsserverRequests';
 import { TypeScriptServiceConfiguration } from '../configuration/configuration';
-import { TelemetryReporter } from '../logging/telemetry';
 import Tracer from '../logging/tracer';
 import { CallbackMap, type CallbackItem } from '../tsServer/callbackMap';
 import { RequestItem, RequestQueue, RequestQueueingType } from '../tsServer/requestQueue';
@@ -101,7 +99,6 @@ export class SingleTsServer extends Disposable implements ITypeScriptServer {
 		private readonly _tsServerLog: TsServerLog | undefined,
 		private readonly _requestCanceller: OngoingRequestCanceller,
 		private readonly _version: TypeScriptVersion,
-		private readonly _telemetryReporter: TelemetryReporter,
 		private readonly _tracer: Tracer,
 	) {
 		super();
@@ -169,9 +166,6 @@ export class SingleTsServer extends Disposable implements ITypeScriptServer {
 							this._tracer.traceRequestCompleted(this._serverId, 'requestCompleted', seq, callback);
 							callback.onSuccess(undefined);
 						}
-						if ((event as Proto.RequestCompletedEvent).body.performanceData) {
-							this._onEvent.fire(event);
-						}
 					} else {
 						this._tracer.traceEvent(this._serverId, event);
 						this._onEvent.fire(event);
@@ -188,10 +182,6 @@ export class SingleTsServer extends Disposable implements ITypeScriptServer {
 
 	private tryCancelRequest(request: Proto.Request, command: string): boolean {
 		const seq = request.seq;
-		const callback = this._callbacks.peek(seq);
-		if (callback?.traceId !== undefined) {
-			this._telemetryReporter.logTraceEvent('TSServer.tryCancelRequest', callback.traceId, JSON.stringify({ command, cancelled: true }));
-		}
 		try {
 			if (this._requestQueue.tryDeletePendingRequest(seq)) {
 				this.logTrace(`Canceled request with sequence number ${seq}`);
@@ -212,9 +202,6 @@ export class SingleTsServer extends Disposable implements ITypeScriptServer {
 		const callback = this.fetchCallback(response.request_seq);
 		if (!callback) {
 			return;
-		}
-		if (callback.traceId !== undefined) {
-			this._telemetryReporter.logTraceEvent('TSServerRequest.dispatchResponse', callback.traceId, JSON.stringify({ command: response.command, success: response.success, performanceData: response.performanceData }));
 		}
 		this._tracer.traceResponse(this._serverId, response, callback);
 		if (response.success) {
@@ -238,21 +225,13 @@ export class SingleTsServer extends Disposable implements ITypeScriptServer {
 		let result: Promise<ServerResponse.Response<Proto.Response>> | undefined;
 		if (executeInfo.expectsResult) {
 			result = new Promise<ServerResponse.Response<Proto.Response>>((resolve, reject) => {
-				const item: CallbackItem<ServerResponse.Response<Proto.Response> | undefined> = typeof request.arguments?.$traceId === 'string'
-					? {
-						onSuccess: resolve as () => ServerResponse.Response<Proto.Response> | undefined,
-						onError: reject,
-						queuingStartTime: Date.now(),
-						isAsync: executeInfo.isAsync,
-						command: request.command,
-						traceId: request.arguments.$traceId
-					} : {
-						onSuccess: resolve as () => ServerResponse.Response<Proto.Response> | undefined,
-						onError: reject,
-						queuingStartTime: Date.now(),
-						isAsync: executeInfo.isAsync,
-						command: request.command,
-					};
+				const item: CallbackItem<ServerResponse.Response<Proto.Response> | undefined> = {
+					onSuccess: resolve as () => ServerResponse.Response<Proto.Response> | undefined,
+					onError: reject,
+					queuingStartTime: Date.now(),
+					isAsync: executeInfo.isAsync,
+					command: request.command,
+				};
 				this._callbacks.add(request.seq, item, executeInfo.isAsync);
 				if (executeInfo.token) {
 
@@ -265,63 +244,13 @@ export class SingleTsServer extends Disposable implements ITypeScriptServer {
 						this.tryCancelRequest(request, command);
 					});
 				}
-			}).catch((err: Error) => {
-				if (err instanceof TypeScriptServerError) {
-					if (!executeInfo.token?.isCancellationRequested) {
-						/* __GDPR__
-							"languageServiceErrorResponse" : {
-								"owner": "mjbvz",
-								"${include}": [
-									"${TypeScriptCommonProperties}",
-									"${TypeScriptRequestErrorProperties}"
-								]
-							}
-						*/
-						this._telemetryReporter.logTelemetry('languageServiceErrorResponse', err.telemetry);
-					}
-				}
-
-				throw err;
 			});
 		}
 
 		this._requestQueue.enqueue(requestInfo);
-		const traceId = (args as RequestArgs | undefined)?.$traceId;
-		if (args && typeof traceId === 'string') {
-			const queueLength = this._requestQueue.length - 1;
-			const pendingResponses = this._pendingResponses.size;
-			const data: { command: string; queueLength: number; pendingResponses: number; queuedCommands?: string[]; pendingCommands?: string[] } = {
-				command: request.command,
-				queueLength,
-				pendingResponses
-			};
-			if (queueLength > 0) {
-				data.queuedCommands = this._requestQueue.getQueuedCommands(true);
-			}
-			if (pendingResponses > 0) {
-				data.pendingCommands = this.getPendingCommands();
-			}
-
-			this._telemetryReporter.logTraceEvent('TSServer.enqueueRequest', traceId, JSON.stringify(data));
-		}
 		this.sendNextRequests();
 
 		return [result];
-	}
-
-	private getPendingCommands(): string[] {
-		const result: string[] = [];
-		for (const seq of this._pendingResponses) {
-			const callback = this._callbacks.peek(seq);
-			if (typeof callback?.command !== 'string') {
-				continue;
-			}
-			result.push(callback.command);
-			if (result.length >= 5) {
-				break;
-			}
-		}
-		return result;
 	}
 
 	private sendNextRequests(): void {
@@ -343,9 +272,6 @@ export class SingleTsServer extends Disposable implements ITypeScriptServer {
 
 		try {
 			this.write(serverRequest);
-			if (typeof serverRequest.arguments?.$traceId === 'string') {
-				this._telemetryReporter.logTraceEvent('TSServer.sendRequest', serverRequest.arguments.$traceId, JSON.stringify({ command: serverRequest.command }));
-			}
 		} catch (err) {
 			const callback = this.fetchCallback(serverRequest.seq);
 			callback?.onError(err);

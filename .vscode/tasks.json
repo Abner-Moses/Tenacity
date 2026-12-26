@@ -294,32 +294,6 @@
 			"detail": "Runs the tsec security rules over src/tsconfig.tsec.json"
 		},
 		{
-			"label": "Launch Monaco Editor Vite",
-			"type": "shell",
-			"command": "pnpm run dev",
-			"options": {
-				"cwd": "./build/vite/"
-			},
-			"isBackground": true,
-			"problemMatcher": {
-				"owner": "vite",
-				"fileLocation": "absolute",
-				"pattern": {
-					"regexp": "^(.+?):(\\d+):(\\d+):\\s+(error|warning)\\s+(.*)$",
-					"file": 1,
-					"line": 2,
-					"column": 3,
-					"severity": 4,
-					"message": 5
-				},
-				"background": {
-					"activeOnStart": true,
-					"beginsPattern": ".*VITE.*",
-					"endsPattern": "(Local|Network):.*"
-				}
-			}
-		},
-		{
 			"type": "shell",
 			"command": "pnpm run watch-client",
 			"label": "Watch Client",

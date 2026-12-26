@@ -9,7 +9,6 @@ import { IMouseWheelEvent } from '../../base/browser/mouseEvent.js';
 import { inputLatency } from '../../base/browser/performance.js';
 import { CodeWindow } from '../../base/browser/window.js';
 import { BugIndicatingError, onUnexpectedError } from '../../base/common/errors.js';
-import { coalesce } from '../../base/common/arrays.js';
 import { Disposable, DisposableStore, IDisposable, toDisposable } from '../../base/common/lifecycle.js';
 import { IPointerHandlerHelper } from './controller/mouseHandler.js';
 import { PointerHandlerLastRenderData } from './controller/mouseTarget.js';
@@ -61,7 +60,6 @@ import { IInstantiationService } from '../../platform/instantiation/common/insta
 import { IColorTheme, getThemeTypeSelector } from '../../platform/theme/common/themeService.js';
 import { ViewGpuContext } from './gpu/viewGpuContext.js';
 import { ViewLinesGpu } from './viewParts/viewLinesGpu/viewLinesGpu.js';
-import { EditorViewGpu, EDITOR_VIEW_GPU_CAPABILITIES, type EditorViewGpuCapabilities } from './viewParts/editorViewGpu/editorViewGpu.js';
 import { AbstractEditContext } from './controller/editContext/editContext.js';
 import { IClipboardCopyEvent, IClipboardPasteEvent } from './controller/editContext/clipboardUtils.js';
 import { IVisibleRangeProvider, TextAreaEditContext } from './controller/editContext/textArea/textAreaEditContext.js';
@@ -101,16 +99,13 @@ export class View extends ViewEventHandler {
 	private readonly _viewLines: ViewLines;
 	private _viewLinesGpu?: ViewLinesGpu;
 
-	// Experimental @vscode/editor-view (Rust/WASM) renderer
-	private _editorViewGpu?: EditorViewGpu;
-
 	// These are parts, but we must do some API related calls on them, so we keep a reference
 	private readonly _viewZones: ViewZones;
 	private readonly _contentWidgets: ViewContentWidgets;
 	private readonly _overlayWidgets: ViewOverlayWidgets;
 	private readonly _glyphMarginWidgets: GlyphMarginWidgets;
 	private readonly _margin: Margin;
-	private _viewCursors?: ViewCursors;
+	private _viewCursors!: ViewCursors;
 	private readonly _viewParts: ViewPart[];
 	private readonly _viewController: ViewController;
 
@@ -270,121 +265,52 @@ export class View extends ViewEventHandler {
 		const gpuAcceleration = this._context.configuration.options.get(EditorOption.experimentalGpuAcceleration);
 		this._viewGpuContext = undefined;
 		this._viewLinesGpu = undefined;
-		this._editorViewGpu = undefined;
 		if (gpuAcceleration === 'on') {
 			this._viewGpuContext = this._renderer.add(this._instantiationService.createInstance(ViewGpuContext, this._context));
 			this._viewLinesGpu = this._renderer.add(this._instantiationService.createInstance(ViewLinesGpu, this._context, this._viewGpuContext));
-		} else if (gpuAcceleration === 'editorView') {
-			this._editorViewGpu = this._instantiationService.createInstance(EditorViewGpu, this._context, this.domNode.domNode);
-			this._renderer.add(this._editorViewGpu.onDidChangeReady(() => {
-				this.domNode.setClassName(this._getEditorClassName());
-				// Render every part: the ones that measure text through the renderer
-				// (cursors, content widgets, the edit context) found no positions
-				// before it existed, and nothing else re-renders them, such as a
-				// click in an empty document that leaves the cursor at 1:1. Surface
-				// painters such as the minimap's also start or stop painting.
-				this.render(false, true);
-			}));
 		}
 		this._viewLines.setViewGpuContext(this._viewGpuContext);
-		// The editorView renderer paints the text itself: `ViewLines` renders no
-		// DOM lines while it does, and measures the text through it.
-		this._viewLines.setTextRenderer(this._editorViewGpu);
-
-		// In `editorView` mode the `@vscode/editor-view` (Rust/WASM) canvas draws
-		// the surfaces it owns, so we skip constructing/mounting/ticking the DOM
-		// view parts for those surfaces entirely (that parallel-DOM work is exactly
-		// the CPU cost this renderer exists to remove). `gpu` is null in every other
-		// mode, so the gates below are no-ops and the full DOM view is built as
-		// before.
-		const gpu: EditorViewGpuCapabilities | null = gpuAcceleration === 'editorView' ? EDITOR_VIEW_GPU_CAPABILITIES : null;
-
 		// Decorations overview ruler
-		let decorationsOverviewRuler: DecorationsOverviewRuler | undefined;
-		if (!gpu?.overviewRuler) {
-			decorationsOverviewRuler = new DecorationsOverviewRuler(this._context, this._editorViewGpu?.overviewRulerPainter);
-		}
+		const decorationsOverviewRuler = new DecorationsOverviewRuler(this._context);
 
-		let scrollDecoration: ScrollDecorationViewPart | undefined;
-		if (!gpu?.scrollDecoration) {
-			scrollDecoration = new ScrollDecorationViewPart(this._context);
-		}
+		const scrollDecoration = new ScrollDecorationViewPart(this._context);
 
 		const contentOverlays: DynamicViewOverlay[] = [];
-		if (!gpu?.currentLine) { contentOverlays.push(new CurrentLineHighlightOverlay(this._context)); }
-		if (!gpu?.selection) { contentOverlays.push(new SelectionsOverlay(this._context)); }
-		if (!gpu?.guides) { contentOverlays.push(new IndentGuidesOverlay(this._context)); }
-		if (!gpu?.decorations) {
-			const editorViewGpu = gpu?.supportedContentDecorations ? this._editorViewGpu : undefined;
-			contentOverlays.push(new DecorationsOverlay(
-				this._context,
-				editorViewGpu ? decoration => !editorViewGpu.ownsContentDecoration(decoration) : undefined,
-			));
-		}
-		if (!gpu?.whitespace) {
-			contentOverlays.push(new WhitespaceOverlay(this._context));
-		}
+		contentOverlays.push(new CurrentLineHighlightOverlay(this._context));
+		contentOverlays.push(new SelectionsOverlay(this._context));
+		contentOverlays.push(new IndentGuidesOverlay(this._context));
+		contentOverlays.push(new DecorationsOverlay(this._context));
+		contentOverlays.push(new WhitespaceOverlay(this._context));
 		contentOverlays.push(new WordWrapIndicatorOverlay(this._context));
-		let contentViewOverlays: ContentViewOverlays | undefined;
-		if (contentOverlays.length > 0) {
-			contentViewOverlays = new ContentViewOverlays(this._context);
-			for (const overlay of contentOverlays) {
-				contentViewOverlays.addDynamicOverlay(overlay);
-			}
-			if (gpu) {
-				// The renderer paints what these overlays draw in the DOM editor;
-				// what is left (unsupported decorations, wrap indicators) is rare.
-				contentViewOverlays.omitLinesWhileEmpty();
-			}
+		const contentViewOverlays = new ContentViewOverlays(this._context);
+		for (const overlay of contentOverlays) {
+			contentViewOverlays.addDynamicOverlay(overlay);
 		}
 
 		const marginOverlays: DynamicViewOverlay[] = [];
-		if (!gpu?.currentLine) { marginOverlays.push(new CurrentLineMarginHighlightOverlay(this._context)); }
-		if (!gpu?.decorations) {
-			marginOverlays.push(new MarginViewLineDecorationsOverlay(this._context));
-			marginOverlays.push(new LinesDecorationsOverlay(this._context));
-		}
-		if (!gpu?.lineNumbers) {
-			marginOverlays.push(new LineNumbersOverlay(this._context));
-		} else if (this._editorViewGpu) {
-			// Decorated line numbers (coverage, agent feedback) can carry arbitrary
-			// CSS, so the DOM renders them above the canvas.
-			marginOverlays.push(new LineNumbersOverlay(this._context, true));
-		}
+		marginOverlays.push(new CurrentLineMarginHighlightOverlay(this._context));
+		marginOverlays.push(new MarginViewLineDecorationsOverlay(this._context));
+		marginOverlays.push(new LinesDecorationsOverlay(this._context));
+		marginOverlays.push(new LineNumbersOverlay(this._context));
 		if (this._viewGpuContext) {
 			marginOverlays.push(new GpuMarkOverlay(this._context, this._viewGpuContext));
 		}
-		let marginViewOverlays: MarginViewOverlays | undefined;
-		if (marginOverlays.length > 0) {
-			marginViewOverlays = new MarginViewOverlays(this._context);
-			for (const overlay of marginOverlays) {
-				marginViewOverlays.addDynamicOverlay(overlay);
-			}
+		const marginViewOverlays = new MarginViewOverlays(this._context);
+		for (const overlay of marginOverlays) {
+			marginViewOverlays.addDynamicOverlay(overlay);
 		}
 
-		this._viewCursors = undefined;
-		if (!gpu?.cursor) {
-			this._viewCursors = new ViewCursors(this._context);
-		}
+		this._viewCursors = new ViewCursors(this._context);
 
-		let rulers: Rulers | RulersGpu | undefined;
-		if (this._viewGpuContext) {
-			rulers = new RulersGpu(this._context, this._viewGpuContext);
-		} else if (!gpu?.rulers) {
-			rulers = new Rulers(this._context);
-		}
+		const rulers = this._viewGpuContext
+			? new RulersGpu(this._context, this._viewGpuContext)
+			: new Rulers(this._context);
 
-		let blockOutline: BlockDecorations | undefined;
-		if (!gpu?.blockDecorations) {
-			blockOutline = new BlockDecorations(this._context);
-		}
+		const blockOutline = new BlockDecorations(this._context);
 
-		let minimap: Minimap | undefined;
-		if (!gpu?.minimap) {
-			minimap = new Minimap(this._context, this._editorViewGpu?.minimapPainter);
-		}
+		const minimap = new Minimap(this._context);
 
-		this._rendererParts = coalesce([this._editorViewGpu, decorationsOverviewRuler, scrollDecoration, contentViewOverlays, marginViewOverlays, this._viewCursors, rulers, blockOutline, minimap]);
+		this._rendererParts = [decorationsOverviewRuler, scrollDecoration, contentViewOverlays, marginViewOverlays, this._viewCursors, rulers, blockOutline, minimap];
 		this._viewParts.push(...this._rendererParts);
 		this._rendererEventHandlers = [...this._rendererParts, ...contentOverlays, ...marginOverlays];
 		if (this._viewLinesGpu) {
@@ -393,51 +319,26 @@ export class View extends ViewEventHandler {
 
 		// -------------- Wire dom nodes up, among those that stay
 
-		if (decorationsOverviewRuler) {
-			const overviewRulerData = this._scrollbar.getOverviewRulerLayoutInfo();
-			this._mountRendererNode(overviewRulerData.parent, decorationsOverviewRuler.getDomNode(), overviewRulerData.insertBefore);
-			const painterDomNode = decorationsOverviewRuler.getPainterDomNode();
-			if (painterDomNode) {
-				this._mountRendererNode(overviewRulerData.parent, painterDomNode, overviewRulerData.insertBefore);
-			}
-		}
+		const overviewRulerData = this._scrollbar.getOverviewRulerLayoutInfo();
+		this._mountRendererNode(overviewRulerData.parent, decorationsOverviewRuler.getDomNode(), overviewRulerData.insertBefore);
 
 		const linesContent = this._linesContent.domNode;
-		if (contentViewOverlays) {
-			this._mountRendererNode(linesContent, contentViewOverlays.getDomNode().domNode, this._viewZones.domNode.domNode);
-		}
-		if (rulers && 'domNode' in rulers) {
+		this._mountRendererNode(linesContent, contentViewOverlays.getDomNode().domNode, this._viewZones.domNode.domNode);
+		if ('domNode' in rulers) {
 			this._mountRendererNode(linesContent, rulers.domNode.domNode, this._viewZones.domNode.domNode);
 		}
-		if (this._viewCursors) {
-			this._mountRendererNode(linesContent, this._viewCursors.getDomNode().domNode, this._contentWidgets.domNode.domNode.nextSibling);
-		}
+		this._mountRendererNode(linesContent, this._viewCursors.getDomNode().domNode, this._contentWidgets.domNode.domNode.nextSibling);
 
-		if (marginViewOverlays) {
-			this._mountRendererNode(this._margin.getDomNode().domNode, marginViewOverlays.getDomNode().domNode, this._glyphMarginWidgets.domNode.domNode);
-		}
+		this._mountRendererNode(this._margin.getDomNode().domNode, marginViewOverlays.getDomNode().domNode, this._glyphMarginWidgets.domNode.domNode);
 
 		const overflowGuard = this._overflowGuardContainer.domNode;
-		if (this._editorViewGpu) {
-			// The editorView canvas is the bottom layer, like the DOM text it
-			// replaces: gutter decorations, view zones, content widgets, rulers and
-			// fallback decorations stay above it (their backgrounds turn transparent
-			// once the renderer is ready, see editorViewGpu.css).
-			this._mountRendererNode(overflowGuard, this._editorViewGpu.canvas.domNode, this._margin.getDomNode().domNode);
-		}
 		const overlayWidgets = this._overlayWidgets.getDomNode().domNode;
 		if (this._viewGpuContext) {
 			this._mountRendererNode(overflowGuard, this._viewGpuContext.canvas.domNode, overlayWidgets);
 		}
-		if (scrollDecoration) {
-			this._mountRendererNode(overflowGuard, scrollDecoration.getDomNode().domNode, overlayWidgets);
-		}
-		if (blockOutline) {
-			this._mountRendererNode(overflowGuard, blockOutline.domNode.domNode, overlayWidgets.nextSibling);
-		}
-		if (minimap) {
-			this._mountRendererNode(overflowGuard, minimap.getDomNode().domNode, overlayWidgets.nextSibling);
-		}
+		this._mountRendererNode(overflowGuard, scrollDecoration.getDomNode().domNode, overlayWidgets);
+		this._mountRendererNode(overflowGuard, blockOutline.domNode.domNode, overlayWidgets.nextSibling);
+		this._mountRendererNode(overflowGuard, minimap.getDomNode().domNode, overlayWidgets.nextSibling);
 	}
 
 	/** Insert a node of the renderer into `parent`; it is removed with the renderer. */
@@ -545,7 +446,7 @@ export class View extends ViewEventHandler {
 
 	private _createPointerHandlerHelper(marginDomNode: HTMLElement): IPointerHandlerHelper {
 		// Read when hit testing: the renderer can change.
-		const getViewLineHitTestProvider = () => this._editorViewGpu ?? this._viewLinesGpu;
+		const getViewLineHitTestProvider = () => this._viewLinesGpu;
 		return {
 			viewDomNode: this.domNode.domNode,
 			marginDomNode,
@@ -564,7 +465,7 @@ export class View extends ViewEventHandler {
 			},
 
 			getLastRenderData: (): PointerHandlerLastRenderData => {
-				const lastViewCursorsRenderData = this._viewCursors?.getLastRenderData() || [];
+				const lastViewCursorsRenderData = this._viewCursors.getLastRenderData() || [];
 				const lastTextareaPosition = this._editContext.getLastRenderData();
 				return new PointerHandlerLastRenderData(lastViewCursorsRenderData, lastTextareaPosition);
 			},
@@ -631,8 +532,7 @@ export class View extends ViewEventHandler {
 
 	private _getEditorClassName() {
 		const focused = this._editContext.isFocused() ? ' focused' : '';
-		const editorView = this._editorViewGpu?.editorClassName ? ' ' + this._editorViewGpu.editorClassName : '';
-		return this._context.configuration.options.get(EditorOption.editorClassName) + ' ' + getThemeTypeSelector(this._context.theme.type) + focused + editorView;
+		return this._context.configuration.options.get(EditorOption.editorClassName) + ' ' + getThemeTypeSelector(this._context.theme.type) + focused;
 	}
 
 	// --- begin event handlers

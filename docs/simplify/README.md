@@ -83,7 +83,10 @@ waits for an owner decision.
 
 First round, merged 2026-12-26 (about 85,000 lines fewer): rows 1, 4, 5 and 7 of the table, most of row 3, BOUND-1,
 BOUND-3, BOUND-4 and MAIN-1, the private marketplace and the browser-only extension services. The findings keep their old
-line numbers. Still open from the table: 2, 6, 8, 9, 10. `git log --grep=simplify` lists every change.
+line numbers. `git log --grep=simplify` lists every change.
+
+Second round, 2026-12-26 (about 35,000 lines fewer): rows 2, 6, 8, 9 and the private-package half of row 10, and all the bugs
+below. The table is done, except the second renderer of EDIT-1 (`editor.experimentalGpuAcceleration: on`), an owner decision.
 
 ## Recursion
 
@@ -110,11 +113,10 @@ These are recorded decisions, not mistakes. The numbers are here so the owner ca
 
 ## Bugs found on the way
 
-Fixed since: NODE-1 (helper programs could crash) and the build tests that always failed
-([BUILD-4](build-and-tests.md)). Still open: an unescaped variable name in
-[FEAT-4](workbench-features.md), a broken settings link in [extension-management](extension-management.md), a `return` that
-should be `continue` in [extension-api](extension-api.md), calls to missing commands in
-[EXT-3](built-in-extensions.md), and a loop limit that never triggers in [SHELL-3](workbench-shell.md).
+All fixed: helper programs could crash (NODE-1), build tests that always failed ([BUILD-4](build-and-tests.md)), an unescaped
+variable name ([FEAT-4](workbench-features.md)), a broken settings link ([extension-management](extension-management.md)), a
+`return` that should be `continue` ([extension-api](extension-api.md)), calls to missing commands
+([EXT-3](built-in-extensions.md)), and a loop limit that never triggered ([SHELL-3](workbench-shell.md)).
 
 ## What was covered
 

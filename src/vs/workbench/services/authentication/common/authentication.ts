@@ -3,8 +3,7 @@
  *  Licensed under the MIT License. See License.txt in the project root for license information.
  *--------------------------------------------------------------------------------------------*/
 import { Event } from '../../../../base/common/event.js';
-import { IDisposable } from '../../../../base/common/lifecycle.js';
-import { IAuthenticationChallenge, IAuthorizationProtectedResourceMetadata, IAuthorizationServerMetadata } from '../../../../base/common/oauth.js';
+import { IAuthenticationChallenge } from '../../../../base/common/oauth.js';
 import { filter } from '../../../../base/common/objects.js';
 import { compare } from '../../../../base/common/strings.js';
 import { URI } from '../../../../base/common/uri.js';
@@ -119,16 +118,6 @@ export interface AllowedExtension {
 	trusted?: boolean;
 }
 
-export interface IAuthenticationProviderHostDelegate {
-	/** Priority for this delegate, delegates are tested in descending priority order */
-	readonly priority: number;
-	create(authorizationServer: URI, serverMetadata: IAuthorizationServerMetadata, resource: IAuthorizationProtectedResourceMetadata | undefined, clientId?: string, clientSecret?: string, providerId?: string): Promise<string>;
-}
-
-export function getDynamicAuthenticationProviderId(authorizationServer: URI, resource: IAuthorizationProtectedResourceMetadata | undefined): string {
-	return resource ? `${authorizationServer.toString(true)} ${resource.resource}` : authorizationServer.toString(true);
-}
-
 export const IAuthenticationService = createDecorator<IAuthenticationService>('IAuthenticationService');
 
 export interface IAuthenticationService {
@@ -175,12 +164,6 @@ export interface IAuthenticationService {
 	 * @param id The id of the provider to check
 	 */
 	isAuthenticationProviderRegistered(id: string): boolean;
-
-	/**
-	 * Checks if an authentication provider is dynamic
-	 * @param id The id of the provider to check
-	 */
-	isDynamicAuthenticationProvider(id: string): boolean;
 
 	/**
 	 * Registers an authentication provider
@@ -244,18 +227,6 @@ export interface IAuthenticationService {
 	 * @param resourceServer The resource server URI that should match the provider's resourceServer (if defined)
 	 */
 	getOrActivateProviderIdForServer(authorizationServer: URI, resourceServer?: URI): Promise<string | undefined>;
-
-	/**
-	 * Allows the ability register a delegate that will be used to start authentication providers
-	 * @param delegate The delegate to register
-	 */
-	registerAuthenticationProviderHostDelegate(delegate: IAuthenticationProviderHostDelegate): IDisposable;
-
-	/**
-	 * Creates a dynamic authentication provider. An explicit provider ID scopes its stored registration and tokens.
-	 */
-	createDynamicAuthenticationProvider(authorizationServer: URI, serverMetadata: IAuthorizationServerMetadata, resourceMetadata: IAuthorizationProtectedResourceMetadata | undefined, clientId?: string, clientSecret?: string, providerId?: string): Promise<IAuthenticationProvider | undefined>;
-
 }
 
 // TODO: Move this into MainThreadAuthentication

@@ -30,13 +30,7 @@ import { completionApi, MarkdownEditorLanguageFeatures } from './markdownEditorL
 import { MarkdownEditorImagePaste } from './markdownEditorImagePaste';
 import { MarkdownEditorNavigation } from './markdownEditorNavigation';
 import { MarkdownEditorUndoGrouper } from './markdownEditorUndoGrouping';
-import { MarkdownEditorSessionTelemetry, type MarkdownEditorViewState } from './markdownEditorTelemetry';
-import { MAX_SCANNED_DOCUMENT_LENGTH, scanMarkdownFeatures } from './markdownDocumentFeatures';
 import { MarkdownPreviewConfiguration } from './previewConfig';
-
-/** Delay before a new Markdown editor's document is scanned for telemetry, to stay off the open path. */
-const FEATURE_SCAN_DELAY_MS = 2_000;
-import type { TelemetryReporter } from '../telemetryReporter';
 
 export interface MarkdownCodeBlockEditorApiV1 {
 	getProvider(providerId: string): MarkdownCodeBlockEditorProviderApi | undefined;
@@ -276,8 +270,6 @@ export class MarkdownEditorProvider extends Disposable implements vscode.CustomT
 	readonly #linkOpener: MdLinkOpener;
 	readonly #contributions: MarkdownContributionProvider;
 	readonly #logger: ILogger;
-	readonly #telemetryReporter: TelemetryReporter;
-	readonly #telemetrySessions = new Set<MarkdownEditorSessionTelemetry>();
 	readonly #webviewPanels = new Map<vscode.WebviewPanel, AuthenticatedWebview>();
 	readonly #configurationUpdaters = new Map<vscode.WebviewPanel, { readonly document: vscode.TextDocument; readonly post: () => void }>();
 	#zoomDelta = 0;
@@ -295,7 +287,6 @@ export class MarkdownEditorProvider extends Disposable implements vscode.CustomT
 		linkOpener: MdLinkOpener,
 		contributions: MarkdownContributionProvider,
 		logger: ILogger,
-		telemetryReporter: TelemetryReporter,
 	) {
 		super();
 		this.#extensionUri = extensionUri;
@@ -303,10 +294,7 @@ export class MarkdownEditorProvider extends Disposable implements vscode.CustomT
 		this.#linkOpener = linkOpener;
 		this.#contributions = contributions;
 		this.#logger = logger;
-		this.#telemetryReporter = telemetryReporter;
 		this.#mediaRoot = vscode.Uri.joinPath(this.#extensionUri, 'markdown-editor-out');
-		// Editors still open when the extension deactivates (window closed or reloaded) end here.
-		this._register(new vscode.Disposable(() => this.endTelemetrySessions()));
 		this._register(new vscode.Disposable(() => {
 			void vscode.commands.executeCommand('setContext', 'markdownEditorFocus', false);
 		}));
@@ -388,8 +376,6 @@ export class MarkdownEditorProvider extends Disposable implements vscode.CustomT
 				replayTextOverride = undefined;
 			}
 		};
-		// Counts the editor's own writes for telemetry
-		const editorWrites = new vscode.EventEmitter<void>();
 		const syncedDocument: SyncedTextDocument = {
 			get version() { return vsCodeDocument.version; },
 			getText: () => replayTextOverride ?? vsCodeDocument.getText(),
@@ -455,7 +441,6 @@ export class MarkdownEditorProvider extends Disposable implements vscode.CustomT
 						replayChange(buffer[i].text, buffer[i].change);
 					}
 				}
-				editorWrites.fire();
 				return true;
 			},
 			onDidChangeText: onDidChangeText.event,
@@ -466,12 +451,11 @@ export class MarkdownEditorProvider extends Disposable implements vscode.CustomT
 			forwardDocumentChange.dispose();
 			onDidChangeText.dispose();
 			vsCodeDocument.dispose();
-			editorWrites.dispose();
 		});
 		const webview = new AuthenticatedWebview(webviewPanel.webview, this.#logger, connection => sync.connect(connection));
 		this.#webviewPanels.set(webviewPanel, webview);
 		const codeBlockEditorProviders = this.#loadCodeBlockEditorProviders(webviewPanel.webview);
-		this.#wireSingle(document, webviewPanel, originalDocument, codeBlockEditorProviders, webview, sync, editorWrites.event, undoGrouper, () => applyingEditorEdit);
+		this.#wireSingle(document, webviewPanel, originalDocument, codeBlockEditorProviders, webview, sync, undoGrouper, () => applyingEditorEdit);
 	}
 
 	/**
@@ -507,7 +491,6 @@ export class MarkdownEditorProvider extends Disposable implements vscode.CustomT
 		initialCodeBlockEditorProviders: Promise<readonly CodeBlockEditorProviderDefinition[]>,
 		editorWebview: AuthenticatedWebview,
 		sync: TextDocumentSync,
-		editorWrites: vscode.Event<void>,
 		undoGrouper: MarkdownEditorUndoGrouper,
 		isApplyingEditorEdit: () => boolean,
 	): void {
@@ -515,8 +498,6 @@ export class MarkdownEditorProvider extends Disposable implements vscode.CustomT
 		let documentReadonly = document.isReadonly;
 		let userReadonly = this.#getInitialReadonly(document);
 		const isEffectiveReadonly = (): boolean => documentReadonly || userReadonly;
-		// Inline diff editors are not usage sessions of the Markdown editor itself
-		const telemetry = originalDocument ? undefined : this.#startTelemetrySession(document, webviewPanel, isEffectiveReadonly());
 		let codeBlockEditorProviders: readonly CodeBlockEditorProviderDefinition[] | undefined;
 		let contributionUpdate = 0;
 		const resolveCancellation = new vscode.CancellationTokenSource();
@@ -598,13 +579,8 @@ export class MarkdownEditorProvider extends Disposable implements vscode.CustomT
 				return false;
 			}
 			undoGrouper.reset();
-			const applied = await vscode.workspace.applyEdit(edit, metadata);
-			if (applied) {
-				telemetry?.session.recordEdit();
-			}
-			return applied;
+			return vscode.workspace.applyEdit(edit, metadata);
 		};
-		const editorWriteListener = editorWrites(() => telemetry?.session.recordEdit());
 		const rename = new MarkdownEditorRename(document, sync,
 			() => !documentReadonly && webviewPanel.active && !resolveCancellation.token.isCancellationRequested,
 			{ ...renameApi, apply: applyPanelEdit });
@@ -693,7 +669,6 @@ export class MarkdownEditorProvider extends Disposable implements vscode.CustomT
 					return;
 				}
 				userReadonly = message.readonly;
-				telemetry?.session.setMode(isEffectiveReadonly() ? 'read' : 'edit');
 				await this.#globalState.update(MarkdownEditorProvider.#readonlyStateKey, message.readonly);
 			},
 			history: async (message, _context, { signal }) => {
@@ -819,7 +794,6 @@ export class MarkdownEditorProvider extends Disposable implements vscode.CustomT
 				return;
 			}
 			documentReadonly = changedDocument.isReadonly;
-			telemetry?.session.setMode(isEffectiveReadonly() ? 'read' : 'edit');
 			if (editorWebview.ready) {
 				postConfiguration();
 			}
@@ -834,8 +808,6 @@ export class MarkdownEditorProvider extends Disposable implements vscode.CustomT
 		this.#configureWebview(document, editorWebview, sync.text, userReadonly, documentReadonly);
 
 		webviewPanel.onDidDispose(() => {
-			editorWriteListener.dispose();
-			telemetry?.dispose();
 			navigation.dispose();
 			this.#navigation.delete(webviewPanel);
 			imagePaste.dispose();
@@ -867,53 +839,6 @@ export class MarkdownEditorProvider extends Disposable implements vscode.CustomT
 			onDidChangeViewState.dispose();
 			onDidChangeConfiguration.dispose();
 		});
-	}
-
-	/** Reports the sessions of all open editors as ended by shutdown. */
-	public endTelemetrySessions(): void {
-		for (const session of this.#telemetrySessions) {
-			session.end('shutdown');
-		}
-		this.#telemetrySessions.clear();
-	}
-
-	#startTelemetrySession(document: vscode.TextDocument, webviewPanel: vscode.WebviewPanel, readonly: boolean): { readonly session: MarkdownEditorSessionTelemetry; dispose(): void } {
-		const getViewState = (): MarkdownEditorViewState => ({
-			visible: webviewPanel.visible,
-			focused: webviewPanel.active && vscode.window.state.focused,
-		});
-		const textLength = document.getText().length;
-		const session = new MarkdownEditorSessionTelemetry(this.#telemetryReporter, {
-			scheme: document.uri.scheme,
-			textLength,
-			mode: readonly ? 'read' : 'edit',
-			viewState: getViewState(),
-		});
-		this.#telemetrySessions.add(session);
-		// Off the open path: scan the text as opened after the editor has opened, and only documents small enough to scan quickly.
-		const openedText = textLength < MAX_SCANNED_DOCUMENT_LENGTH ? document.getText() : undefined;
-		const featureScan = openedText !== undefined
-			? setTimeout(() => session.setDocumentFeatures(scanMarkdownFeatures(openedText)), FEATURE_SCAN_DELAY_MS)
-			: undefined;
-		if (document.uri.scheme === 'untitled') {
-			// Links the session with the untitled document funnel of the workbench
-			Promise.resolve(vscode.commands.executeCommand<string | undefined>('_workbench.getUntitledDocumentId', document.uri)).then(
-				id => session.setUntitledDocumentId(typeof id === 'string' ? id : undefined),
-				() => { /* not supported by this host */ });
-		}
-		const listeners = [
-			webviewPanel.onDidChangeViewState(() => session.setViewState(getViewState())),
-			vscode.window.onDidChangeWindowState(() => session.setViewState(getViewState())),
-		];
-		return {
-			session,
-			dispose: () => {
-				clearTimeout(featureScan);
-				disposeAll(listeners);
-				this.#telemetrySessions.delete(session);
-				session.end('closed');
-			},
-		};
 	}
 
 	public async executeCommand(command: string): Promise<void> {

@@ -7,7 +7,6 @@ EventEmitter.defaultMaxListeners = 100;
 
 import glob from 'glob';
 import { createRequire } from 'node:module';
-import { monacoTypecheckTask } from './gulpfile.editor.ts';
 import { compileExtensionMediaTask, compileExtensionsTask, watchExtensionsTask } from './gulpfile.extensions.ts';
 import * as compilation from './lib/compilation.ts';
 import * as task from './lib/gulp/task.ts';
@@ -31,7 +30,7 @@ const watchClientTask = task.define('watch-client', task.parallel(compilation.wa
 task.task(watchClientTask);
 
 // All
-const _compileTask = task.define('compile', task.parallel(monacoTypecheckTask, compileClientTask, compileExtensionsTask, compileExtensionMediaTask));
+const _compileTask = task.define('compile', task.parallel(compileClientTask, compileExtensionsTask, compileExtensionMediaTask));
 task.task(_compileTask);
 
 task.task(task.define('watch', task.parallel(watchClientTask, watchExtensionsTask)));
@@ -44,7 +43,7 @@ process.on('unhandledRejection', (reason, p) => {
 	process.exit(1);
 });
 
-// Load all the gulpfiles only if running tasks other than the editor tasks
+// Load all the gulpfiles
 glob.sync('gulpfile.*.ts', { cwd: import.meta.dirname })
 	.forEach(f => {
 		return require(`./${f}`);

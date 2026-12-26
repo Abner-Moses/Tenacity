@@ -211,7 +211,6 @@ suite('AccountsActivityActionViewItem - account tiers', () => {
 			initialized,
 			authenticationService: {
 				getProviderIds: () => [],
-				isDynamicAuthenticationProvider: () => false,
 			},
 			groupedAccounts: new Map(),
 			problematicProviders: new Set(),

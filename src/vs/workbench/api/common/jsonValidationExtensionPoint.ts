@@ -81,7 +81,7 @@ export class JSONValidationExtensionPoint {
 
 				if (!extensionValue || !Array.isArray(extensionValue)) {
 					collector.error(nls.localize('invalid.jsonValidation', "'configuration.jsonValidation' must be a array"));
-					return;
+					continue;
 				}
 				extensionValue.forEach(extension => {
 					if (!isString(extension.fileMatch) && !(Array.isArray(extension.fileMatch) && extension.fileMatch.every(isString))) {

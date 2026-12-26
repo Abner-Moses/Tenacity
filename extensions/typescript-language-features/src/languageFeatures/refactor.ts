@@ -11,7 +11,6 @@ import { LearnMoreAboutRefactoringsCommand } from '../commands/learnMoreAboutRef
 import { DocumentSelector } from '../configuration/documentSelector';
 import * as fileSchemes from '../configuration/fileSchemes';
 import { Schemes } from '../configuration/schemes';
-import { TelemetryReporter } from '../logging/telemetry';
 import { API } from '../tsServer/api';
 import { CachedResponse } from '../tsServer/cachedResponse';
 import type * as Proto from '../tsServer/protocol/protocol';
@@ -36,58 +35,11 @@ function toWorkspaceEdit(client: ITypeScriptServiceClient, edits: readonly Proto
 }
 
 
-namespace DidApplyRefactoringCommand {
-	export interface Args {
-		readonly action: string;
-		readonly trigger: vscode.CodeActionTriggerKind;
-	}
-}
-
-class DidApplyRefactoringCommand implements Command {
-	public static readonly ID = '_typescript.didApplyRefactoring';
-	public readonly id = DidApplyRefactoringCommand.ID;
-
-	constructor(
-		private readonly telemetryReporter: TelemetryReporter
-	) { }
-
-	public async execute(args: DidApplyRefactoringCommand.Args): Promise<void> {
-		/* __GDPR__
-			"refactor.execute" : {
-				"owner": "mjbvz",
-				"action" : { "classification": "PublicNonPersonalData", "purpose": "FeatureInsight" },
-				"trigger" : { "classification": "PublicNonPersonalData", "purpose": "FeatureInsight" },
-				"${include}": [
-					"${TypeScriptCommonProperties}"
-				]
-			}
-		*/
-		this.telemetryReporter.logTelemetry('refactor.execute', {
-			action: args.action,
-			trigger: args.trigger,
-		});
-	}
-}
 namespace SelectRefactorCommand {
 	export interface Args {
 		readonly document: vscode.TextDocument;
 		readonly refactor: Proto.ApplicableRefactorInfo;
 		readonly rangeOrSelection: vscode.Range | vscode.Selection;
-		readonly trigger: vscode.CodeActionTriggerKind;
-	}
-}
-
-class CompositeCommand implements Command {
-	public static readonly ID = '_typescript.compositeCommand';
-	public readonly id = CompositeCommand.ID;
-
-	public async execute(...commands: vscode.Command[]): Promise<void> {
-		for (const command of commands) {
-			await vscode.commands.executeCommand(
-				command.command,
-				...(command.arguments ?? [])
-			);
-		}
 	}
 }
 
@@ -114,7 +66,7 @@ class SelectRefactorCommand implements Command {
 			return;
 		}
 
-		const tsAction = new InlinedCodeAction(this.client, args.document, args.refactor, selected.action, args.rangeOrSelection, args.trigger);
+		const tsAction = new InlinedCodeAction(this.client, args.document, args.refactor, selected.action, args.rangeOrSelection);
 		await tsAction.resolve(nulToken);
 
 		if (tsAction.edit) {
@@ -135,7 +87,6 @@ namespace MoveToFileRefactorCommand {
 		readonly document: vscode.TextDocument;
 		readonly action: Proto.RefactorActionInfo;
 		readonly range: vscode.Range;
-		readonly trigger: vscode.CodeActionTriggerKind;
 	}
 }
 
@@ -144,8 +95,7 @@ class MoveToFileRefactorCommand implements Command {
 	public readonly id = MoveToFileRefactorCommand.ID;
 
 	constructor(
-		private readonly client: ITypeScriptServiceClient,
-		private readonly didApplyCommand: DidApplyRefactoringCommand
+		private readonly client: ITypeScriptServiceClient
 	) { }
 
 	public async execute(args: MoveToFileRefactorCommand.Args): Promise<void> {
@@ -175,8 +125,6 @@ class MoveToFileRefactorCommand implements Command {
 			vscode.window.showErrorMessage(vscode.l10n.t("Could not apply refactoring"));
 			return;
 		}
-
-		await this.didApplyCommand.execute({ action: args.action.name, trigger: args.trigger });
 	}
 
 	private async getTargetFile(document: vscode.TextDocument, file: string, range: vscode.Range): Promise<string | undefined> {
@@ -365,7 +313,6 @@ class InlinedCodeAction extends vscode.CodeAction {
 		public readonly refactor: Proto.ApplicableRefactorInfo,
 		public readonly action: Proto.RefactorActionInfo,
 		public readonly range: vscode.Range,
-		trigger: vscode.CodeActionTriggerKind,
 	) {
 		const title = action.description;
 		super(title, InlinedCodeAction.getKind(action));
@@ -373,12 +320,6 @@ class InlinedCodeAction extends vscode.CodeAction {
 		if (action.notApplicableReason) {
 			this.disabled = { reason: action.notApplicableReason };
 		}
-
-		this.command = {
-			title,
-			command: DidApplyRefactoringCommand.ID,
-			arguments: [{ action: action.name, trigger } satisfies DidApplyRefactoringCommand.Args],
-		};
 	}
 
 	public async resolve(token: vscode.CancellationToken): Promise<undefined> {
@@ -408,18 +349,12 @@ class InlinedCodeAction extends vscode.CodeAction {
 			// Disable renames in interactive playground https://github.com/microsoft/vscode/issues/75137
 			if (this.document.uri.scheme !== fileSchemes.walkThroughSnippet) {
 				this.command = {
-					command: CompositeCommand.ID,
+					command: 'editor.action.rename',
 					title: '',
-					arguments: coalesce([
-						this.command,
-						{
-							command: 'editor.action.rename',
-							arguments: [[
-								this.document.uri,
-								typeConverters.Position.fromLocation(response.body.renameLocation)
-							]]
-						},
-					])
+					arguments: [[
+						this.document.uri,
+						typeConverters.Position.fromLocation(response.body.renameLocation)
+					]]
 				};
 			}
 		}
@@ -438,8 +373,7 @@ class MoveToFileCodeAction extends vscode.CodeAction {
 	constructor(
 		document: vscode.TextDocument,
 		action: Proto.RefactorActionInfo,
-		range: vscode.Range,
-		trigger: vscode.CodeActionTriggerKind,
+		range: vscode.Range
 	) {
 		super(action.description, Move_File.kind);
 
@@ -450,7 +384,7 @@ class MoveToFileCodeAction extends vscode.CodeAction {
 		this.command = {
 			title: action.description,
 			command: MoveToFileRefactorCommand.ID,
-			arguments: [{ action, document, range, trigger } satisfies MoveToFileRefactorCommand.Args]
+			arguments: [{ action, document, range } satisfies MoveToFileRefactorCommand.Args]
 		};
 	}
 }
@@ -459,14 +393,13 @@ class SelectCodeAction extends vscode.CodeAction {
 	constructor(
 		info: Proto.ApplicableRefactorInfo,
 		document: vscode.TextDocument,
-		rangeOrSelection: vscode.Range | vscode.Selection,
-		trigger: vscode.CodeActionTriggerKind,
+		rangeOrSelection: vscode.Range | vscode.Selection
 	) {
 		super(info.description, vscode.CodeActionKind.Refactor);
 		this.command = {
 			title: info.description,
 			command: SelectRefactorCommand.ID,
-			arguments: [{ document, refactor: info, rangeOrSelection, trigger } satisfies SelectRefactorCommand.Args]
+			arguments: [{ document, refactor: info, rangeOrSelection } satisfies SelectRefactorCommand.Args]
 		};
 	}
 }
@@ -514,14 +447,9 @@ class TypeScriptRefactorProvider implements vscode.CodeActionProvider<TsCodeActi
 		private readonly cachedNavTree: CachedResponse<Proto.NavTreeResponse>,
 		private readonly formattingOptionsManager: FormattingOptionsManager,
 		commandManager: CommandManager,
-		telemetryReporter: TelemetryReporter
 	) {
-		const didApplyRefactoringCommand = new DidApplyRefactoringCommand(telemetryReporter);
-		commandManager.register(didApplyRefactoringCommand);
-
-		commandManager.register(new CompositeCommand());
 		commandManager.register(new SelectRefactorCommand(this.client));
-		commandManager.register(new MoveToFileRefactorCommand(this.client, didApplyRefactoringCommand));
+		commandManager.register(new MoveToFileRefactorCommand(this.client));
 	}
 
 	public static readonly metadata: vscode.CodeActionProviderMetadata = {
@@ -573,7 +501,7 @@ class TypeScriptRefactorProvider implements vscode.CodeActionProvider<TsCodeActi
 			return undefined;
 		}
 
-		const applicableRefactors = this.convertApplicableRefactors(document, context, response.body, rangeOrSelection);
+		const applicableRefactors = this.convertApplicableRefactors(document, response.body, rangeOrSelection);
 		const actions = coalesce(await Promise.all(Array.from(applicableRefactors, async action => {
 			if (this.client.apiVersion.lt(API.v430)) {
 				// Don't show 'infer return type' refactoring unless it has been explicitly requested
@@ -635,16 +563,15 @@ class TypeScriptRefactorProvider implements vscode.CodeActionProvider<TsCodeActi
 
 	private *convertApplicableRefactors(
 		document: vscode.TextDocument,
-		context: vscode.CodeActionContext,
 		refactors: readonly Proto.ApplicableRefactorInfo[],
 		rangeOrSelection: vscode.Range | vscode.Selection
 	): Iterable<TsCodeAction> {
 		for (const refactor of refactors) {
 			if (refactor.inlineable === false) {
-				yield new SelectCodeAction(refactor, document, rangeOrSelection, context.triggerKind);
+				yield new SelectCodeAction(refactor, document, rangeOrSelection);
 			} else {
 				for (const action of refactor.actions) {
-					for (const codeAction of this.refactorActionToCodeActions(document, context, refactor, action, rangeOrSelection, refactor.actions)) {
+					for (const codeAction of this.refactorActionToCodeActions(document, refactor, action, rangeOrSelection, refactor.actions)) {
 						yield codeAction;
 					}
 				}
@@ -654,7 +581,6 @@ class TypeScriptRefactorProvider implements vscode.CodeActionProvider<TsCodeActi
 
 	private refactorActionToCodeActions(
 		document: vscode.TextDocument,
-		context: vscode.CodeActionContext,
 		refactor: Proto.ApplicableRefactorInfo,
 		action: Proto.RefactorActionInfo,
 		rangeOrSelection: vscode.Range | vscode.Selection,
@@ -662,9 +588,9 @@ class TypeScriptRefactorProvider implements vscode.CodeActionProvider<TsCodeActi
 	): TsCodeAction[] {
 		const codeActions: TsCodeAction[] = [];
 		if (action.name === 'Move to file') {
-			codeActions.push(new MoveToFileCodeAction(document, action, rangeOrSelection, context.triggerKind));
+			codeActions.push(new MoveToFileCodeAction(document, action, rangeOrSelection));
 		} else {
-			codeActions.push(new InlinedCodeAction(this.client, document, refactor, action, rangeOrSelection, context.triggerKind));
+			codeActions.push(new InlinedCodeAction(this.client, document, refactor, action, rangeOrSelection));
 		}
 		for (const codeAction of codeActions) {
 			codeAction.isPreferred = TypeScriptRefactorProvider.isPreferred(action, allActions);
@@ -782,13 +708,12 @@ export function register(
 	cachedNavTree: CachedResponse<Proto.NavTreeResponse>,
 	formattingOptionsManager: FormattingOptionsManager,
 	commandManager: CommandManager,
-	telemetryReporter: TelemetryReporter,
 ) {
 	return conditionalRegistration([
 		requireSomeCapability(client, ClientCapability.Semantic),
 	], () => {
 		return vscode.languages.registerCodeActionsProvider(selector.semantic,
-			new TypeScriptRefactorProvider(client, cachedNavTree, formattingOptionsManager, commandManager, telemetryReporter),
+			new TypeScriptRefactorProvider(client, cachedNavTree, formattingOptionsManager, commandManager),
 			TypeScriptRefactorProvider.metadata);
 	});
 }

@@ -153,3 +153,6 @@ then fix `pnpm run typecheck-client` errors by deleting the dependent code.
   services, part grid, component leftovers), telemetry-only contributions, chat, agent and voice leftovers in kept
   features, the private marketplace, the Electron archive (`node_modules.asar`) paths, and the web, server, Windows and
   Linux packaging.
+- 2026-12-26, second simplify round (ROADMAP 10.2-10.7): usage reporting and the experiment client in the built-in
+  extensions, git's AI co-author setting, the OAuth client, Monaco as a product, the `editorView` renderer with its three
+  settings, and all of the diagnostics service but one method.

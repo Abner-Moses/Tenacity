@@ -8,7 +8,6 @@ import duplexer from 'duplexer';
 import fs from 'fs';
 import { gulp, bom } from './gulp/facade.ts';
 import path from 'path';
-import * as monacodts from './monaco-api.ts';
 import { createReporter } from './reporter.ts';
 import * as util from './util.ts';
 import fancyLog from 'fancy-log';
@@ -57,13 +56,7 @@ export function compileTask(src: string, out: string): task.Task {
 
 		const projectPath = path.join(import.meta.dirname, '../../', src, 'tsconfig.json');
 		const srcPipe = gulp.src(`${src}/**`, { base: `${src}` });
-		const generator = new MonacoGenerator(false);
-		if (src === 'src') {
-			generator.execute();
-		}
-
 		const emit = util.streamToPromise(srcPipe
-			.pipe(generator.stream)
 			.pipe(createCompile(projectPath))
 			.pipe(gulp.dest(out)));
 
@@ -79,10 +72,8 @@ export function compileTask(src: string, out: string): task.Task {
 export function watchTypeCheckTask(src: string): task.Task {
 	return task.define(`watch-typecheck-${path.basename(src)}`, () => {
 		const projectPath = path.join(import.meta.dirname, '../../', src, 'tsconfig.json');
-		const generator = new MonacoGenerator(true);
-		generator.execute();
 		const watchInput = watch(`${src}/**`, { base: src, readDelay: 200 });
-		const tsgoStream = watchInput.pipe(generator.stream).pipe(util.debounce(() => {
+		const tsgoStream = watchInput.pipe(util.debounce(() => {
 			const stream = createTsgoStream(projectPath, { taskName: 'watch-client-noEmit', noEmit: true });
 			const result = through();
 			stream.on('end', () => {
@@ -97,94 +88,6 @@ export function watchTypeCheckTask(src: string): task.Task {
 		}));
 		return tsgoStream;
 	});
-}
-
-const REPO_SRC_FOLDER = path.join(import.meta.dirname, '../../src');
-
-class MonacoGenerator {
-	private readonly _isWatch: boolean;
-	public readonly stream: NodeJS.ReadWriteStream;
-
-	private readonly _watchedFiles: { [filePath: string]: boolean };
-	private readonly _fsProvider: monacodts.FSProvider;
-	private readonly _declarationResolver: monacodts.DeclarationResolver;
-
-	constructor(isWatch: boolean) {
-		this._isWatch = isWatch;
-		this.stream = through();
-		this._watchedFiles = {};
-		const onWillReadFile = (moduleId: string, filePath: string) => {
-			if (!this._isWatch) {
-				return;
-			}
-			if (this._watchedFiles[filePath]) {
-				return;
-			}
-			this._watchedFiles[filePath] = true;
-
-			fs.watchFile(filePath, () => {
-				this._declarationResolver.invalidateCache(moduleId);
-				this._executeSoon();
-			});
-		};
-		this._fsProvider = new class extends monacodts.FSProvider {
-			public readFileSync(moduleId: string, filePath: string): Buffer {
-				onWillReadFile(moduleId, filePath);
-				return super.readFileSync(moduleId, filePath);
-			}
-		};
-		this._declarationResolver = new monacodts.DeclarationResolver(this._fsProvider);
-
-		if (this._isWatch) {
-			fs.watchFile(monacodts.RECIPE_PATH, () => {
-				this._executeSoon();
-			});
-		}
-	}
-
-	private _executeSoonTimer: NodeJS.Timeout | null = null;
-	private _executeSoon(): void {
-		if (this._executeSoonTimer !== null) {
-			clearTimeout(this._executeSoonTimer);
-			this._executeSoonTimer = null;
-		}
-		this._executeSoonTimer = setTimeout(() => {
-			this._executeSoonTimer = null;
-			this.execute();
-		}, 20);
-	}
-
-	private _run(): monacodts.IMonacoDeclarationResult | null {
-		const r = monacodts.run3(this._declarationResolver);
-		if (!r && !this._isWatch) {
-			// The build must always be able to generate the monaco.d.ts
-			throw new Error(`monaco.d.ts generation error - Cannot continue`);
-		}
-		return r;
-	}
-
-	private _log(message: string, ...rest: unknown[]): void {
-		fancyLog(ansiColors.cyan('[monaco.d.ts]'), message, ...rest);
-	}
-
-	public execute(): void {
-		const startTime = Date.now();
-		const result = this._run();
-		if (!result) {
-			// nothing really changed
-			return;
-		}
-		if (result.isTheSame) {
-			return;
-		}
-
-		fs.writeFileSync(result.filePath, result.content);
-		fs.writeFileSync(path.join(REPO_SRC_FOLDER, 'vs/editor/common/standalone/standaloneEnums.ts'), result.enums);
-		this._log(`monaco.d.ts is changed - total time took ${Date.now() - startTime} ms`);
-		if (!this._isWatch) {
-			this.stream.emit('error', 'monaco.d.ts is no longer up to date. Please run gulp watch and commit the new file.');
-		}
-	}
 }
 
 function createApiProposalNamesGenerator() {
