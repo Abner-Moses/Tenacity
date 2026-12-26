@@ -8,16 +8,14 @@
 //! - The connection context (upstream `TContext`, a string like `window:1`) is a `String`.
 
 use std::collections::HashMap;
-use std::future::Future;
-use std::sync::atomic::{AtomicI32, Ordering};
 use std::sync::{Arc, Mutex};
 
 use futures::future::BoxFuture;
 use futures::stream::{BoxStream, StreamExt};
 use tokio::runtime::Handle;
-use tokio::sync::oneshot;
 use tokio::task::AbortHandle;
 
+use crate::client::ChannelClient;
 use crate::message::{ErrorData, Request, Response};
 use crate::value::{DecodeError, Reader, Value};
 
@@ -59,15 +57,14 @@ pub trait ServerChannel: Send + Sync + 'static {
 	}
 }
 
-type Sink = Arc<dyn Fn(Vec<u8>) + Send + Sync>;
+pub(crate) type Sink = Arc<dyn Fn(Vec<u8>) + Send + Sync>;
 
 pub struct ChannelServer {
 	ctx: String,
 	channels: Mutex<HashMap<String, Arc<dyn ServerChannel>>>,
 	active: Arc<Mutex<HashMap<i32, AbortHandle>>>,
-	/// Calls main made to the renderer's channels, waiting for their response frame.
-	pending: Mutex<HashMap<i32, oneshot::Sender<Result<Value, CallError>>>>,
-	next_id: AtomicI32,
+	/// Main's calls to channels the renderer serves.
+	client: Arc<ChannelClient>,
 	sink: Sink,
 	runtime: Handle,
 }
@@ -75,13 +72,13 @@ pub struct ChannelServer {
 impl ChannelServer {
 	/// Creates the server and sends `Initialize`, as the TS constructor does.
 	pub fn new(ctx: impl Into<String>, runtime: Handle, sink: impl Fn(Vec<u8>) + Send + Sync + 'static) -> Arc<Self> {
+		let sink: Sink = Arc::new(sink);
 		let server = Arc::new(ChannelServer {
 			ctx: ctx.into(),
 			channels: Mutex::default(),
 			active: Arc::default(),
-			pending: Mutex::default(),
-			next_id: AtomicI32::new(1),
-			sink: Arc::new(sink),
+			client: ChannelClient::with_sink(sink.clone()),
+			sink,
 			runtime,
 		});
 		server.send(Response::Initialize);
@@ -93,28 +90,9 @@ impl ChannelServer {
 	}
 
 	/// Calls `channel.command(arg)` on the renderer's own `ChannelServer` (upstream's
-	/// `ChannelClient.getChannel(..).call`). The request is sent now; the future resolves when
-	/// the response frame reaches `handle`.
-	// shortcut: no cancel frame when the future is dropped and no wait for the renderer's
-	// Initialize; add them if a caller needs cancellation or races channel registration.
-	pub fn call(&self, channel: &str, command: &str, arg: Value) -> impl Future<Output = Result<Value, CallError>> + use<> {
-		let id = self.next_id.fetch_add(1, Ordering::Relaxed);
-		let (tx, rx) = oneshot::channel();
-		self.pending.lock().unwrap().insert(id, tx);
-		(self.sink)(Request::Promise { id, channel: channel.into(), name: command.into(), arg }.encode());
-		async move { rx.await.unwrap_or_else(|_| Err(CallError::message("connection closed"))) }
-	}
-
-	fn on_response(&self, response: Response) {
-		let (id, result) = match response {
-			Response::PromiseSuccess { id, data } => (id, Ok(data)),
-			Response::PromiseError { id, error } => (id, Err(CallError::Error(error))),
-			Response::PromiseErrorObj { id, data } => (id, Err(CallError::Value(data))),
-			_ => return,
-		};
-		if let Some(tx) = self.pending.lock().unwrap().remove(&id) {
-			let _ = tx.send(result);
-		}
+	/// `ChannelClient.getChannel(..).call`).
+	pub fn call(&self, channel: &str, command: &str, arg: Value) -> BoxFuture<'static, Result<Value, CallError>> {
+		self.client.call(channel, command, arg)
 	}
 
 	fn send(&self, response: Response) {
@@ -126,8 +104,8 @@ impl ChannelServer {
 	}
 
 	/// Feeds one incoming message from the client. The renderer's `IPCClient` also sends its
-	/// context string first and its own `ChannelServer`'s `Initialize`; neither needs an answer
-	/// (upstream's main reads the first and hands the second to a client Rust doesn't have).
+	/// context string first (upstream's main reads it, we don't need it); `Initialize` and replies
+	/// to our own calls go to the client.
 	pub fn handle(self: &Arc<Self>, bytes: &[u8]) -> Result<(), DecodeError> {
 		let mut reader = Reader::new(bytes);
 		let header = match Value::decode(&mut reader)? {
@@ -137,7 +115,7 @@ impl ChannelServer {
 		};
 		let body = Value::decode(&mut reader)?;
 		if let Some(200..=204) = header.first().and_then(Value::as_int) {
-			self.on_response(Response::from_parts(header, body)?);
+			self.client.handle(Response::from_parts(header, body)?);
 			return Ok(());
 		}
 		match Request::from_parts(header, body)? {
@@ -219,6 +197,7 @@ fn error_response(id: i32, error: CallError) -> Response {
 
 impl Drop for ChannelServer {
 	fn drop(&mut self) {
+		self.client.close();
 		for (_, handle) in self.active.lock().unwrap().drain() {
 			handle.abort();
 		}
@@ -230,7 +209,7 @@ mod tests {
 	use super::*;
 	use futures::FutureExt;
 	use std::time::Duration;
-	use tokio::sync::mpsc;
+	use tokio::sync::{mpsc, oneshot};
 
 	struct Echo;
 
@@ -316,37 +295,22 @@ mod tests {
 		assert!(matches!(rx.recv().await.unwrap(), Response::PromiseError { id: 4, .. }));
 	}
 
+	/// The client's own cases are in client.rs; this is the way through `handle`, and the end of a waiting call.
 	#[tokio::test]
-	async fn call_resolves_with_response_frames() {
+	async fn calls_to_the_other_side_resolve_or_end_with_the_server() {
 		// `setup`'s sink decodes frames as responses; here we need to read request frames.
 		let (tx, mut raw) = mpsc::unbounded_channel();
-		let server2 = ChannelServer::new("w", Handle::current(), move |b| tx.send(b).unwrap());
+		let server = ChannelServer::new("w", Handle::current(), move |b| tx.send(b).unwrap());
 		raw.recv().await.unwrap(); // Initialize
-		let ok = server2.call("url", "handleURL", Value::String("x".into()));
-		let err = server2.call("url", "boom", Value::Undefined);
-		let obj = server2.call("url", "obj", Value::Undefined);
-		let mut ids = Vec::new();
-		for _ in 0..3 {
-			match Request::decode(&raw.recv().await.unwrap()).unwrap() {
-				Request::Promise { id, channel, .. } => {
-					assert_eq!(channel, "url");
-					ids.push(id);
-				}
-				other => panic!("unexpected {other:?}"),
-			}
-		}
-
-		// Unknown id and EventFire are ignored.
-		server2.handle(&Response::PromiseSuccess { id: 999, data: Value::Undefined }.encode()).unwrap();
-		server2.handle(&Response::EventFire { id: ids[0], data: Value::Undefined }.encode()).unwrap();
-		server2.handle(&Response::PromiseSuccess { id: ids[0], data: Value::Int(5) }.encode()).unwrap();
-		let e = ErrorData { message: "m".into(), name: "N".into(), stack: None };
-		server2.handle(&Response::PromiseError { id: ids[1], error: e.clone() }.encode()).unwrap();
-		server2.handle(&Response::PromiseErrorObj { id: ids[2], data: Value::Int(7) }.encode()).unwrap();
-
-		assert_eq!(ok.await, Ok(Value::Int(5)));
-		assert_eq!(err.await, Err(CallError::Error(e)));
-		assert_eq!(obj.await, Err(CallError::Value(Value::Int(7))));
+		server.handle(&Response::Initialize.encode()).unwrap();
+		let answered = server.call("url", "handleURL", Value::String("x".into()));
+		let waiting = server.call("url", "handleURL", Value::Undefined);
+		let Request::Promise { id, channel, .. } = Request::decode(&raw.recv().await.unwrap()).unwrap() else { panic!("not a call") };
+		assert_eq!(channel, "url");
+		server.handle(&Response::PromiseSuccess { id, data: Value::Int(5) }.encode()).unwrap();
+		assert_eq!(answered.await, Ok(Value::Int(5)));
+		drop(server);
+		assert!(waiting.await.is_err());
 	}
 
 	#[tokio::test]
