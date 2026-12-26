@@ -39,10 +39,9 @@ async function start(context: vscode.ExtensionContext): Promise<void> {
 	if (!command) {
 		if (!context.globalState.get<boolean>(dontShowKey)) {
 			const dontShow = vscode.l10n.t("Don't show again");
-			const choice = await vscode.window.showInformationMessage(vscode.l10n.t('rust-analyzer was not found. Install with `rustup component add rust-analyzer`.'), dontShow);
-			if (choice === dontShow) {
-				await context.globalState.update(dontShowKey, true);
-			}
+			// not awaited: a restart has to work while the message is still open
+			vscode.window.showInformationMessage(vscode.l10n.t('rust-analyzer was not found. Install with `rustup component add rust-analyzer`.'), dontShow)
+				.then(choice => choice === dontShow ? context.globalState.update(dontShowKey, true) : undefined);
 		}
 		return;
 	}
@@ -60,7 +59,7 @@ async function start(context: vscode.ExtensionContext): Promise<void> {
 async function stop(): Promise<void> {
 	const c = client;
 	client = undefined;
-	await c?.stop();
+	await c?.stop().catch(() => undefined); // stopping a client that failed to start rejects
 }
 
 export async function activate(context: vscode.ExtensionContext): Promise<void> {
