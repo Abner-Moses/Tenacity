@@ -3,7 +3,8 @@
 
 use std::io::{BufRead, BufReader, Read};
 use std::path::PathBuf;
-use std::process::{Child, Command, Stdio};
+use std::process::{Child, Command, ExitStatus, Stdio};
+use std::sync::{Arc, Mutex};
 
 /// Variables that make Node load foreign code or change its behaviour (upstream strips the same).
 pub const DANGEROUS_ENV: [&str; 5] = ["DEBUG", "NODE_OPTIONS", "VSCODE_NODE_OPTIONS", "LD_PRELOAD", "DYLD_INSERT_LIBRARIES"];
@@ -45,4 +46,65 @@ fn forward(name: &'static str, stream: &'static str, pipe: impl Read + Send + 's
 			eprintln!("[{name}] {stream}: {line}");
 		}
 	});
+}
+
+/// A running child that any thread may signal: never a recycled pid (W60).
+#[derive(Clone)]
+pub struct Process {
+	pid: u32,
+	/// Set by `wait` once the child has exited, before it is reaped.
+	exited: Arc<Mutex<bool>>,
+}
+
+impl Process {
+	pub fn new(child: &Child) -> Self {
+		Self { pid: child.id(), exited: Arc::default() }
+	}
+
+	pub fn has_exited(&self) -> bool {
+		*self.exited.lock().unwrap()
+	}
+
+	/// Sends `signal`, unless the child is already flagged as exited.
+	pub fn signal(&self, signal: i32) {
+		// Held across `kill`, so `wait` can't reap the child in between.
+		let exited = self.exited.lock().unwrap();
+		if !*exited {
+			// SAFETY: the child is not yet reaped (the flag is set before reaping), so the pid is still ours.
+			unsafe { libc::kill(self.pid as i32, signal) };
+		}
+	}
+
+	/// Blocks until `child` (the one this was made from) exits. Waits without reaping, then flags, then reaps.
+	pub fn wait(&self, mut child: Child) -> std::io::Result<ExitStatus> {
+		// SAFETY: `info` is plain output memory; WNOWAIT leaves the zombie in place.
+		unsafe {
+			let mut info: libc::siginfo_t = std::mem::zeroed();
+			while libc::waitid(libc::P_PID, self.pid as libc::id_t, &mut info, libc::WEXITED | libc::WNOWAIT) != 0
+				&& std::io::Error::last_os_error().kind() == std::io::ErrorKind::Interrupted
+			{}
+		}
+		*self.exited.lock().unwrap() = true;
+		child.wait()
+	}
+}
+
+#[cfg(test)]
+mod tests {
+	use super::*;
+	use std::os::unix::process::ExitStatusExt;
+
+	/// Once the exit is flagged the pid may be recycled: `signal` must not touch it.
+	#[test]
+	fn no_signal_after_exit_is_flagged() {
+		let mut sleeper = Command::new("sleep").arg("30").spawn().unwrap();
+		let process = Process::new(&sleeper);
+		*process.exited.lock().unwrap() = true;
+		process.signal(libc::SIGTERM);
+		assert!(sleeper.try_wait().unwrap().is_none());
+		*process.exited.lock().unwrap() = false;
+		process.signal(libc::SIGTERM);
+		assert_eq!(process.wait(sleeper).unwrap().signal(), Some(libc::SIGTERM));
+		assert!(process.has_exited());
+	}
 }

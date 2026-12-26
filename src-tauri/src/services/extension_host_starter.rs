@@ -22,7 +22,7 @@ use serde_json::json;
 use vscode_ipc::{CallError, EventStream, ServerChannel, Value};
 
 use super::message_port::{self, PARENT_PORT_ENV, Port, Ports, port_message};
-use super::node::{DANGEROUS_ENV, node_path};
+use super::node::{DANGEROUS_ENV, Process, node_path};
 
 const EVENTS: [&str; 4] = ["onDynamicStdout", "onDynamicStderr", "onDynamicMessage", "onDynamicExit"];
 
@@ -40,25 +40,6 @@ impl Listeners {
 	}
 }
 
-#[derive(Clone)]
-struct Host {
-	pid: u32,
-	/// Set by the waiter thread in `spawn` once the child has exited, before it is reaped.
-	exited: Arc<Mutex<bool>>,
-}
-
-impl Host {
-	/// SIGTERM, unless the child was already flagged as exited.
-	fn terminate(&self) {
-		// The lock is held across `kill`, so the waiter thread can't reap the child in between.
-		let exited = self.exited.lock().unwrap();
-		if !*exited {
-			// SAFETY: the child is not yet reaped (the flag is set before reaping), so the pid is still ours.
-			unsafe { libc::kill(self.pid as i32, libc::SIGTERM) };
-		}
-	}
-}
-
 #[derive(Default)]
 struct Inner {
 	app_root: PathBuf,
@@ -68,7 +49,7 @@ struct Inner {
 	ports: Arc<Ports>,
 	listeners: Arc<Listeners>,
 	/// `None`: created, not started yet. An exited host is removed, like upstream.
-	hosts: Arc<Mutex<HashMap<String, Option<Host>>>>,
+	hosts: Arc<Mutex<HashMap<String, Option<Process>>>>,
 	last_id: AtomicU32,
 }
 
@@ -85,8 +66,8 @@ impl Inner {
 			.stderr(Stdio::piped())
 			.spawn()?;
 		let pid = child.id();
-		let exited = Arc::new(Mutex::new(false));
-		self.hosts.lock().unwrap().insert(id.to_string(), Some(Host { pid, exited: exited.clone() }));
+		let process = Process::new(&child);
+		self.hosts.lock().unwrap().insert(id.to_string(), Some(process.clone()));
 
 		let (done_tx, done_rx) = mpsc::channel::<()>();
 		let pump = |mut pipe: Box<dyn Read + Send>, event: &'static str| {
@@ -108,11 +89,7 @@ impl Inner {
 		drop(done_tx);
 		let (listeners, id, hosts) = (self.listeners.clone(), id.to_string(), self.hosts.clone());
 		std::thread::spawn(move || {
-			// Wait without reaping, then flag under the lock, then reap: `terminate` holding the lock with the flag
-			// unset therefore always hits our unreaped child, never a recycled pid.
-			wait_exit(pid);
-			*exited.lock().unwrap() = true;
-			let status = child.wait();
+			let status = process.wait(child);
 			// Deliver the output before the exit, but a grandchild holding a pipe open must not delay it past ~1 s.
 			let deadline = std::time::Instant::now() + Duration::from_secs(1);
 			for _ in 0..2 {
@@ -130,13 +107,13 @@ impl Inner {
 	}
 
 	/// The running host, if any. Unknown, unstarted and exited ids are all `None` (upstream: "already gone!").
-	fn host(&self, id: &str) -> Option<Host> {
+	fn host(&self, id: &str) -> Option<Process> {
 		self.hosts.lock().unwrap().get(id)?.clone()
 	}
 
 	fn kill(&self, id: &str) {
 		if let Some(host) = self.host(id) {
-			host.terminate();
+			host.signal(libc::SIGTERM);
 		}
 	}
 
@@ -189,17 +166,6 @@ impl Inner {
 	}
 }
 
-/// Blocks until `pid` has exited, leaving it unreaped for `Child::wait`.
-fn wait_exit(pid: u32) {
-	// SAFETY: `info` is plain output memory; WNOWAIT leaves the zombie in place.
-	unsafe {
-		let mut info: libc::siginfo_t = std::mem::zeroed();
-		while libc::waitid(libc::P_PID, pid as libc::id_t, &mut info, libc::WEXITED | libc::WNOWAIT) != 0
-			&& std::io::Error::last_os_error().kind() == std::io::ErrorKind::Interrupted
-		{}
-	}
-}
-
 /// Node's name for a signal.
 fn signal_name(signal: i32) -> &'static str {
 	// shortcut: macOS signal numbers only (libc constants); Windows has no signals anyway.
@@ -221,7 +187,7 @@ fn signal_name(signal: i32) -> &'static str {
 impl Drop for Inner {
 	fn drop(&mut self) {
 		for host in self.hosts.lock().unwrap().values().flatten() {
-			host.terminate();
+			host.signal(libc::SIGTERM);
 		}
 	}
 }
@@ -269,7 +235,7 @@ impl ServerChannel for Channel {
 				return async move {
 					let Some(host) = waited else { return Ok(Value::Undefined) };
 					let mut left = max;
-					while !*host.exited.lock().unwrap() && left > 0 {
+					while !host.has_exited() && left > 0 {
 						tokio::time::sleep(Duration::from_millis(20)).await;
 						left = left.saturating_sub(20);
 					}
@@ -333,18 +299,6 @@ mod tests {
 		run(&inner, "1", "console.log('hi'); process.exit(3)");
 		assert_eq!(out.next().await, Some(Value::String("hi\n".into())));
 		assert_eq!(exit.next().await, Some(Value::Object(json!({ "code": 3, "signal": null }))));
-	}
-
-	/// Once the exit is flagged the pid may be recycled: `terminate` must not touch it.
-	#[test]
-	fn no_signal_after_exit_is_flagged() {
-		let mut sleeper = std::process::Command::new("sleep").arg("30").spawn().unwrap();
-		let host = Host { pid: sleeper.id(), exited: Arc::new(Mutex::new(true)) };
-		host.terminate();
-		assert!(sleeper.try_wait().unwrap().is_none());
-		*host.exited.lock().unwrap() = false;
-		host.terminate();
-		assert!(sleeper.wait().unwrap().signal() == Some(libc::SIGTERM));
 	}
 
 	#[tokio::test]
