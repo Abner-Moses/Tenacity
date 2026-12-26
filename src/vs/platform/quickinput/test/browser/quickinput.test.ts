@@ -306,6 +306,7 @@ suite('QuickInput', () => { // https://github.com/microsoft/vscode/issues/147543
 		});
 
 		test(`filtered ${kind} matches follow the focused highlight color as focus moves`, () => {
+			fixture.classList.add('monaco-workbench'); // its styles color the unfocused matches of a tree
 			controller.layout({ height: 500, width: 600 }, 0);
 			fixture.style.setProperty('--vscode-list-highlightForeground', '#0066bf');
 			fixture.style.setProperty('--vscode-list-focusHighlightForeground', '#0066bf');
