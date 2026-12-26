@@ -9,7 +9,7 @@ use std::sync::Arc;
 
 use futures::future::{BoxFuture, FutureExt, ready};
 use serde_json::Value as Json;
-use tauri::menu::{CheckMenuItemBuilder, Menu, MenuItemBuilder, PredefinedMenuItem, Submenu};
+use tauri::menu::{CheckMenuItem, Menu, MenuItem, MenuItemBuilder, PredefinedMenuItem, Submenu};
 use tauri::{AppHandle, Manager, Wry};
 use vscode_ipc::{CallError, ServerChannel, Value};
 
@@ -87,8 +87,8 @@ impl Menubar {
 			return;
 		}
 		if let Some(path) = id.strip_prefix(FILE_PREFIX) {
-			let files = [serde_json::json!({ "fileUri": crate::window_config::file_uri(std::path::Path::new(path)) })];
-			self.app.state::<crate::ipc::Windows>().send_focused(&serde_json::json!({ "channel": "vscode:openFiles", "args": [{ "filesToOpenOrCreate": files }] }));
+			let event = super::native_host::open_files_event(&[path.into()]);
+			self.app.state::<crate::ipc::Windows>().send_focused(&event);
 			return;
 		}
 		let Some(event) = click_event(id) else { return };
@@ -188,26 +188,16 @@ fn fill(app: &AppHandle, submenu: &Submenu<Wry>, items: &[Json], keybindings: &J
 				let enabled = item["enabled"].as_bool().unwrap_or(true);
 				let key = &keybindings[id];
 				let accelerator = if key["isNative"].as_bool().unwrap_or(true) { key["userSettingsLabel"].as_str().and_then(accelerator) } else { None };
-				let checked = item["checked"].as_bool();
 				// A key tauri cannot parse fails the build: retry without the shortcut.
-				let build = |accelerator: &Option<String>| -> tauri::Result<()> {
-					let menu_id = menu_id(id, accelerator.as_ref().and(key["userSettingsLabel"].as_str()));
-					if let Some(checked) = checked {
-						let mut b = CheckMenuItemBuilder::with_id(&menu_id, &label).enabled(enabled).checked(checked);
-						if let Some(a) = accelerator {
-							b = b.accelerator(a);
-						}
-						submenu.append(&b.build(app)?)
-					} else {
-						let mut b = MenuItemBuilder::with_id(&menu_id, &label).enabled(enabled);
-						if let Some(a) = accelerator {
-							b = b.accelerator(a);
-						}
-						submenu.append(&b.build(app)?)
+				let build = |accelerator: Option<&str>| {
+					let menu_id = menu_id(id, accelerator.and(key["userSettingsLabel"].as_str()));
+					match item["checked"].as_bool() {
+						Some(checked) => submenu.append(&CheckMenuItem::with_id(app, menu_id, &label, enabled, checked, accelerator)?),
+						None => submenu.append(&MenuItem::with_id(app, menu_id, &label, enabled, accelerator)?),
 					}
 				};
-				if build(&accelerator).is_err() {
-					build(&None)?;
+				if build(accelerator.as_deref()).is_err() {
+					build(None)?;
 				}
 			}
 		}
