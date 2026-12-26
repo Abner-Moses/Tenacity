@@ -24,7 +24,6 @@ build/lib/fetch.ts
 build/lib/getVersion.ts
 build/npm/postinstall.ts
 build/npm/preinstall.ts
-build/rspack/rspack.serve-out.config.mts
 
 # Application bootstrap, server, and environment (41 files)
 src/bootstrap-cli.ts

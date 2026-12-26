@@ -1354,7 +1354,6 @@ export default [
 					// - electron-main
 					'when': 'hasNode',
 					'allow': [
-						'zod',
 						'@microsoft/dev-tunnels-contracts',
 						'@microsoft/dev-tunnels-management',
 						'@parcel/watcher',
@@ -1516,24 +1515,6 @@ export default [
 						'vs/platform/*/~',
 						'vs/editor/~',
 						'vs/editor/contrib/*/~'
-					]
-				},
-				{
-					// Component fixtures are test-only. Must precede
-					// 'src/vs/workbench/~', which also matches them; the first matching target wins.
-					'target': 'src/vs/workbench/test/browser/componentFixtures/**',
-					'layer': 'browser',
-					'test': true,
-					'restrictions': [
-						'vs/base/~',
-						'vs/base/parts/*/~',
-						'vs/platform/*/~',
-						'vs/editor/~',
-						'vs/editor/contrib/*/~',
-						'vs/workbench/~',
-						'vs/workbench/services/*/~',
-						'vs/workbench/contrib/*/~',
-						'assert',
 					]
 				},
 				{
@@ -1775,14 +1756,6 @@ export default [
 					'target': 'test/unit/**',
 					'restrictions': [
 						'test/unit/**',
-						'*' // node modules
-					]
-				},
-				{
-					'target': 'test/componentFixtures/playwright/**',
-					'restrictions': [
-						'test/componentFixtures/playwright/**',
-						'@playwright/*',
 						'*' // node modules
 					]
 				}
