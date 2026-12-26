@@ -11,7 +11,6 @@ export interface CallbackItem<R> {
 	readonly onError: (err: Error) => void;
 	readonly queuingStartTime: number;
 	readonly isAsync: boolean;
-	readonly traceId?: string | undefined;
 	readonly command?: string;
 }
 
