@@ -9,7 +9,7 @@ import { Event } from '../../../../../../base/common/event.js';
 import { Disposable, IDisposable } from '../../../../../../base/common/lifecycle.js';
 import { ResourceMap } from '../../../../../../base/common/map.js';
 import { isEqual } from '../../../../../../base/common/resources.js';
-import { format } from '../../../../../../base/common/strings.js';
+import { escapeRegExpCharacters, format } from '../../../../../../base/common/strings.js';
 import { Position } from '../../../../../../editor/common/core/position.js';
 import { Range } from '../../../../../../editor/common/core/range.js';
 import { StandardTokenType } from '../../../../../../editor/common/encodedTokenAttributes.js';
@@ -121,6 +121,8 @@ export class NotebookInlineVariablesController extends Disposable implements INo
 
 		const inlineDecorations: IModelDeltaDecoration[] = [];
 
+		const lineDecorations = new Map<number, InlineSegment[]>();
+
 		if (hasInlineValueProvider) {
 			// use extension based provider, borrowed from https://github.com/microsoft/vscode/blob/main/src/vs/workbench/contrib/debug/browser/debugEditorContribution.ts#L679
 			const lastLine = model.getLineCount();
@@ -131,7 +133,6 @@ export class NotebookInlineVariablesController extends Disposable implements INo
 			};
 
 			const providers = this.languageFeaturesService.inlineValuesProvider.ordered(model).reverse();
-			const lineDecorations = new Map<number, InlineSegment[]>();
 
 			const fullCellRange = new Range(1, 1, lastLine, lastColumn);
 
@@ -200,24 +201,6 @@ export class NotebookInlineVariablesController extends Disposable implements INo
 
 			await Promise.all(promises);
 
-			// sort line segments and concatenate them into a decoration
-			lineDecorations.forEach((segments, line) => {
-				if (segments.length > 0) {
-					segments.sort((a, b) => a.column - b.column);
-					const text = segments.map(s => s.text).join(', ');
-					const editorWidth = cell.layoutInfo.editorWidth;
-					const fontInfo = cell.layoutInfo.fontInfo;
-					if (fontInfo && cell.textModel) {
-						const base = Math.floor((editorWidth - 50) / fontInfo.typicalHalfwidthCharacterWidth);
-						const lineLength = cell.textModel.getLineLength(line);
-						const available = Math.max(0, base - lineLength);
-						inlineDecorations.push(...createInlineValueDecoration(line, text, 'nb', undefined, available));
-					} else {
-						inlineDecorations.push(...createInlineValueDecoration(line, text, 'nb'));
-					}
-				}
-			});
-
 		} else if (inlineValuesSetting === 'on') { // fallback approach only when setting is 'on'
 			if (!this.notebookEditor.hasModel()) {
 				return; // should not happen, a cell will be executed
@@ -250,7 +233,8 @@ export class NotebookInlineVariablesController extends Disposable implements INo
 			const functionRanges = this.getFunctionRanges(document);
 			const commentedRanges = this.getCommentedRanges(document);
 			const ignoredRanges = [...functionRanges, ...commentedRanges];
-			const lineDecorations = new Map<number, InlineSegment[]>();
+
+			const lines = document.getValue().split('\n');
 
 			// For each variable name found in the kernel results
 			for (const varName of varNames) {
@@ -258,13 +242,12 @@ export class NotebookInlineVariablesController extends Disposable implements INo
 					continue;
 				}
 
-				// Look for variable usage globally - using word boundaries to ensure exact matches
-				const regex = new RegExp(`\\b${varName}\\b(?!\\w)`, 'g');
+				// Look for variable usage globally - using lookarounds to ensure exact matches (`\b` fails next to `$`)
+				const regex = new RegExp(`(?<!\\w)${escapeRegExpCharacters(varName)}(?!\\w)`, 'g');
 				let lastMatchOutsideIgnored: { line: number; column: number } | null = null;
 				let foundMatch = false;
 
 				// Scan lines in reverse to find last occurrence first
-				const lines = document.getValue().split('\n');
 				for (let lineNumber = lines.length - 1; lineNumber >= 0; lineNumber--) {
 					const line = lines[lineNumber];
 					let match: RegExpExecArray | null;
@@ -304,25 +287,25 @@ export class NotebookInlineVariablesController extends Disposable implements INo
 
 				processedVars.add(varName);
 			}
-
-			// sort line segments and concatenate them into a decoration
-			lineDecorations.forEach((segments, line) => {
-				if (segments.length > 0) {
-					segments.sort((a, b) => a.column - b.column);
-					const text = segments.map(s => s.text).join(', ');
-					const editorWidth = cell.layoutInfo.editorWidth;
-					const fontInfo = cell.layoutInfo.fontInfo;
-					if (fontInfo && cell.textModel) {
-						const base = Math.floor((editorWidth - 50) / fontInfo.typicalHalfwidthCharacterWidth);
-						const lineLength = cell.textModel.getLineLength(line);
-						const available = Math.max(0, base - lineLength);
-						inlineDecorations.push(...createInlineValueDecoration(line, text, 'nb', undefined, available));
-					} else {
-						inlineDecorations.push(...createInlineValueDecoration(line, text, 'nb'));
-					}
-				}
-			});
 		}
+
+		// sort line segments and concatenate them into a decoration
+		lineDecorations.forEach((segments, line) => {
+			if (segments.length > 0) {
+				segments.sort((a, b) => a.column - b.column);
+				const text = segments.map(s => s.text).join(', ');
+				const editorWidth = cell.layoutInfo.editorWidth;
+				const fontInfo = cell.layoutInfo.fontInfo;
+				if (fontInfo && cell.textModel) {
+					const base = Math.floor((editorWidth - 50) / fontInfo.typicalHalfwidthCharacterWidth);
+					const lineLength = cell.textModel.getLineLength(line);
+					const available = Math.max(0, base - lineLength);
+					inlineDecorations.push(...createInlineValueDecoration(line, text, 'nb', undefined, available));
+				} else {
+					inlineDecorations.push(...createInlineValueDecoration(line, text, 'nb'));
+				}
+			}
+		});
 
 		if (inlineDecorations.length > 0) {
 			this.updateCellInlineDecorations(cell, inlineDecorations);
