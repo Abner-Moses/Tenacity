@@ -142,31 +142,21 @@ fn key(uri: &str) -> String {
 	uri.to_lowercase()
 }
 
-fn add(existing: Vec<Json>, incoming: Vec<Json>, untitled_home: &Path) -> Vec<Json> {
-	// Entries to add, minus duplicates, untitled workspaces and git's common scratch files.
-	let mut fresh: Vec<Json> = vec![];
-	for e in incoming {
-		let seen = |same: &dyn Fn(&Json) -> bool| fresh.iter().any(same);
-		let keep = if e.get("workspace").is_some() {
-			let config = parse_uri(&location(&e));
-			let untitled = Path::new(config["path"].as_str().unwrap_or_default()).starts_with(untitled_home);
-			!untitled && !seen(&|o| o["workspace"]["id"] == e["workspace"]["id"])
-		} else if e.get("folderUri").is_some() {
-			!seen(&|o| o.get("folderUri").is_some() && key(&location(o)) == key(&location(&e)))
-		} else {
-			let uri = parse_uri(&location(&e));
-			let name = uri["path"].as_str().unwrap_or_default().rsplit('/').next().unwrap_or_default().to_owned();
-			let filtered = uri["scheme"] == "file" && COMMON_FILES_FILTER.contains(&name.as_str());
-			!filtered && !seen(&|o| o.get("fileUri").is_some() && key(&location(o)) == key(&location(&e)))
-		};
-		if keep {
-			fresh.push(e);
-		}
+/// Untitled workspaces and git's scratch files are never remembered.
+fn wanted(e: &Json, untitled_home: &Path) -> bool {
+	let uri = parse_uri(&location(e));
+	let path = Path::new(uri["path"].as_str().unwrap_or_default());
+	if e.get("workspace").is_some() {
+		return !path.starts_with(untitled_home);
 	}
+	let scratch = uri["scheme"] == "file" && COMMON_FILES_FILTER.iter().any(|name| path.ends_with(name));
+	e.get("folderUri").is_some() || !scratch
+}
 
-	// Merge: new entries first, then stored ones not already present; a stored label fills a missing one.
+fn add(existing: Vec<Json>, incoming: Vec<Json>, untitled_home: &Path) -> Vec<Json> {
+	// New entries first, then stored ones. Of duplicates the first stays; a later label fills a missing one.
 	let (mut workspaces, mut files) = (vec![], vec![]);
-	for e in fresh.into_iter().chain(existing) {
+	for e in incoming.into_iter().filter(|e| wanted(e, untitled_home)).chain(existing) {
 		let list: &mut Vec<Json> = if is_workspace_entry(&e) { &mut workspaces } else { &mut files };
 		match list.iter_mut().find(|o| key(&location(o)) == key(&location(&e))) {
 			Some(o) => {
