@@ -1392,7 +1392,6 @@ export default [
 						'stream',
 						'string_decoder',
 						'tar',
-						'tas-client',
 						'tls',
 						'undici',
 						'undici-types',
@@ -1483,9 +1482,6 @@ export default [
 						'vs/base/~',
 						'vs/base/parts/*/~',
 						'vs/platform/*/~',
-						'tas-client', // node module allowed even in /common/
-						'@microsoft/1ds-core-js', // node module allowed even in /common/
-						'@microsoft/1ds-post-js', // node module allowed even in /common/
 						'@xterm/headless', // node module allowed even in /common/
 						'@vscode/tree-sitter-wasm'
 					]
@@ -1588,7 +1584,6 @@ export default [
 							'when': 'test',
 							'pattern': 'vs/workbench/contrib/*/~'
 						}, // TODO@layers
-						'tas-client', // node module allowed even in /common/
 						'vscode-textmate', // node module allowed even in /common/
 						'@vscode/vscode-languagedetection', // node module allowed even in /common/
 						'@vscode/tree-sitter-wasm', // type import

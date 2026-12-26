@@ -83,7 +83,6 @@ export enum ExtensionNotificationTelemetryId {
 	GitAutoFetch = 'git.autoFetch',
 	TypeScriptWorkspaceVersion = 'typescript.workspaceVersion',
 	TypeScriptWorkspaceNode = 'typescript.workspaceNode',
-	TypeScriptNativePreview = 'typescript.nativePreview',
 	TypeScriptInvalidServerPath = 'typescript.invalidServerPath',
 }
 
@@ -114,7 +113,6 @@ const extensionNotificationIds = new Map<string, readonly ExtensionNotificationT
 	['vscode.typescript-language-features/message', [
 		ExtensionNotificationTelemetryId.TypeScriptWorkspaceVersion,
 		ExtensionNotificationTelemetryId.TypeScriptWorkspaceNode,
-		ExtensionNotificationTelemetryId.TypeScriptNativePreview,
 		ExtensionNotificationTelemetryId.TypeScriptInvalidServerPath,
 	]],
 ]);
