@@ -8,6 +8,7 @@
 | understand how it works | [ARCHITECTURE](ARCHITECTURE.md) |
 | know why something differs from VS Code | [WORKAROUNDS](WORKAROUNDS.md): every difference, numbered `W1`, `W2`, … |
 | know why something was decided | [DECISIONS](DECISIONS.md) |
+| find code worth simplifying | [simplify](simplify/README.md) |
 | add a main-process service in Rust | [services/README](../src-tauri/src/services/README.md) |
 | work on Python support | [PYTHON](PYTHON.md) |
 | change colours, fonts or the logo | [BRANDING](BRANDING.md) |

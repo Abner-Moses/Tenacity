@@ -8,7 +8,7 @@ Each meeting point has one owner of the contract: the side whose shape the other
 | Window (TypeScript) ↔ Rust main process | binary messages over Tauri IPC, `src-tauri/src/ipc.rs` | the TypeScript service interfaces | right shape; dead methods, BOUND-3 and BOUND-4 |
 | Window ↔ preload script | `window.vscode` | `src/vs/base/parts/sandbox/` | right; leftovers, BOUND-2 |
 | Rust → window start configuration | one JSON object, `src-tauri/src/window_config.rs` | `INativeWindowConfiguration` in TypeScript | AI leftovers, BOUND-5 |
-| Rust ↔ shared process (extension install) | Unix socket posing as a message port | `src-tauri/src/message_port.rs` and `ipc.tenacityPort.ts` | right shape |
+| Rust ↔ shared process (extension install) | Unix socket posing as a message port | `src-tauri/src/services/message_port.rs` and `ipc.tenacityPort.ts` | right shape |
 | Window ↔ extension host | Unix socket, bytes passed through by Rust | upstream's extension host protocol | right shape |
 | Rust ↔ terminal process (pty host) | Node's own child-process IPC, JSON lines with base64 inside | Node | odd one out, BOUND-1 |
 | Window ↔ webview content | local HTTP server in Rust, `src-tauri/src/webview_server.rs` | upstream's webview page | right shape |
@@ -77,7 +77,7 @@ inherited · about -330 lines for the Electron-only part · risk: low
   | "Keep awake" requests from extensions fail | `src/vs/workbench/services/power/electron-browser/powerService.ts:61` |
   | Window tab commands (only shown when `window.nativeTabs` is on) | `src/vs/workbench/electron-browser/desktop.contribution.ts:97-103` |
 - **Simpler:** tracing and GPU info show Chromium's own pages, which WKWebView does not have: delete those five actions
-  (`src/vs/workbench/electron-browser/actions/developerActions.ts:109-262`) and their methods. The window tab commands
+  (`src/vs/workbench/electron-browser/actions/developerActions.ts:109-260`) and their methods. The window tab commands
   can go with their setting. The other four are missing features, not extra code: port them or list them in `docs/USING.md`.
 - **Check:** the command palette no longer offers them.
 
