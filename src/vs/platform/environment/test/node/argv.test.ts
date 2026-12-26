@@ -5,8 +5,7 @@
 
 import assert from 'assert';
 import { ensureNoDisposablesAreLeakedInTestSuite } from '../../../../base/test/common/utils.js';
-import { formatOptions, Option, OptionDescriptions, Subcommand, parseArgs, ErrorReporter } from '../../node/argv.js';
-import { addArg } from '../../node/argvHelper.js';
+import { Option, OptionDescriptions, Subcommand, parseArgs, ErrorReporter } from '../../node/argv.js';
 
 function o(description: string, type: 'boolean' | 'string' | 'string[]' = 'string'): Option<any> {
 	return {
@@ -18,75 +17,6 @@ function c(description: string, options: OptionDescriptions<any>): Subcommand<an
 		description, type: 'subcommand', options
 	};
 }
-
-suite('formatOptions', () => {
-
-	test('Text should display small columns correctly', () => {
-		assert.deepStrictEqual(
-			formatOptions({
-				'add': o('bar')
-			}, 80),
-			['  --add        bar']
-		);
-		assert.deepStrictEqual(
-			formatOptions({
-				'add': o('bar'),
-				'wait': o('ba'),
-				'trace': o('b')
-			}, 80),
-			[
-				'  --add        bar',
-				'  --wait       ba',
-				'  --trace      b'
-			]);
-	});
-
-	test('Text should wrap', () => {
-		assert.deepStrictEqual(
-			formatOptions({
-				// eslint-disable-next-line local/code-no-any-casts
-				'add': o((<any>'bar ').repeat(9))
-			}, 40),
-			[
-				'  --add        bar bar bar bar bar bar',
-				'               bar bar bar'
-			]);
-	});
-
-	test('Text should revert to the condensed view when the terminal is too narrow', () => {
-		assert.deepStrictEqual(
-			formatOptions({
-				// eslint-disable-next-line local/code-no-any-casts
-				'add': o((<any>'bar ').repeat(9))
-			}, 30),
-			[
-				'  --add',
-				'      bar bar bar bar bar bar bar bar bar '
-			]);
-	});
-
-	test('addArg', () => {
-		assert.deepStrictEqual(addArg([], 'foo'), ['foo']);
-		assert.deepStrictEqual(addArg([], 'foo', 'bar'), ['foo', 'bar']);
-		assert.deepStrictEqual(addArg(['foo'], 'bar'), ['foo', 'bar']);
-		assert.deepStrictEqual(addArg(['--wait'], 'bar'), ['--wait', 'bar']);
-		assert.deepStrictEqual(addArg(['--wait', '--', '--foo'], 'bar'), ['--wait', 'bar', '--', '--foo']);
-		assert.deepStrictEqual(addArg(['--', '--foo'], 'bar'), ['bar', '--', '--foo']);
-	});
-
-	test('subcommands', () => {
-		assert.deepStrictEqual(
-			formatOptions({
-				'testcmd': c('A test command', { add: o('A test command option') })
-			}, 30),
-			[
-				'  --testcmd',
-				'      A test command'
-			]);
-	});
-
-	ensureNoDisposablesAreLeakedInTestSuite();
-});
 
 suite('parseArgs', () => {
 	function newErrorReporter(result: string[] = [], command = ''): ErrorReporter & { result: string[] } {

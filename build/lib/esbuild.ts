@@ -8,7 +8,7 @@ export type BuildTarget = 'desktop' | 'server';
 export function getBootstrapEntryPointsForTarget(target: BuildTarget): string[] {
 	switch (target) {
 		case 'desktop':
-			return ['cli', 'bootstrap-fork'];
+			return ['bootstrap-fork'];
 		case 'server':
 			return ['server-main', 'server-cli', 'bootstrap-fork'];
 		default:
