@@ -27,7 +27,7 @@ await mkdir(app, { recursive: true });
 const copy = (src, dst, filter) => cp(join(root, src), join(app, dst ?? src), { recursive: true, filter });
 
 // No tests or component fixtures: nothing loads them at runtime and some bundled tests embed the checkout path.
-await copy('out', 'out', p => !/\.map$|\.(test|fixture)\.js$|\/componentFixtures$/.test(p));
+await copy('out', 'out', p => !/\.(map|tsbuildinfo)$|\.(test|fixture)\.js$|\/componentFixtures$/.test(p));
 await copy('resources/darwin/bin/tenacity', 'bin/tenacity'); // the `tenacity` shell command links to it (W44)
 // compile appends `//# sourceURL=file:///<checkout>/...` to some .js files (dev debugging); drop that last line, it holds the build machine's path.
 const stripSourceURL = async dir => {
