@@ -56,23 +56,7 @@ pub fn run() {
 	let root = app_root();
 	let main = window_config::Main::new(root.clone()).expect("user data folder is writable");
 	let launch = launch::parse_args(std::env::args().skip(1)).expect("current folder is readable");
-	// shortcut: macOS only (Unix socket). A second launch hands its folder to the running app.
-	let socket = main.user_data_dir.join("tenacity.sock");
-	// If the socket can't be bound (e.g. path over the 104-byte sun_path limit), run without single-instance.
-	let listener = match launch::claim(&socket) {
-		Ok(launch::Claim::First(listener)) => Some(listener),
-		Ok(launch::Claim::Running(stream)) => {
-			if let Err(e) = launch::send(stream, &launch) {
-				eprintln!("tenacity: cannot hand the folder to the running app: {e}");
-				std::process::exit(1);
-			}
-			std::process::exit(0);
-		}
-		Err(e) => {
-			eprintln!("tenacity: single-instance disabled, cannot use {}: {e}", socket.display());
-			None
-		}
-	};
+	let listener = launch::first_instance(&main.user_data_dir, &launch);
 	let roots: std::sync::Arc<[std::path::PathBuf]> = main.protocol_roots().into();
 
 	tauri::Builder::default()

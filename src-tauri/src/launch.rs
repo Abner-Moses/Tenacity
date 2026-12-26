@@ -76,14 +76,14 @@ fn absolute_folder(arg: &str) -> std::io::Result<PathBuf> {
 	std::path::absolute(arg).map(|p| crate::protocol::normalize(&p))
 }
 
-pub enum Claim {
+enum Claim {
 	/// No app was running: this process owns the socket.
 	First(UnixListener),
 	/// An app answered: send it the folder.
 	Running(UnixStream),
 }
 
-pub fn claim(socket: &Path) -> std::io::Result<Claim> {
+fn claim(socket: &Path) -> std::io::Result<Claim> {
 	// Two launches at the same moment must not both see a stale socket and both become First.
 	// The lock only needs to cover the claim: once bound, the socket answers `connect`. flock is
 	// released by the kernel if the process dies.
@@ -103,9 +103,30 @@ pub fn claim(socket: &Path) -> std::io::Result<Claim> {
 	}
 }
 
+/// Makes this process the one instance. If an app already runs, hands it `launch` and exits. `None`: no socket, run anyway.
+pub fn first_instance(user_data_dir: &Path, launch: &Launch) -> Option<UnixListener> {
+	// shortcut: macOS only (Unix socket). A second launch hands its folder to the running app.
+	let socket = user_data_dir.join("tenacity.sock");
+	// If the socket can't be bound (e.g. path over the 104-byte sun_path limit), run without single-instance.
+	match claim(&socket) {
+		Ok(Claim::First(listener)) => Some(listener),
+		Ok(Claim::Running(stream)) => {
+			if let Err(e) = send(stream, launch) {
+				eprintln!("tenacity: cannot hand the folder to the running app: {e}");
+				std::process::exit(1);
+			}
+			std::process::exit(0);
+		}
+		Err(e) => {
+			eprintln!("tenacity: single-instance disabled, cannot use {}: {e}", socket.display());
+			None
+		}
+	}
+}
+
 /// One JSON line: `{"folder": "<absolute path>" | null, "files": [{"path", "line", "col"}...]}`; both empty just focuses
 /// the window. Plain paths, not `IPath`s: the receiver rebuilds the `IPath`s, so a local process can't inject URIs.
-pub fn send(mut stream: UnixStream, launch: &Launch) -> std::io::Result<()> {
+fn send(mut stream: UnixStream, launch: &Launch) -> std::io::Result<()> {
 	// A non-UTF-8 path can't be put in JSON.
 	let folder = launch.folder.as_deref().map(|f| f.to_str().ok_or_else(|| std::io::Error::new(std::io::ErrorKind::InvalidInput, "folder path is not valid UTF-8"))).transpose()?;
 	let files: Vec<_> = launch.files.iter().map(|f| serde_json::json!({ "path": f.path, "line": f.selection.map(|s| s.0), "col": f.selection.map(|s| s.1) })).collect();
