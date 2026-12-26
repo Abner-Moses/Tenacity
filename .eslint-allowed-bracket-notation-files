@@ -142,7 +142,6 @@ src/vs/workbench/contrib/performance/browser/performance.contribution.ts
 src/vs/workbench/contrib/performance/test/browser/perfviewEditor.test.ts
 
 # Remote, tunnels, networking, and authentication (11 files)
-src/vs/platform/github/common/githubTransport.ts
 src/vs/platform/request/node/requestService.ts
 
 # Git extension (6 files)
