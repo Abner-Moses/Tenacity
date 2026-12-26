@@ -1,54 +1,173 @@
 # Architecture
 
+How Tenacity works, for someone about to change it. To build and run it, see [`DEVELOPING.md`](DEVELOPING.md).
+
+## The idea
+
+VS Code is two programs: a **workbench** (the whole user interface, in TypeScript, running in a web page) and a
+**main process** (windows, files, menus, storage), which upstream writes against Electron. The workbench reaches the
+main process only through one object, `window.vscode`, and a small binary RPC protocol.
+
+Tenacity keeps the workbench and replaces what is behind that line. The main process is Rust on Tauri, and it speaks
+the same protocol with the same names, so the workbench hardly notices. Two rules follow from this:
+
+- **Rust matches upstream exactly**: same channel names, method names, argument shapes and error names.
+- **Every difference is written down** in [`WORKAROUNDS.md`](WORKAROUNDS.md). `W14`, `W51` and so on refer to its rows.
+
 ## Processes
 
-| process | language | replaces (upstream) | why it exists |
-|---|---|---|---|
-| **Main**: `src-tauri` | Rust | Electron main process: `src/main.ts`, `src/vs/code/electron-main`, `src/vs/platform/*/electron-main` | windows, menus, dialogs, files, storage, lifecycle, protocols, IPC hub |
-| **Workbench** (one per window) | TypeScript in WKWebView | Electron renderer | the UI. Unchanged upstream code minus stripped features |
-| **Extension host** (one per window) | Node | Electron utility process | extensions are JavaScript; no way around Node |
-| **Shared process** | Node | Electron utility process | extension install/update/scan + Open VSX gallery. Reuses upstream node-layer code |
-| **Pty host** | Node + `node-pty` | Electron utility process | terminal backend. *Temporary*: may move to Rust `portable-pty` |
-| **Python tools** | Rust binaries (`ruff`, `ty`) | Microsoft's Python/Pylance | language servers, see `PYTHON.md` |
+```mermaid
+flowchart LR
+  subgraph app["Tenacity.app"]
+    main["Main process<br/>Rust, Tauri 2"]
+    w["Workbench<br/>TypeScript in WKWebView<br/>one per window"]
+  end
+  eh["Extension host<br/>Node, one or more per window"]
+  sp["Shared process<br/>Node, one"]
+  pty["Pty host<br/>Node + node-pty, one"]
+  ls["Language servers<br/>ruff, ty, rust-analyzer, clangd"]
+  sh["Your shells"]
+  vsx["open-vsx.org"]
+  w <-- "RPC over Tauri IPC" --> main
+  main <-- "Unix socket" --> eh
+  main <-- "Unix socket" --> sp
+  main <-- "Node IPC" --> pty
+  eh --> ls
+  pty --> sh
+  sp --> vsx
+```
 
-Gone entirely: agent host, Copilot, file-watcher utility process (Rust `notify` in main
-replaces it), GPU/crash/tracing processes, remote server.
+| process | what it does | started by |
+|---|---|---|
+| **Main** | windows, menus, dialogs, files, storage, secrets, updates; starts and connects everything else | you |
+| **Workbench** | the user interface: upstream code minus the removed features | `lib.rs` `open_window_with` |
+| **Extension host** | runs extensions. They are JavaScript, so this has to be Node | `services/extension_host_starter.rs` |
+| **Shared process** | installs, updates and scans extensions | `services/shared_process.rs` |
+| **Pty host** | runs terminals | `services/pty_host.rs` |
 
-## Renderer ↔ main
+Node is the copy bundled in the app; variables that could make it load foreign code are removed first
+(`services/node.rs`). Rust paths in this document are relative to `src-tauri/src`.
 
-The workbench reaches native code **only** through `window.vscode`, which `preload/preload.js`
-creates (it replaces Electron's `preload.ts`):
+## What happens at startup
 
-| `window.vscode` member | Tenacity implementation |
+1. `lib.rs` `run` finds the app files, reads `product.json`, and prepares the user data folder, the log folder and the
+   local webview server.
+2. It tries to claim a socket in the user data folder. If another Tenacity already holds it, this one hands over its
+   command line and exits (`launch.rs`). That is why `tenacity <folder>` reaches the running app.
+3. It opens a window for each folder of the last session, or only for what the command line names.
+4. Each window loads the workbench page over `vscode-file://`. Before any page script runs, Tauri injects
+   `preload/preload.js`, which creates `window.vscode`.
+5. The workbench asks for `vscode:windowConfig`: paths, product, profile, folder, theme (`window_config.rs`).
+6. It says `vscode:hello`. Rust creates a `ChannelServer` for the window and registers every service on it
+   (`ipc.rs` `vscode_hello`). From here on everything is RPC. A window reload repeats steps 4 to 6.
+
+## How a call travels
+
+The workbench reads a file, for example:
+
+```mermaid
+sequenceDiagram
+  participant W as Workbench (TypeScript)
+  participant P as preload.js
+  participant I as ipc.rs
+  participant S as ChannelServer (vscode-ipc)
+  participant F as services/files.rs
+  W->>P: ipcRenderer.send('vscode:message', bytes)
+  P->>I: invoke('vscode_message', bytes), one at a time
+  I->>S: handle(bytes)
+  S->>F: call("localFilesystem", "readFile", args)
+  F-->>S: value, or an error with upstream's name
+  S-->>P: reply bytes over the window's Tauri Channel
+  P-->>W: 'vscode:message' event
+```
+
+- **The preload sends one frame at a time.** Tauri calls can overtake each other, and a cancel must not arrive before
+  its call (W5).
+- **`vscode_message` runs on the main thread.** A service that blocks there freezes every window, so slow work goes
+  through `spawn_blocking`.
+- **Cancelling aborts the Rust future.** Reloading or closing a window drops its `ChannelServer`, which aborts all of its
+  calls and event subscriptions.
+- **Error names matter.** The workbench tells "file not found" from "no permission" by the name, for example
+  `EntryNotFound (FileSystemError)`.
+- **A missing method fails loudly** with `NotImplemented`, never with a made-up value.
+
+The protocol is `crates/vscode-ipc`, a byte-exact port of `src/vs/base/parts/ipc/common/ipc.ts`: `value.rs` encodes
+values, `message.rs` frames requests and replies, `server.rs` has `ChannelServer` and the `ServerChannel` trait that
+every service implements.
+
+### `window.vscode`
+
+| member | in Tenacity |
 |---|---|
-| `ipcRenderer.send('vscode:hello')` | `invoke('vscode_hello', {onMessage: Channel})`. Creates the window's `ChannelServer` in Rust |
-| `ipcRenderer.send('vscode:message', bytes)` | `invoke('vscode_message', <raw bytes>)`. One RPC frame, sent in order through a queue |
-| main → renderer `vscode:message` | Rust `Channel::send(Raw(bytes))`; the preload emits it to `vscode:message` listeners |
-| other `ipcRenderer.send/invoke('vscode:*')` | `vscode_send` / `vscode_invoke` with JSON args (named channels, see AUDIT.md) |
-| main → renderer named events (`vscode:openFiles`, …) | same `Channel`, JSON `{channel, args}` |
-| `ipcMessagePort.acquire` | ports to the Node processes, brokered by Rust (`services/message_port.rs`, W50) |
+| `ipcRenderer` `vscode:hello`, `vscode:message` | the RPC above |
+| other `ipcRenderer.send` / `invoke` of `vscode:*` | a few named messages with JSON arguments (`vscode_send`, `vscode_invoke` in `ipc.rs`) |
+| events from main (`vscode:openFiles`, …) | JSON `{channel, args}` on the same Tauri `Channel` |
+| `ipcMessagePort.acquire` | a pipe to a Node process, see below |
 | `webFrame.setZoomLevel(l)` | `webview.setZoom(1.2^l)` |
-| `webUtils.getPathForFile` | `''`: WebKit doesn't expose paths, so a window can't see the path of a dropped file |
-| `process.*` | static boot info injected by Rust (`__TENACITY_BOOT__`), `versions` **without** `electron` |
-| `context.resolveConfiguration()` | `invoke('vscode_invoke', {channel: 'vscode:windowConfig'})` → Rust builds `INativeWindowConfiguration` (`src/vs/platform/window/common/window.ts`) |
+| `webUtils.getPathForFile` | always `''`: WebKit doesn't expose the path of a dropped file |
+| `process.*` | fixed values from Rust, without `versions.electron`, so the workbench knows it is native but not Electron |
 
-### The RPC protocol
-`crates/vscode-ipc` is a byte-exact port of `src/vs/base/parts/ipc/common/ipc.ts`:
-- `value.rs`: the 7-type value codec (Undefined, String, Buffer, VSBuffer, Array, Object=JSON, Int=VQL i32).
-- `message.rs`: frames. Requests: Promise 100, Cancel 101, EventListen 102, EventDispose 103.
-  Responses: Initialize 200, Success 201, Error 202, ErrorObj 203, EventFire 204.
-- `server.rs`: `ChannelServer` + the `ServerChannel` trait (`call` / `listen`).
+## Talking to the Node processes
 
-A Rust service implements `ServerChannel` and is registered under the **upstream channel name**
-in `src-tauri/src/ipc.rs::vscode_hello`. The TS side (`ProxyChannel.toService(...)`) stays the
-same. Errors keep their `name` (file-system errors are told apart by name, for example
-`EntryNotFound (FileSystemError)`).
+Upstream gives the window a direct pipe (a `MessagePort`) to the extension host and the shared process. Tauri can't
+pass a pipe to another process, so Rust carries the bytes (`services/message_port.rs`, W50):
 
-## Main-process services: upstream → Rust
+1. The workbench calls `ipcMessagePort.acquire` with a one-time id. The preload makes a `MessageChannel`, keeps one end
+   and gives the workbench the other.
+2. Rust opens a Unix socket in a folder only the user can read, and sends its path to the Node process.
+3. Node connects, and `ipc.tenacityPort.ts` makes the socket look like Electron's port.
 
-The `electron-main` paths below are upstream files, deleted here on 2026-12-26 (read them in the initial commit, `9e39aa22`).
-Channel names are taken from `src/vs/code/electron-main/app.ts` (`registerChannel` calls). All
-of them are ported; the module paths are relative to `src-tauri/src`.
+Rust never looks inside the messages: each is a 4-byte length and a payload. The pty host is different. It has no port;
+Rust forwards the `localPty` channel to it over Node's own child-process IPC (W48).
+
+If the shared process or the pty host crashes, Rust restarts it, up to a limit.
+
+## Windows, folders and unsaved edits
+
+- **One registry.** `ipc.rs` `Windows` knows each window's id, folder, event channel and RPC server.
+- **Folders arrive five ways:** the command line (`window_config.rs` `parse_args`), a second launch (`launch.rs`), macOS
+  open events from Finder, the Dock and `open` (`services/open_files.rs`), the menu, and the workbench. Each path from
+  outside is normalized first. A workspace's id and backup folder are hashes of its path, so `/a` and `/a/` would
+  otherwise be two workspaces with separate tabs, trust and unsaved edits.
+- **Closing asks the workbench first.** Rust sends `vscode:onBeforeUnload`, which may refuse (Cancel in a save prompt),
+  then `vscode:onWillUnload`, so the window can save its state (`services/lifecycle.rs`). Closing, reloading and quitting
+  all go through this, including Quit in the Dock (W58).
+- **The session** is the list of open folders in `windows.json`, written on focus changes, window close and quit (W51).
+- **The title bar** is drawn by the workbench; Tauri's drag script moves and zooms the window (W80).
+
+## Webviews
+
+Markdown previews, extension pages and notebook output run in frames that need a service worker, and WebKit runs those
+only on `http(s)`. So `webview_server.rs` serves three fixed files on `127.0.0.1`, and each webview gets its own origin,
+`http://<id>.localhost:<port>`. WebKit's gaps in service worker support are worked around in the page itself (W14, W78).
+
+## Security model
+
+Extensions run with your full user rights, as in VS Code. What Tenacity protects is everything short of that: web
+content, links from other apps, other local programs, and folders you haven't trusted.
+
+| boundary | protection | where |
+|---|---|---|
+| a page reaching native code | a window or frame can load only our own two pages or a webview; any other navigation and `window.open` are refused | `lib.rs` `on_navigation`, W57 |
+| `vscode-file://` | serves only the app, the extensions folder, and global and workspace storage; `..` is resolved first | `protocol.rs` |
+| Tauri permissions | only what the workbench uses; a new permission needs a row in WORKAROUNDS | `src-tauri/capabilities/workbench.json` |
+| the webview server | a random token in the URL, an exact `Host` check (stops DNS rebinding), three files, nothing else | `webview_server.rs` |
+| RPC frames from the page | a nesting limit, so a crafted frame can't overflow the stack and crash the main process | `crates/vscode-ipc`, W54 |
+| pipes to the Node processes | sockets in a folder with mode `0700` | `services/message_port.rs` |
+| `tenacity://` links | opening a file through a link always asks first | `services/url.rs` |
+| child processes | arguments as a list. The one shell string (installing the `tenacity` command) refuses paths with quotes or backslashes | `services/*`, W44 |
+| secrets | AES-256-GCM with a key in the macOS Keychain | `services/encryption.rs`, W69 |
+| extension downloads | the signature must match Open VSX's key | `extensionSignatureVerificationService.ts`, W77 |
+| updates | https only, signed; switched off until a release server exists | `services/update.rs`, W68 |
+| untrusted folders | Restricted Mode: language servers, tasks and debugging stay off | workbench |
+
+To report a problem, see [`SECURITY.md`](../SECURITY.md).
+
+## Services: upstream to Rust
+
+Each service is registered in `ipc.rs` `vscode_hello` under its upstream channel name. The upstream files are deleted
+here; read them in the first commit with `git show 9e39aa22:src/vs/<path>`. To add one, follow
+[`src-tauri/src/services/README.md`](../src-tauri/src/services/README.md).
 
 | channel | upstream source | Rust module | notes |
 |---|---|---|---|
@@ -70,32 +189,24 @@ of them are ported; the module paths are relative to `src-tauri/src`.
 | `externalTerminal` | `platform/externalTerminal/electron-main` | `services/external_terminal.rs` | open Terminal.app |
 | `extensionhostdebugservice` | `platform/debug/electron-main` | `services/extension_host_debug.rs` | extension debugging |
 | `userDataProfiles` | `platform/userDataProfile/electron-main` | `services/profiles.rs` | **default profile only** (profiles UI is stripped) |
-| `policy`, `nativeManagedSettings`, `fileManagedSettings` | `platform/policy` | n/a | enterprise policy: **strip** |
-| `diagnostics`, `process`, `sign`, `sandboxHelper`, `meteredConnection`, browserView, `webContentExtractor`, MCP, onboarding, `utilityProcessWorker` | various | n/a | **strip** (see STRIPPED.md) |
 
-Lifecycle, window management, backups and single-instance are not channels; they're plain
-Rust in `src-tauri` (port of `lifecycleMainService.ts`, `windowsMainService.ts`,
-`backupMainService.ts`):
+Not channels: `ipc.rs` (the hub), `launch.rs`, `protocol.rs`, `webview_server.rs`, `shell_env.rs` (macOS gives apps no
+shell environment, so this asks your login shell), `services/lifecycle.rs`, `services/open_files.rs`,
+`services/message_port.rs`, `services/shared_process.rs` and `services/node.rs`.
 
-- **How a folder comes in:** the command line (`window_config.rs` `parse_args`), a second launch (`launch.rs`),
-  macOS open events from Finder, the Dock and `open` (`services/open_files.rs`), the menu and the workbench. Every
-  path from outside is normalized first: the workspace id and the backup folder are hashes of the path text, so
-  `/a` and `/a/` would be two workspaces.
-- **Session:** the open folders are saved in `<userData>/windows.json` and reopened at the next start (W51).
-- **Title bar:** drawn by the workbench; Tauri's drag script moves and zooms the window (W80).
+## Where things are on disk
 
-## Protocols
-
-| scheme | status | notes |
+| what | released app | debug build |
 |---|---|---|
-| `vscode-file://vscode-app/<abs path>` | **done** (`src-tauri/src/protocol.rs`) | serves only under allowed roots (app root, extensions, global and workspace storage); frames may open only our own two pages (W57) |
-| `vscode-webview://` | **replaced** (`src-tauri/src/webview_server.rs`, W14) | WebKit won't run service workers on custom schemes, so webviews load from a token-protected loopback origin, `http://<id>.localhost:<port>` |
-| `file://` | **blocked** as a page or frame | the navigation guard refuses it (W57) |
+| app files (`out/`, `extensions/`, `node_modules/`) | `Tenacity.app/Contents/Resources/app` | the repo checkout |
+| Node; Ruff and ty | `Contents/Resources/node`; `Contents/Resources/tools` | Homebrew's Node 24; `.build/tools` |
+| user data: settings, storage, backups, logs, sockets | `~/Library/Application Support/Tenacity` | `~/Library/Application Support/tenacity-dev` |
+| installed extensions | `~/.tenacity/extensions` | `~/.tenacity-dev/extensions` |
+| storage shared by all windows | `~/.tenacity-shared` | the same |
 
-## Paths (macOS)
+## TypeScript layers
 
-| what | path | upstream equivalent |
-|---|---|---|
-| app root (`out/`, `extensions/`) | dev: repo checkout (`TENACITY_APP_ROOT` overrides); bundled: `Tenacity.app/Contents/Resources/app` | `appRoot` |
-| user data | `~/Library/Application Support/Tenacity`; debug builds: `tenacity-dev` | `~/Library/Application Support/Code - OSS` |
-| extensions | `~/.tenacity/extensions` (from `product.json#dataFolderName`) | `~/.vscode-oss/extensions` |
+`src/vs` keeps upstream's layers, and `pnpm run valid-layers-check` enforces them: `common` (plain TypeScript), `browser`
+(web APIs), `node` (Node APIs), `electron-browser` (the desktop workbench: web APIs plus `window.vscode`) and
+`electron-utility` (the shared process). The last two keep their upstream names although Electron is gone;
+`electron-main` no longer exists.

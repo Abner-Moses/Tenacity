@@ -148,6 +148,7 @@ Read these before changing anything:
 - `docs/HAND-CHECKS.md`: every check on the running app (GUI gates), with its latest result. Add new ones there, nowhere else.
 - `docs/PYTHON.md`: the Python support design (Ruff + ty).
 - `docs/USING.md`: the user guide. Update it when a change alters what users see.
+- `docs/DEVELOPING.md`: set up, build, test, debug, package, gotchas. `docs/README.md` is the index of all docs.
 
 ## How to work here
 
@@ -254,30 +255,11 @@ Tauri app (Rust, src-tauri) = the main process
 The details, and the mapping from each upstream `electron-main` service to its Rust module, are in
 `docs/ARCHITECTURE.md`.
 
-## Commands
+## Commands and toolchain
 
-```bash
-# Rust: test everything (IPC codec/server, protocol)
-cargo test --workspace
-
-# Run the app (needs the workbench compiled into out/, see PLAN step 2)
-cargo run -p tenacity                 # TENACITY_APP_ROOT=<dir> overrides where out/ is read from
-
-# Compile the TypeScript workbench (after `pnpm install`, see PLAN step 2)
-ELECTRON_SKIP_BINARY_DOWNLOAD=1 pnpm install
-pnpm run compile
-
-# Upstream checks to keep green while stripping
-pnpm run valid-layers-check
-pnpm run typecheck-client
-```
-
-## Toolchain
-
-- Node **24.22.3** (`.nvmrc`; any 24.x at or above it works, e.g. `brew install node@24`, keg-only), pnpm via corepack (`corepack enable`), Rust stable (≥ 1.89, edition 2024; `File::lock` in launch.rs).
-- macOS: Xcode command-line tools. Nothing else is needed for Tauri.
-- CI: `.github/workflows/macos.yml` (cargo test + build; the `dmg` job runs on manual starts and `v*` tags). The repo is public,
-  so standard runners are free. Keep the workflow lean and path-filtered.
+Set up, build, run, test, debug, package: `docs/DEVELOPING.md`. In every new shell:
+`export PATH="/opt/homebrew/opt/node@24/bin:$PATH" ELECTRON_SKIP_BINARY_DOWNLOAD=1 PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD=1`.
+CI is `.github/workflows/macos.yml`; keep it lean and path-filtered.
 
 ## Current state and how to continue (read this first)
 
@@ -300,16 +282,7 @@ in `docs/HANDOFF.md` "Now"; the status per step is in `docs/PLAN.md`.
 - Upstream base: Code-OSS 1.150.0, the initial commit `9e39aa22`. `base/` and `editor/` are nearly untouched.
 
 ### Setup on a new Mac (once)
-```bash
-brew install node@24                                   # keg-only; any 24.x >= .nvmrc works
-export PATH="/opt/homebrew/opt/node@24/bin:$PATH"      # needed in EVERY new shell
-corepack enable                                        # if pnpm is missing: npm i -g corepack first
-export ELECTRON_SKIP_BINARY_DOWNLOAD=1 PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD=1
-pnpm install                                           # ~3 min cold
-pnpm run compile                                       # ~1 min, writes out/
-cargo test --workspace                                 # Rust tests
-```
-If `cargo` or `pnpm` fails with "Could not resolve host", it's a transient DNS problem: retry.
+`docs/DEVELOPING.md` "Set up a Mac".
 
 ### Finishing the strip (step 3): DONE 2026-12-05, kept as reference
 1. Work on `claude/great-johnson-yfcc6q`. Read the progress log at the end of `docs/STRIPPED.md`.
@@ -326,34 +299,11 @@ If `cargo` or `pnpm` fails with "Could not resolve host", it's a transient DNS p
 5. Commit each item once the gates pass (`strip: remove <item>`), tick it in `docs/STRIPPED.md`. Push.
 
 ### Continuing step 5 (the tracer bullet)
-The method: run the app, read what breaks, port exactly that, repeat.
-```bash
-pnpm run compile                                   # after any change under src/
-cargo build -p tenacity
-./target/debug/tenacity /path/to/some/folder 2> /tmp/tenacity.log &   # opens that folder
-sleep 15; pkill -f target/debug/tenacity
-grep -v "^vscode-file" /tmp/tenacity.log | head -40
-```
-Read the log:
-- `[renderer] …` lines are the workbench's console errors (debug builds only, W28). The first
-  one is usually the real problem.
-- `NotImplemented … 'nativeHost.someMethod'` (or another channel) means: port that method next.
-- `ignoring IPC message on unported channel 'vscode:…'` is a named channel the window sent;
-  port it if the workbench needs it.
-- To see the window, Safari → Develop → (this Mac) → Tenacity opens the Web Inspector.
+Run the app, read what breaks, port exactly that, repeat. Commands and how to read the log: `docs/DEVELOPING.md` "Debug".
+Start the app in the background, stop it after about 15 s, and `grep -v "^vscode-file"` its log.
 
-**Next up:** see `docs/HANDOFF.md` "Now". The channels now in Rust are the ones registered in
-`src-tauri/src/ipc.rs` -> `vscode_hello`. Add a missing method when the tracer names it.
-
-### How a Rust channel is added (pattern to copy)
-1. Read the upstream TS **client** to see exactly which commands and events it sends.
-2. Add `src-tauri/src/services/<name>.rs` implementing `vscode_ipc::ServerChannel`
-   (`services/logger.rs` is the smallest example). Same channel name, command names, argument
-   and return shapes, and error *names* as upstream.
-3. Register it in `src-tauri/src/ipc.rs` → `vscode_hello`.
-4. Add a unit test for any non-trivial logic. `cargo test --workspace` must pass.
-5. Any deliberate difference from upstream gets a `// shortcut: …` comment and a row in
-   `docs/WORKAROUNDS.md`. Commit with a message like `main: port nativeHost channel`.
+### How a Rust channel is added
+`src-tauri/src/services/README.md`, step by step.
 
 ### Rules for AI agents working here
 - Read `docs/PLAN.md`, `docs/DECISIONS.md` and `docs/WORKAROUNDS.md` before changing anything.
@@ -366,20 +316,5 @@ Read the log:
 
 ## Gotchas already found
 
-- Tauri treats `vscode-file://` as a *remote* origin: IPC from it only works because
-  `capabilities/workbench.json` lists it under `remote.urls`. Verify this on macOS first.
-- Tauri invokes can complete out of order, so the preload sends RPC frames one at a time
-  (queue). Batch them if profiling shows a problem.
-- `platform.ts` decides "native vs web" from `window.vscode.process`, and "Electron" from
-  `process.versions.electron`. The preload leaves `electron` out on purpose.
-- `vscode-ipc` ints are 32-bit and VQL-encoded with `>>>` semantics (negative = 5 bytes). Tests
-  pin the exact bytes.
-- WebKit has no `requestIdleCallback`; the workbench CSP had to allow Tauri's `ipc:` scheme
-  (W20, W21). Expect more Chromium-only APIs: gate them on a capability check (rule 5).
-- Debug builds run the workbench "out of sources" (W22): `workbench-dev.html`, `VSCODE_DEV=1`,
-  and CSS loaded through an import map built from `cssModules`. If CSS is missing, check that.
-- In dev, user data lives in `~/Library/Application Support/tenacity-dev` (was upstream's fixed dev
-  name, `userDataPath.ts`; Rust copies it in `window_config.rs`). Delete that folder for a clean
-  start. TS and Rust must keep the same name (renamed from `code-oss-dev`).
-- A Tauri command that is a plain `fn` runs on the main thread. Make it `async fn` if it can block
-  (see `vscode_invoke`).
+`docs/DEVELOPING.md` "Things that will surprise you". Read it before changing Rust, the preload or anything under
+`electron-browser`; add new ones there.

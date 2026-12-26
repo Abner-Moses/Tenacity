@@ -15,20 +15,7 @@ commands, "done when", gotchas, what to report (CLAUDE.md "Self-contained task b
 
 ## Level 0: Setup (once per machine)
 
-Do this on each new Mac. Commands are from CLAUDE.md "Setup on a new Mac".
-
-- [ ] 0.1 Install Node 24. Run: `brew install node@24`.
-  Done when: `/opt/homebrew/opt/node@24/bin/node --version` prints `v24.x` (x >= 22).
-- [ ] 0.2 Every new shell: `export PATH="/opt/homebrew/opt/node@24/bin:$PATH"`. Run `corepack enable`
-  (if pnpm is missing, run `npm i -g corepack` first).
-  Done when: `pnpm --version` prints a version.
-- [ ] 0.3 Set env vars in every shell: `export ELECTRON_SKIP_BINARY_DOWNLOAD=1 PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD=1`.
-  Never install Electron.
-- [ ] 0.4 In the repo root (the folder with `CLAUDE.md`), run `pnpm install` (about 3 min).
-  Done when: exit code is 0.
-- [ ] 0.5 Run `pnpm run compile` (about 1 min). Done when: exit code is 0 and `out/` exists.
-- [ ] 0.6 Run `cargo test --workspace` in the repo root. Done when: exit code is 0.
-- [ ] 0.7 If `cargo` or `pnpm` prints "Could not resolve host", it is a DNS problem. Retry. Do not change code.
+Follow "Set up a Mac" in [`DEVELOPING.md`](DEVELOPING.md#set-up-a-mac-once).
 
 ## Level 1: Finish the strip (PLAN step 3)
 

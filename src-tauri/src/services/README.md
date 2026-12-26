@@ -82,24 +82,5 @@ The `tenacity` command (upstream's `launch` channel) is a Unix socket in `src-ta
 
 ## How to check a channel in the real app
 
-Run the tracer from `CLAUDE.md` ("Continuing step 5"):
-
-```bash
-pnpm run compile                                   # after any change under src/
-cargo build -p tenacity
-./target/debug/tenacity /path/to/some/folder 2> /tmp/tenacity.log &   # opens that folder
-sleep 15; pkill -f target/debug/tenacity
-grep -v "^vscode-file" /tmp/tenacity.log | head -40
-```
-
-Read the log:
-
-- `NotImplemented ... '<channel>.<method>' is not implemented yet` (from `CallError::not_implemented`):
-  the workbench called a method you have not ported. Port that method next. Port only what the
-  tracer shows.
-- `[renderer] ...`: the workbench's console errors. These print in debug builds only (W28).
-  The first one is usually the real problem.
-- `ignoring IPC message on unported channel 'vscode:...'`: the window sent a named channel that
-  is not handled. Port it if the workbench needs it.
-- To see the window, open Safari, then Develop, then this Mac, then Tenacity. That opens the Web
-  Inspector.
+Start a debug build and read its log, as in [`docs/DEVELOPING.md`](../../../docs/DEVELOPING.md#debug). A `NotImplemented` line
+names the next method to port. Port only what the log shows.

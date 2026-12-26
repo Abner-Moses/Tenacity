@@ -22,7 +22,7 @@ Round of 2026-12-26 (built app): complete. Only the `OWNER` lines are left (Esca
 
 ```bash
 export PATH="/opt/homebrew/opt/node@24/bin:$PATH" ELECTRON_SKIP_BINARY_DOWNLOAD=1
-cd <checkout of the branch HANDOFF names under "Hand checks">
+cd <the worktree HANDOFF "Now" names>
 pnpm run compile && cargo build -p tenacity
 node scripts/fetch-python-tools.mjs            # Ruff + ty, needed for A3.5 and part B
 ```

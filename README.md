@@ -1,50 +1,39 @@
+<p align="center"><img src="resources/tenacity/logo-day.svg" alt="Tenacity logo: a pixel-art lighthouse by day" width="128"></p>
+
 # Tenacity
 
-A barebones, essential IDE by **Continuum**. It's built on the Code - OSS workbench, with the AI,
-cloud services and clutter removed, running on [Tauri](https://tauri.app) with a Rust core
-instead of Electron.
+A barebones, essential code editor for the Mac, by **Continuum**. It is the VS Code workbench you already know, with the
+AI, cloud services and clutter removed, running on a Rust core ([Tauri](https://tauri.app)) instead of Electron.
 
-- **Essential:** editor, explorer, search, git, terminal, debugger, tasks, notebooks, testing,
-  extensions (from [Open VSX](https://open-vsx.org)).
+- **The essentials, unchanged:** editor, explorer, search, git, terminal, debugger, tasks, notebooks, testing.
 - **No AI, no Microsoft cloud services, no telemetry.**
-- **Rust core:** the main process is Rust (Tauri 2). Node runs only
-  what must be JavaScript: the extension host, extension management and the terminal backend.
-- **Python built in:** Ruff and ty (both Rust) for linting, formatting and type checking, plus
-  debugging and tests.
-- **macOS first.**
+- **Extensions** from [Open VSX](https://open-vsx.org), with their signatures checked.
+- **Python built in:** linting and formatting with Ruff, types with ty, debugging and pytest.
+- **A Rust main process.** Node runs only what has to be JavaScript: extensions, their management, and the terminal
+  backend.
 
-> Status: feature complete and tested on one Mac, not released or signed yet. The last manual checks are the
-> `OWNER` lines in [`docs/HAND-CHECKS.md`](docs/HAND-CHECKS.md); the plan is in [`docs/PLAN.md`](docs/PLAN.md).
+> **Status:** feature complete and tested on one Mac, but not released or signed yet. macOS only; Windows comes later.
+> What is left is in the [plan](docs/PLAN.md).
 
-## Using it
+## Get it
 
-[`docs/USING.md`](docs/USING.md): installing, opening folders, the `tenacity` command, Python, extensions, where
-files are stored and the known limits.
+There is no download yet: [build the app](docs/DEVELOPING.md#build-the-app), then read [Using Tenacity](docs/USING.md).
 
-## Building (development)
+To run it from source, after the [one-time setup](docs/DEVELOPING.md#set-up-a-mac-once):
 
 ```bash
-cargo test --workspace          # Rust core tests
-ELECTRON_SKIP_BINARY_DOWNLOAD=1 pnpm install && pnpm run compile   # workbench (TypeScript)
-cargo run -p tenacity           # run the app
+cargo run -p tenacity -- ~/some/folder
 ```
 
-To build the app and a `.dmg` (unsigned, written to `target/release/bundle/`), after the compile above:
+## Learn more
 
-```bash
-cargo install tauri-cli --version "=2.13.1" --locked   # once
-node scripts/fetch-node.mjs
-node scripts/fetch-python-tools.mjs
-node scripts/stage-resources.mjs
-node scripts/bundle-macos.mjs
-```
+- [Using Tenacity](docs/USING.md): opening folders, the `tenacity` command, Python, extensions, known limits
+- [Developing](docs/DEVELOPING.md): set up, build, test, debug
+- [Architecture](docs/ARCHITECTURE.md): how the pieces fit together
+- [All documentation](docs/README.md)
 
-Requirements: macOS, Node 24 (see `.nvmrc`), pnpm via corepack, Rust stable (1.89 or newer).
-Details: [`CLAUDE.md`](CLAUDE.md), [`docs/`](docs/) and the design notes in
-[`docs/BRANDING.md`](docs/BRANDING.md).
-
-To contribute, read [`CONTRIBUTING.md`](CONTRIBUTING.md). Report security problems as described in
-[`SECURITY.md`](SECURITY.md).
+Contributions are welcome: start with [CONTRIBUTING.md](CONTRIBUTING.md). Report security problems as described in
+[SECURITY.md](SECURITY.md).
 
 ## Credits and license
 

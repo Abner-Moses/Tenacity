@@ -1,6 +1,6 @@
 # Using Tenacity
 
-For people who run the app. To build it, see the [README](../README.md#building-development).
+For people who run the app. To build it, see [Developing](DEVELOPING.md).
 
 ## Install
 
@@ -72,6 +72,17 @@ To remove Tenacity completely, delete the app, those two folders and the Keychai
 - Double-clicking the title bar always zooms, even if macOS is set to minimize.
 
 The full list, with reasons, is in [`WORKAROUNDS.md`](WORKAROUNDS.md).
+
+## When something goes wrong
+
+| what you see | try |
+|---|---|
+| no terminal, debugging or errors in a folder | the folder is in Restricted Mode: **Workspaces: Manage Workspace Trust** |
+| Python imports marked as missing | choose the right environment with **Python: Select Interpreter** |
+| Rust or C++ has only colours | install `rust-analyzer` (`rustup component add rust-analyzer`) or `clangd`, then reload the window |
+| an extension isn't found | it may not be on Open VSX. **Extensions: Install from VSIX…** installs a file; its signature isn't checked, so be sure of the source |
+| the window misbehaves | **Developer: Reload Window**; your unsaved edits are kept |
+| macOS asks for access to "Tenacity Safe Storage" | that is the key for extension secrets, such as sign-ins; allow it to stay signed in |
 
 ## Reporting a problem
 

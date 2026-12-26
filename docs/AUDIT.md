@@ -1,7 +1,8 @@
 # Audit: how Code-OSS depends on Electron
 
-Taken from Code-OSS 1.150.0 (Electron 43.8.13, Node 24.22.3). This is the state
-before the port: Electron left the tree on 2026-12-26. The generated inventory (every file, API, channel and
+**History.** This is what we found before the port, in Code-OSS 1.150.0 (Electron 43.8.13, Node 24.22.3); its "what to
+do" notes are the plan of that time. For how it works now, read [`ARCHITECTURE.md`](ARCHITECTURE.md). Electron left the
+tree on 2026-12-26. The generated inventory (every file, API, channel and
 addon) and its script are in git history up to `1ee9c4f6`.
 
 ## The short version

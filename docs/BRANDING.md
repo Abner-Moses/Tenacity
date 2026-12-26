@@ -12,10 +12,9 @@ only as a rare highlight; gradients only for a few special effects. Slogan: **Ta
   the workbench progress bar. Nowhere else.
 - Slogan "Take control" replaces "Editing evolved" (Welcome page subtitle) and appears in the About dialog.
 - **The logo / app icon does not change** (`src-tauri/icons/`, any logo SVG).
-- Fonts (decided 2026-12-16): the editor/terminal font is unchanged from upstream (Menlo on
-  macOS). JetBrains Mono (OFL, Regular + Bold WOFF2, family `Tenacity Brand`) is used for branding
-  text only: the Welcome title, "Take control" subtitle and section headings. Everyday UI keeps the
-  system font (SF Pro).
+- Fonts (decided 2026-12-16): JetBrains Mono (OFL, Regular and Bold, family `Tenacity Brand` in
+  `src/vs/workbench/browser/media/style.css`) for the user interface, the system font for file and folder names, and
+  upstream's Menlo for the editor and terminal.
 
 ## Palette (builder may tune for contrast)
 - Official palette (2026-12-16: values read from the supplied palette image): S1 `#C46535`, S2 `#CB6F44`,
@@ -35,7 +34,6 @@ only as a rare highlight; gradients only for a few special effects. Slogan: **Ta
 - New separate theme files: more code; instead edit the default `2026-dark.json` / `2026-light.json`
   in place and keep their theme ids, so existing settings keep working.
 
-## Left to the implementer
-Exact shades per key (within the palette and contrast rules), which one or two places get sky-blue hints,
-and the user-visible branding sweep (strings still saying VS Code / Code - OSS / Microsoft where the
-product is meant; not license text, theme ids or extension-author schema text, see CLAUDE.md).
+## Where it lives
+Colours: `2026-dark.json` and `2026-light.json` in `extensions/theme-defaults/themes`. App icon: `src-tauri/icons`; logos:
+`resources/tenacity`. License text, theme ids and extension-author schema text keep their upstream names.
