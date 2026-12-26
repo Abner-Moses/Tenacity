@@ -93,21 +93,35 @@ fn arg_bytes(args: &[Value], i: usize) -> &[u8] {
 	}
 }
 
-/// `SymlinkSupport.stat` + `DiskFileSystemProvider.stat`: follows links, flags them, and reports
-/// dangling links as `Unknown | SymbolicLink`.
-fn stat(path: &Path) -> io::Result<Json> {
-	let lstat = fs::symlink_metadata(path)?;
-	let link = lstat.file_type().is_symlink();
-	let target = if link { fs::metadata(path).ok() } else { Some(lstat.clone()) };
-	let meta = target.as_ref().unwrap_or(&lstat);
-	let mut kind = match &target {
-		Some(m) if m.is_file() => FILE,
-		Some(m) if m.is_dir() => DIRECTORY,
-		_ => 0,
-	};
-	if link {
-		kind |= SYMBOLIC_LINK;
+fn plain_type(t: fs::FileType) -> i32 {
+	if t.is_file() {
+		FILE
+	} else if t.is_dir() {
+		DIRECTORY
+	} else {
+		0
 	}
+}
+
+/// `SymlinkSupport.stat`: follows links and flags them; a dangling link is `Unknown | SymbolicLink`.
+fn resolve(path: &Path) -> io::Result<(fs::Metadata, i32)> {
+	let lstat = fs::symlink_metadata(path)?;
+	if !lstat.file_type().is_symlink() {
+		let kind = plain_type(lstat.file_type());
+		return Ok((lstat, kind));
+	}
+	Ok(match fs::metadata(path) {
+		Ok(target) => {
+			let kind = plain_type(target.file_type()) | SYMBOLIC_LINK;
+			(target, kind)
+		}
+		Err(_) => (lstat, SYMBOLIC_LINK),
+	})
+}
+
+/// `DiskFileSystemProvider.stat`.
+fn stat(path: &Path) -> io::Result<Json> {
+	let (meta, kind) = resolve(path)?;
 	let ms = |t: io::Result<std::time::SystemTime>| t.ok().and_then(|t| t.duration_since(std::time::UNIX_EPOCH).ok()).map_or(0, |d| d.as_millis() as u64);
 	let mut result = json!({
 		"type": kind,
@@ -116,13 +130,7 @@ fn stat(path: &Path) -> io::Result<Json> {
 		"size": meta.len(),
 	});
 	// `FilePermission`: Locked = 2, Executable = 4.
-	let mut permissions = 0;
-	if locked(meta) {
-		permissions |= 2;
-	}
-	if meta.permissions().mode() & 0o111 != 0 {
-		permissions |= 4;
-	}
+	let permissions = i32::from(locked(&meta)) * 2 + i32::from(meta.permissions().mode() & 0o111 != 0) * 4;
 	if permissions != 0 {
 		result["permissions"] = permissions.into();
 	}
@@ -130,7 +138,7 @@ fn stat(path: &Path) -> io::Result<Json> {
 }
 
 fn file_type(path: &Path) -> io::Result<i32> {
-	Ok(stat(path)?["type"].as_i64().unwrap_or(0) as i32)
+	Ok(resolve(path)?.1)
 }
 
 // shortcut: macOS only, the file system is case-insensitive by default (upstream: `PathCaseSensitive` only on Linux).
@@ -252,16 +260,8 @@ fn run(command: &str, args: &[Value], handles: &Handles, next_handle: &AtomicI32
 				// Like upstream: skip entries that fail (e.g. permission denied).
 				let Ok(entry) = entry else { continue };
 				let Ok(kind) = entry.file_type() else { continue };
-				let kind = if kind.is_symlink() {
-					let Ok(kind) = file_type(&entry.path()) else { continue };
-					kind
-				} else if kind.is_file() {
-					FILE
-				} else if kind.is_dir() {
-					DIRECTORY
-				} else {
-					0
-				};
+				let kind = if kind.is_symlink() { file_type(&entry.path()) } else { Ok(plain_type(kind)) };
+				let Ok(kind) = kind else { continue };
 				entries.push(Value::Array(vec![Value::String(entry.file_name().to_string_lossy().into_owned()), Value::Int(kind)]));
 			}
 			Value::Array(entries)
@@ -525,6 +525,23 @@ mod tests {
 		call(&c, "delete", vec![uri(&dir.join("sub2")), opts(json!({ "recursive": true, "useTrash": false }))]).unwrap();
 		assert!(!dir.join("sub2").exists());
 		assert_eq!(call(&c, "realpath", vec![uri(&file)]).unwrap(), Value::String(file.to_string_lossy().into_owned()));
+		fs::remove_dir_all(dir).unwrap();
+	}
+
+	#[test]
+	fn symlinks_report_their_target_and_the_link_flag() {
+		let dir = temp_dir();
+		fs::write(dir.join("f"), "abc").unwrap();
+		for (link, target) in [("to-file", "f"), ("to-dir", "."), ("dangling", "nope")] {
+			std::os::unix::fs::symlink(target, dir.join(link)).unwrap();
+		}
+		let kind = |name: &str| stat(&dir.join(name)).unwrap()["type"].clone();
+		assert_eq!([kind("f"), kind("to-file"), kind("to-dir"), kind("dangling")], [1, 65, 66, 64]);
+		assert_eq!(stat(&dir.join("to-file")).unwrap()["size"], 3);
+		let Value::Array(entries) = call(&Channel::default(), "readdir", vec![uri(&dir)]).unwrap() else { panic!() };
+		for (name, kind) in [("f", 1), ("to-file", 65), ("to-dir", 66), ("dangling", 64)] {
+			assert!(entries.contains(&Value::Array(vec![Value::String(name.into()), Value::Int(kind)])), "{name}");
+		}
 		fs::remove_dir_all(dir).unwrap();
 	}
 
