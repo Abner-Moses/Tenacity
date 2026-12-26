@@ -127,7 +127,6 @@ impl Main {
 			"homeDir": std::env::var("HOME").unwrap_or_default(),
 			"tmpDir": std::env::temp_dir(),
 			"userDataDir": self.user_data_dir,
-			"filesToOpenOrCreate": files,
 			"isInitialStartup": true,
 			"logLevel": 3, // LogLevel.Info
 			"loggers": [],
@@ -143,6 +142,9 @@ impl Main {
 		}
 		if let Some(backup) = folder.and_then(|f| self.backup_path(f)) {
 			config["backupPath"] = json!(backup);
+		}
+		if !files.is_empty() {
+			config["filesToOpenOrCreate"] = files.into();
 		}
 		config
 	}
@@ -293,6 +295,9 @@ mod tests {
 		assert_eq!(config["profiles"]["profile"], main.profile());
 		// An empty window (files, no folder) has neither key: `null` would crash `toWorkspaceIdentifier`.
 		assert!(config.get("workspace").is_none() && config.get("backupPath").is_none());
+		// Any list, even an empty one, makes the workbench skip restoring the saved editors (`layout.ts`).
+		assert!(config.get("filesToOpenOrCreate").is_none());
+		assert_eq!(main.window_config(1, None, vec![json!("f")], false)["filesToOpenOrCreate"], json!(["f"]));
 		assert_eq!(main.profile()["settingsResource"]["path"], "/u/User/settings.json");
 	}
 

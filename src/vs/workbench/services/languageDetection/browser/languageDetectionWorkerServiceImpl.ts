@@ -5,12 +5,10 @@
 
 import { Disposable } from '../../../../base/common/lifecycle.js';
 import { ILanguageDetectionService, ILanguageDetectionStats, LanguageDetectionStatsClassification, LanguageDetectionStatsId } from '../common/languageDetectionWorkerService.js';
-import { AppResourcePath, FileAccess, nodeModulesAsarPath, nodeModulesPath, Schemas } from '../../../../base/common/network.js';
-import { IWorkbenchEnvironmentService } from '../../environment/common/environmentService.js';
+import { AppResourcePath, FileAccess, nodeModulesPath, Schemas } from '../../../../base/common/network.js';
 import { IConfigurationService } from '../../../../platform/configuration/common/configuration.js';
 import { ILanguageService } from '../../../../editor/common/languages/language.js';
 import { URI } from '../../../../base/common/uri.js';
-import { isWeb } from '../../../../base/common/platform.js';
 import { InstantiationType, registerSingleton } from '../../../../platform/instantiation/common/extensions.js';
 import { IModelService } from '../../../../editor/common/services/model.js';
 import { IWebWorkerClient } from '../../../../base/common/worker/webWorker.js';
@@ -29,9 +27,7 @@ import { ILanguageDetectionWorker, LanguageDetectionWorkerHost } from './languag
 const TOP_LANG_COUNTS = 12;
 
 const regexpModuleLocation: AppResourcePath = `${nodeModulesPath}/vscode-regexp-languagedetection`;
-const regexpModuleLocationAsar: AppResourcePath = `${nodeModulesAsarPath}/vscode-regexp-languagedetection`;
 const moduleLocation: AppResourcePath = `${nodeModulesPath}/@vscode/vscode-languagedetection`;
-const moduleLocationAsar: AppResourcePath = `${nodeModulesAsarPath}/@vscode/vscode-languagedetection`;
 
 export class LanguageDetectionService extends Disposable implements ILanguageDetectionService {
 	static readonly enablementSettingKey = 'workbench.editor.languageDetection';
@@ -53,7 +49,6 @@ export class LanguageDetectionService extends Disposable implements ILanguageDet
 	private langBiases: Record<string, number> = {};
 
 	constructor(
-		@IWorkbenchEnvironmentService private readonly _environmentService: IWorkbenchEnvironmentService,
 		@ILanguageService languageService: ILanguageService,
 		@IConfigurationService private readonly _configurationService: IConfigurationService,
 		@IDiagnosticsService private readonly _diagnosticsService: IDiagnosticsService,
@@ -67,25 +62,16 @@ export class LanguageDetectionService extends Disposable implements ILanguageDet
 	) {
 		super();
 
-		const useAsar = this._environmentService.isBuilt && !isWeb;
 		this._languageDetectionWorkerClient = this._register(new LanguageDetectionWorkerClient(
 			modelService,
 			languageService,
 			telemetryService,
 			webWorkerService,
 			// TODO See if it's possible to bundle vscode-languagedetection
-			useAsar
-				? FileAccess.asBrowserUri(`${moduleLocationAsar}/dist/lib/index.js`).toString(true)
-				: FileAccess.asBrowserUri(`${moduleLocation}/dist/lib/index.js`).toString(true),
-			useAsar
-				? FileAccess.asBrowserUri(`${moduleLocationAsar}/model/model.json`).toString(true)
-				: FileAccess.asBrowserUri(`${moduleLocation}/model/model.json`).toString(true),
-			useAsar
-				? FileAccess.asBrowserUri(`${moduleLocationAsar}/model/group1-shard1of1.bin`).toString(true)
-				: FileAccess.asBrowserUri(`${moduleLocation}/model/group1-shard1of1.bin`).toString(true),
-			useAsar
-				? FileAccess.asBrowserUri(`${regexpModuleLocationAsar}/dist/index.js`).toString(true)
-				: FileAccess.asBrowserUri(`${regexpModuleLocation}/dist/index.js`).toString(true),
+			FileAccess.asBrowserUri(`${moduleLocation}/dist/lib/index.js`).toString(true),
+			FileAccess.asBrowserUri(`${moduleLocation}/model/model.json`).toString(true),
+			FileAccess.asBrowserUri(`${moduleLocation}/model/group1-shard1of1.bin`).toString(true),
+			FileAccess.asBrowserUri(`${regexpModuleLocation}/dist/index.js`).toString(true),
 		));
 
 		this.initEditorOpenedListeners(storageService);
