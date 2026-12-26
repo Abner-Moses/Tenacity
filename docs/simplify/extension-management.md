@@ -23,7 +23,7 @@ remote server, a browser. Here only the first exists. Unloaded files, among them
   copy local extensions to remote, enabled there but not here.
 - **Simpler:** remove both fields and let the type checker show each branch. `getServersToInstall`, for example, becomes
   the local server. The actions "Install in Remote", "Install in Browser" and the two "Install Local/Remote Extensions"
-  go. `computeAndUpdateStatus` (`:2662`, 292 lines, 74 branches) loses about 60 lines.
+  go. `computeAndUpdateStatus` (`extensionsActions.ts:2662`, 292 lines, 74 branches) loses about 60 lines.
 - **Callers and risk:** this follows the project's own rule (a removed feature takes its branches along). It does not
   touch `IRemoteAgentService`, which stays as decided. The enablement rules are easy to get wrong, so go file by file.
 - **Check:** `extensionEnablementService.test.ts`, `extensionsActions.test.ts`; install, disable, update, uninstall,

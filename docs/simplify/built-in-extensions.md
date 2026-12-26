@@ -46,7 +46,7 @@ extensions, `extensions/typescript-language-features/web/`, for example `extensi
 - **Now:** after staging, committing or discarding, git runs `_chat.editSessions.accept` and `_aiEdits.*`. No code
   registers these commands any more. Nobody waits for the answer, so each call ends as an unhandled "command not found" error.
   The setting `git.addAICoAuthor` promises a "Co-authored-by: Copilot" line that can never be added.
-- **Simpler:** delete the calls, `appendAICoAuthorTrailer`, its call at `:1419`, the setting and its texts, and
+- **Simpler:** delete the calls, `appendAICoAuthorTrailer`, its call at `repository.ts:1419`, the setting and its texts, and
   `isCopilotWorktreeFolder`.
 - **Unconfirmed:** whether the errors reach a log users see. Stage a file and look at the extension host log.
 - **Check:** git extension tests; stage, commit, discard.

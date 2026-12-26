@@ -54,7 +54,7 @@ Unloaded files: [unreachable-files.md](unreachable-files.md).
 
 ### FEAT-4: Inline values in notebooks: one block twice, and the cell text split again per variable
 
-`src/vs/workbench/contrib/notebook/browser/contrib/notebookVariables/notebookInlineVariables.ts:203-221`, `:260-306`, `:308-326` · inherited · about -20 lines · risk: low
+`src/vs/workbench/contrib/notebook/browser/contrib/notebookVariables/notebookInlineVariables.ts:203-221`, `:261-306`, `:308-326` · inherited · about -20 lines · risk: low
 
 - **Now:** the 19 lines that turn values into decorations are written twice in `updateInlineVariables`, word for word. In
   the fallback, `document.getValue().split('\n')` (`:267`) runs once per variable, although the text does not change.

@@ -54,14 +54,14 @@ and one function that is far too tangled. Unloaded files: [unreachable-files.md]
 
 - **Now:** `listProcesses` (232 lines) has a Windows part, a Linux part with two shell scripts, and asks `which ps` before
   every call. The terminal calls it to see whether a shell has a running child
-  (`src/vs/platform/terminal/node/childProcessMonitor.ts:101`); the other caller goes with [PLAT-2](platform-services.md).
+  (`src/vs/platform/terminal/node/childProcessMonitor.ts:99`); the other caller goes with [PLAT-2](platform-services.md).
 - **Simpler:** keep the macOS path and call `/bin/ps` directly. That is one process less per check.
 - **Callers and risk:** Windows is planned for later. Its part is easy to take back from upstream then.
 - **Check:** `ps.test.ts`; close a terminal while `sleep 100` runs in it: the warning must appear.
 
 ## Looks odd, leave alone
 
-- **Long loops in hot paths:** `_renderLine` (`viewLineRenderer.ts:1021`), `compose` (`textEdit.ts:217`), the line break
+- **Long loops in hot paths:** `_renderLine` (`viewLineRenderer.ts:1021`), `compose` (`common/core/edits/textEdit.ts:217`), the line break
   computers, the piece tree. Every keystroke runs them; they are written for speed.
 - **Recursion that is right:** the diff algorithm (`src/vs/base/common/diff/diff.ts:654`) splits a problem in halves, and
   the JSON parser follows nested values. Loops would need a hand-made stack.

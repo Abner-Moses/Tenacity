@@ -13,7 +13,7 @@ Unloaded files: [unreachable-files.md](unreachable-files.md).
 
 `src/vs/workbench/api/common/extHostAuthentication.ts:274-368`, `:410-1050`, `src/vs/workbench/api/node/extHostAuthentication.ts:26-322`,
 `src/vs/workbench/api/node/loopbackServer.ts:45`, `src/vs/workbench/api/browser/mainThreadAuthentication.ts:168-203`, `:332`,
-`src/vs/workbench/services/authentication/browser/authenticationService.ts:367-390`,
+`src/vs/workbench/services/authentication/browser/authenticationService.ts:367-382`,
 `src/vs/workbench/services/authentication/browser/dynamicAuthenticationProviderStorageService.ts:16`,
 `src/vs/workbench/contrib/authentication/browser/actions/manageDynamicAuthenticationProvidersAction.ts:33` · inherited · about -1,900 lines · risk: low
 
@@ -67,7 +67,7 @@ Unloaded files: [unreachable-files.md](unreachable-files.md).
 ## Possible bug
 
 `src/vs/workbench/api/common/jsonValidationExtensionPoint.ts:84`: when one extension declares `jsonValidation` wrongly, `return` ends the check for all extensions
-after it. The sister function for registries uses `continue` (`:122`). Only warnings are lost, so the effect is small.
+after it. The sister function for registries uses `continue` (`:121`). Only warnings are lost, so the effect is small.
 
 ## Looks odd, leave alone
 

@@ -31,13 +31,13 @@ An audit of the whole program, system by system. It describes; it changes no cod
 | Build, scripts, dependencies, tests | [build-and-tests](build-and-tests.md) | both | our scripts fine, inherited build far too big |
 | Where systems meet | [boundaries](boundaries.md) | both | one odd transport, dead methods |
 | Files the app never loads | [unreachable-files](unreachable-files.md) | inherited | 256 files |
-| Platform services (TypeScript) | platform-services | inherited | being written |
-| Workbench shell | workbench-shell | inherited | being written |
-| Workbench features | workbench-features | inherited | being written |
-| Extension API | extension-api | inherited | being written |
-| Extension management | extension-management | inherited | being written |
-| Editor and base library | base-and-editor | inherited | being written |
-| Built-in extensions | built-in-extensions | inherited | being written |
+| Platform services (TypeScript) | [platform-services](platform-services.md) | inherited | right shape, one popup list and one service far too big |
+| Workbench shell | [workbench-shell](workbench-shell.md) | inherited | right shape, small leftovers |
+| Workbench features | [workbench-features](workbench-features.md) | inherited | right shape, leftovers of removed features |
+| Extension API | [extension-api](extension-api.md) | inherited | right shape, an unused sign-in client |
+| Extension management | [extension-management](extension-management.md) | inherited | written for three places, only one exists |
+| Editor and base library | [base-and-editor](base-and-editor.md) | inherited | leave alone, except features that cannot run |
+| Built-in extensions | [built-in-extensions](built-in-extensions.md) | inherited | right shape, browser builds and dead reporting |
 
 ## How to read a finding
 
@@ -60,29 +60,55 @@ Value against risk, across the whole program.
 | # | What | Lines | Risk | Finding |
 |---|---|---|---|---|
 | 1 | Remove the Electron archive loader. It can also crash helper programs, so this is a fix too | -260 | low | [NODE-1](node-processes.md) |
-| 2 | Stop shipping six unused packages, and three that only the build needs (about 40 MB) | -13 | low | [BUILD-1](build-and-tests.md) |
-| 3 | Delete the files nothing loads, first two groups | -32,500 | low | [list](unreachable-files.md) |
-| 4 | Check deleted files in the watcher with one sorted pass instead of every pair (2.6 s to 5 ms for 8,000 files) | -7 | low | [RUST-1](rust-services.md) |
-| 5 | Delete the web, server, Windows and Linux packaging files | -640 and 9 MB | none | [BUILD-2, BUILD-3](build-and-tests.md) |
-| 6 | Delete the build code no command reaches, and two tests that always fail | -4,500 | low | [BUILD-4](build-and-tests.md) |
-| 7 | Decide about the three test extensions that cannot run but are built every time | up to -480,000 | low | [BUILD-9](build-and-tests.md) |
-| 8 | Remove commands that can never work (tracing, GPU info) and 24 uncalled `nativeHost` methods | -480 | low | [BOUND-3, BOUND-4](boundaries.md) |
-| 9 | Talk to the terminal process the way we talk to the shared process | -80 | medium | [BOUND-1](boundaries.md) |
-| 10 | Replace the URL queue with one loop per URL | -45 | medium | [MAIN-1](main-process.md) |
+| 2 | Remove the unused OAuth sign-in client with its local web server and token storage | -1,900 | low | [API-1](extension-api.md) |
+| 3 | Stop shipping six unused packages, and three that only the build needs (about 40 MB) | -13 | low | [BUILD-1](build-and-tests.md) |
+| 4 | Delete the files nothing loads, first two groups | -32,500 | low | [list](unreachable-files.md) |
+| 5 | Check deleted files in the watcher with one sorted pass instead of every pair (2.6 s to 5 ms for 8,000 files) | -7 | low | [RUST-1](rust-services.md) |
+| 6 | Remove Microsoft's usage reporting and experiment client from the built-in extensions | -500 | low | [EXT-2](built-in-extensions.md) |
+| 7 | Delete the web, server, Windows and Linux packaging, and the build code no command reaches | -5,100 and 9 MB | low | [BUILD-2, 3, 4](build-and-tests.md) |
+| 8 | Delete Monaco as a product; every compile gets faster | -20,000 | low | [EDIT-2](base-and-editor.md), [BUILD-7](build-and-tests.md) |
+| 9 | Reduce the diagnostics service to its one used method, with a loop instead of recursion | -600 | low | [PLAT-2](platform-services.md) |
+| 10 | Delete the graphics-card renderer that needs a private Microsoft package | -4,700 | medium | [EDIT-1](base-and-editor.md) |
+
+Next in line: dead commands and `nativeHost` methods ([BOUND-3, BOUND-4](boundaries.md), -480), the popup list
+([PLAT-1](platform-services.md), -1,500), the modal sidebar ([SHELL-1](workbench-shell.md), -250), the terminal process
+transport ([BOUND-1](boundaries.md), -80), the URL queue ([MAIN-1](main-process.md), -45), remote and web extension servers
+([EXTM-1](extension-management.md), -800), and the three test extensions that cannot run
+([BUILD-9](build-and-tests.md), up to -480,000 lines of samples).
 
 Order of work: BOUND-1 before IPC-2 and NODE-4, because all three edit `pty_host.rs`. NODE-2 (the command line program)
 waits for an owner decision.
 
 ## Recursion
 
-Recursion was checked wherever code was read. In our own code it is the right form each time: it walks a value or a
-folder tree of small depth (`Value` in `crates/vscode-ipc`, the test tree in the Python extension, the staging script).
-Don't rewrite those as loops.
+Recursion was checked wherever code was read. Two places are simpler as a loop:
 
-## A decision to revisit, with its cost
+- the folder scan in the diagnostics service ([PLAT-2](platform-services.md)),
+- the dependency search when an install is undone ([EXTM-3](extension-management.md)).
 
-The app ships unbundled source files (W71). That means about 3,500 separate files at start and in the download. A bundler
-for exactly this is already in the tree and unused: BUILD-5.
+Everywhere else it is the right form, because the data is a tree of small depth: `Value` in `crates/vscode-ipc`, the test
+tree in the Python extension, the staging script, `when` conditions, JSON, the diff algorithm, settings groups.
+
+## Decisions to revisit, with their cost
+
+These are recorded decisions, not mistakes. The numbers are here so the owner can look at them again.
+
+| Decision | Cost | Details |
+|---|---|---|
+| The app ships unbundled source files (W71) | about 3,500 files at start and in the download; an unused bundler is in the tree | [BUILD-5](build-and-tests.md) |
+| `platform/github` is kept for the extension API | about 40,000 lines with tests; no extension here uses it | [platform-services](platform-services.md) |
+| Proposed chat types stay as inert shapes | about 5,000 lines | [extension-api](extension-api.md) |
+| Calls to the null telemetry service stay | 221 lines with calls in 122 files, plus 570 lines of event descriptions | search `publicLog2` |
+| The rounded layout stays as a setting (W61) | 5,600 lines | [workbench-features](workbench-features.md) |
+| The command line program is still in the tree | 1,600 lines | [NODE-2](node-processes.md) |
+
+## Bugs found on the way
+
+Written down, not fixed: NODE-1 (helper programs can crash), an unescaped variable name in
+[FEAT-4](workbench-features.md), a broken settings link in [extension-management](extension-management.md), a `return` that
+should be `continue` in [extension-api](extension-api.md), calls to missing commands in
+[EXT-3](built-in-extensions.md), a loop limit that never triggers in [SHELL-3](workbench-shell.md), and two build tests that
+always fail ([BUILD-4](build-and-tests.md)).
 
 ## What was covered
 
