@@ -25,7 +25,6 @@ import { ViewportData } from '../../../common/viewLayout/viewLinesViewportData.j
 import { Viewport } from '../../../common/viewModel.js';
 import { ViewContext } from '../../../common/viewModel/viewContext.js';
 import { ViewLineOptions } from './viewLineOptions.js';
-import type { ViewGpuContext } from '../../gpu/viewGpuContext.js';
 import { TextDirection } from '../../../common/model.js';
 
 class LastRenderedData {
@@ -104,7 +103,6 @@ export class ViewLines extends ViewPart implements IViewLines {
 	private readonly _textRangeRestingSpot: HTMLElement;
 	private readonly _visibleLines: VisibleLinesCollection<ViewLine>;
 	private readonly domNode: FastDomNode<HTMLElement>;
-	private _viewGpuContext: ViewGpuContext | undefined;
 
 	// --- config
 	private _lineHeight: number;
@@ -148,7 +146,7 @@ export class ViewLines extends ViewPart implements IViewLines {
 		this._linesContent = linesContent;
 		this._textRangeRestingSpot = document.createElement('div');
 		this._visibleLines = new VisibleLinesCollection(this._context, {
-			createLine: () => new ViewLine(this._viewGpuContext, this._viewLineOptions),
+			createLine: () => new ViewLine(this._viewLineOptions),
 		});
 		this.domNode = this._visibleLines.domNode;
 
@@ -182,17 +180,6 @@ export class ViewLines extends ViewPart implements IViewLines {
 
 	public getDomNode(): FastDomNode<HTMLElement> {
 		return this.domNode;
-	}
-
-	/**
-	 * Render lines with `viewGpuContext`, which the view replaces when
-	 * `editor.experimentalGpuAcceleration` changes. The lines rendered so far,
-	 * and their DOM nodes, are discarded.
-	 */
-	public setViewGpuContext(viewGpuContext: ViewGpuContext | undefined): void {
-		this._viewGpuContext = viewGpuContext;
-		this._visibleLines.onFlushed(new viewEvents.ViewFlushedEvent(), true);
-		this.forceShouldRender();
 	}
 
 	// ---- begin view event handlers
@@ -265,7 +252,7 @@ export class ViewLines extends ViewPart implements IViewLines {
 		return true;
 	}
 	public override onFlushed(e: viewEvents.ViewFlushedEvent): boolean {
-		const shouldRender = this._visibleLines.onFlushed(e, this._viewLineOptions.useGpu);
+		const shouldRender = this._visibleLines.onFlushed(e);
 		this._maxLineWidth = 0;
 		return shouldRender;
 	}
@@ -691,10 +678,6 @@ export class ViewLines extends ViewPart implements IViewLines {
 	// --- width
 
 	private _ensureMaxLineWidth(lineWidth: number): void {
-		// When GPU rendering is enabled, ViewLinesGpu handles max line width tracking
-		if (this._viewLineOptions.useGpu) {
-			return;
-		}
 		const iLineWidth = Math.ceil(lineWidth);
 		if (this._maxLineWidth < iLineWidth) {
 			this._maxLineWidth = iLineWidth;

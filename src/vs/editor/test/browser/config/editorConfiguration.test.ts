@@ -8,7 +8,7 @@ import { ensureNoDisposablesAreLeakedInTestSuite } from '../../../../base/test/c
 import { IEnvConfiguration } from '../../../browser/config/editorConfiguration.js';
 import { migrateOptions } from '../../../browser/config/migrateOptions.js';
 import { TabFocus } from '../../../browser/config/tabFocus.js';
-import { ConfigurationChangedEvent, EditorOption, EditorOptions, IEditorHoverOptions, IQuickSuggestionsOptions } from '../../../common/config/editorOptions.js';
+import { ConfigurationChangedEvent, EditorOption, IEditorHoverOptions, IQuickSuggestionsOptions } from '../../../common/config/editorOptions.js';
 import { EditorZoom } from '../../../common/config/editorZoom.js';
 import { TestConfiguration } from './testConfiguration.js';
 import { AccessibilitySupport } from '../../../../platform/accessibility/common/accessibility.js';
@@ -21,10 +21,6 @@ suite('Common Editor Config', () => {
 	let zoomLevel: number;
 	setup(() => zoomLevel = EditorZoom.getZoomLevel());
 	teardown(() => EditorZoom.setZoomLevel(zoomLevel));
-
-	test('a saved editorView GPU acceleration value falls back to off', () => {
-		assert.strictEqual(EditorOptions.experimentalGpuAcceleration.validate('editorView'), 'off');
-	});
 
 	test('Zoom Level', () => {
 

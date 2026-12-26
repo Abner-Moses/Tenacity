@@ -121,7 +121,6 @@
     "@vscode/component-explorer": "^0.2.1-161",
     "@vscode/component-explorer-cli": "^0.2.1-163",
     "@vscode/gulp-vinyl-zip": "^2.7.0",
-    "@webgpu/types": "^0.1.66",
     "buffer": "^5.7.1",
     "cookie": "^0.7.2",
     "debounce": "^1.0.0",
