@@ -183,17 +183,13 @@ fn coalesce(changes: Vec<(PathBuf, i32)>) -> Vec<(PathBuf, i32)> {
 			*existing = kind;
 		}
 	}
-	// Upstream's second step: a DELETE under an also-deleted folder is redundant. Shortest paths first.
+	// Upstream's second step: a DELETE under an also-deleted folder is redundant. Paths sort by component,
+	// so everything under a folder comes right after it (`a`, `a/b`, `a-b`).
 	let mut out: Vec<(PathBuf, i32)> = out.into_iter().flatten().collect();
-	let mut deleted: Vec<PathBuf> = out.iter().filter(|(_, k)| *k == 2).map(|(p, _)| p.clone()).collect();
-	deleted.sort_by_key(|p| p.components().count());
-	let mut kept: Vec<PathBuf> = Vec::new();
-	for p in deleted {
-		if !kept.iter().any(|k| p.starts_with(k)) {
-			kept.push(p);
-		}
-	}
-	out.retain(|(p, k)| *k != 2 || kept.contains(p));
+	let mut kept: Vec<PathBuf> = out.iter().filter(|(_, k)| *k == 2).map(|(p, _)| p.clone()).collect();
+	kept.sort();
+	kept.dedup_by(|p, folder| p.starts_with(folder));
+	out.retain(|(p, k)| *k != 2 || kept.binary_search(p).is_ok());
 	out
 }
 
@@ -290,6 +286,9 @@ mod tests {
 		assert_eq!(coalesce(vec![(p("a"), 2), (p("A"), 1)]), vec![(p("a"), 2), (p("A"), 1)]);
 		// a delete under a deleted folder is dropped
 		assert_eq!(coalesce(vec![(p("d/f"), 2), (p("d"), 2), (p("e"), 2)]), vec![(p("d"), 2), (p("e"), 2)]);
+		// ... but not its siblings whose names start the same
+		assert_eq!(coalesce(vec![(p("a-b"), 2), (p("a/b"), 2), (p("a.c"), 2), (p("a"), 2), (p("a/b/c"), 2)]), vec![(p("a-b"), 2), (p("a.c"), 2), (p("a"), 2)]);
+		assert_eq!(coalesce(vec![(p("a/b"), 2), (p("a-b"), 2)]), vec![(p("a/b"), 2), (p("a-b"), 2)]);
 	}
 
 	#[test]
