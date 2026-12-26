@@ -81,7 +81,7 @@ impl Menubar {
 		};
 		// Upstream main opens recent entries itself: the window that has it open, else the focused window.
 		if let Some(path) = id.strip_prefix(OPEN_PREFIX) {
-			if let Err(e) = self.app.state::<Arc<crate::services::native_host::NativeHost>>().open_in(&label, path.into(), true) {
+			if let Err(e) = super::native_host::open_in(&self.app, &label, path.into(), true) {
 				eprintln!("Tenacity: cannot open recent: {e}");
 			}
 			return;
