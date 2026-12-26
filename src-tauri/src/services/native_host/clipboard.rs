@@ -6,22 +6,15 @@ use super::super::failed;
 
 /// Electron's `webContents.paste()`: `[NSApp sendAction:@selector(paste:) to:nil from:nil]`, which the
 /// key window's first responder (the focused WKWebView) handles like Edit > Paste. Main thread only.
-// shortcut: macOS only, raw libobjc calls (kept instead of objc2, which tauri pulls in, to avoid an extra direct dependency).
+// shortcut: macOS only.
 pub fn trigger_paste() {
-	use std::ffi::{c_char, c_void};
-	type Id = *mut c_void;
-	#[link(name = "objc")]
-	unsafe extern "C" {
-		fn objc_getClass(name: *const c_char) -> Id;
-		fn sel_registerName(name: *const c_char) -> Id;
-		fn objc_msgSend();
-	}
-	// SAFETY: objc_msgSend is cast to each message's exact signature; NSApplication exists in a Tauri app.
+	use objc2::runtime::AnyObject;
+	use objc2::{class, msg_send, sel};
+	let nil: *mut AnyObject = std::ptr::null_mut();
+	// SAFETY: plain AppKit calls with the documented signatures; NSApplication exists in a Tauri app.
 	unsafe {
-		let send: unsafe extern "C" fn(Id, Id) -> Id = std::mem::transmute(objc_msgSend as unsafe extern "C" fn());
-		let send_action: unsafe extern "C" fn(Id, Id, Id, Id, Id) -> i8 = std::mem::transmute(objc_msgSend as unsafe extern "C" fn());
-		let app = send(objc_getClass(c"NSApplication".as_ptr()), sel_registerName(c"sharedApplication".as_ptr()));
-		send_action(app, sel_registerName(c"sendAction:to:from:".as_ptr()), sel_registerName(c"paste:".as_ptr()), std::ptr::null_mut(), std::ptr::null_mut());
+		let app: *mut AnyObject = msg_send![class!(NSApplication), sharedApplication];
+		let _: bool = msg_send![app, sendAction: sel!(paste:), to: nil, from: nil];
 	}
 }
 
