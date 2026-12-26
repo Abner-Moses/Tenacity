@@ -1,6 +1,6 @@
 //! `vscode:fetchShellEnv`: macOS GUI apps don't inherit the login shell's environment, so ask the
 //! user's shell for it. Port of `platform/shell/node/shellEnv.ts` (10 s timeout, result cached,
-//! skipped on Windows and when launched from a terminal, which already has that environment).
+//! skipped when launched from a terminal, which already has that environment).
 
 use std::collections::HashMap;
 use std::process::{Command, Stdio};
@@ -15,7 +15,7 @@ pub fn get() -> HashMap<String, String> {
 }
 
 fn resolve() -> HashMap<String, String> {
-	if cfg!(windows) || std::env::var_os("VSCODE_CLI").is_some() {
+	if std::env::var_os("VSCODE_CLI").is_some() {
 		return HashMap::new();
 	}
 	let shell = std::env::var("SHELL").unwrap_or_else(|_| "/bin/sh".into());

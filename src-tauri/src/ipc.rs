@@ -181,10 +181,9 @@ fn send(channel: Option<Channel<InvokeResponseBody>>, event: &serde_json::Value)
 	}
 }
 
-// Tauri injects each `State` as its own argument, so the count is fixed by the services.
-#[allow(clippy::too_many_arguments)]
 #[tauri::command]
-pub fn vscode_hello(window: WebviewWindow, windows: State<'_, Windows>, main: State<'_, Main>, native_host: State<'_, Arc<NativeHost>>, menubar: State<'_, Arc<Menubar>>, pty: State<'_, Arc<crate::services::pty_host::Channel>>, ports: State<'_, Arc<crate::services::message_port::Ports>>, on_message: Channel<InvokeResponseBody>) -> Result<(), String> {
+pub fn vscode_hello(window: WebviewWindow, on_message: Channel<InvokeResponseBody>) -> Result<(), String> {
+	let (windows, main) = (window.state::<Windows>(), window.state::<Main>());
 	windows.id(window.label()).ok_or_else(|| format!("unknown window '{}'", window.label()))?;
 	let ctx = format!("window:{}", window.label());
 	let tauri::async_runtime::RuntimeHandle::Tokio(runtime) = tauri::async_runtime::handle();
@@ -203,8 +202,7 @@ pub fn vscode_hello(window: WebviewWindow, windows: State<'_, Windows>, main: St
 	server.register("storage", storage.clone());
 	let workspaces = Arc::new(crate::services::workspaces::Channel::new(storage, &main.user_data_dir));
 	// Like upstream main, add the opened folder to the recent list (a reload runs this again).
-	let folder = windows.folder(window.label());
-	if let Some(path) = folder.clone().filter(|p| p.exists()) {
+	if let Some(path) = windows.folder(window.label()).filter(|p| p.exists()) {
 		let workspaces = workspaces.clone();
 		// SQLite I/O: keep it off the main thread this command runs on.
 		std::thread::spawn(move || {
@@ -214,15 +212,15 @@ pub fn vscode_hello(window: WebviewWindow, windows: State<'_, Windows>, main: St
 		});
 	}
 	server.register("workspaces", workspaces);
-	server.register("nativeHost", Arc::new(crate::services::native_host::Channel(native_host.inner().clone())));
+	server.register("nativeHost", Arc::new(crate::services::native_host::Channel(window.state::<Arc<NativeHost>>().inner().clone())));
 	server.register("localFilesystem", Arc::new(crate::services::files::Channel::default()));
 	server.register("userDataProfiles", Arc::new(crate::services::profiles::Channel::new(main.profile())));
 	server.register("keyboardLayout", Arc::new(crate::services::keyboard_layout::Channel(window.app_handle().clone())));
-	server.register("menubar", Arc::new(crate::services::menubar::Channel(menubar.inner().clone())));
+	server.register("menubar", Arc::new(crate::services::menubar::Channel(window.state::<Arc<Menubar>>().inner().clone())));
 	server.register("encryption", Arc::new(crate::services::encryption::Channel));
-	server.register("localPty", pty.inner().clone());
+	server.register("localPty", window.state::<Arc<crate::services::pty_host::Channel>>().inner().clone());
 	// One per window: a reload drops it with the old server, which kills that window's extension hosts.
-	server.register("extensionHostStarter", Arc::new(crate::services::extension_host_starter::Channel::new(main.app_root.clone(), main.user_data_dir.clone(), window.label().to_owned(), ports.inner().clone())));
+	server.register("extensionHostStarter", Arc::new(crate::services::extension_host_starter::Channel::new(main.app_root.clone(), main.user_data_dir.clone(), window.label().to_owned(), window.state::<Arc<crate::services::message_port::Ports>>().inner().clone())));
 	server.register("update", Arc::new(window.state::<crate::services::update::Channel>().inner().clone()));
 	server.register("url", Arc::new(crate::services::url::Channel(window.app_handle().clone())));
 	server.register("externalTerminal", Arc::new(crate::services::external_terminal::Channel::new(main.app_root.clone())));

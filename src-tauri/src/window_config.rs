@@ -346,7 +346,7 @@ fn css_modules(out: &Path) -> Vec<String> {
 			if path.is_dir() {
 				dirs.push(path);
 			} else if path.extension().is_some_and(|e| e == "css") {
-				found.push(path.strip_prefix(out).unwrap().to_string_lossy().replace('\\', "/"));
+				found.push(path.strip_prefix(out).unwrap().to_string_lossy().into_owned());
 			}
 		}
 	}
@@ -356,7 +356,6 @@ fn css_modules(out: &Path) -> Vec<String> {
 
 /// Node's `os.release()` and `os.hostname()`.
 pub fn uname() -> (String, String) {
-	#[cfg(unix)]
 	// SAFETY: `uname` fills a zeroed struct of NUL-terminated C strings.
 	unsafe {
 		let mut u: libc::utsname = std::mem::zeroed();
