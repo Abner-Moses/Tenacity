@@ -31,14 +31,11 @@ class FakeOverlay extends DynamicViewOverlay {
  * Renders content overlays holding one {@link FakeOverlay} over three lines,
  * all visible; `render` returns the layer's line nodes.
  */
-function withOverlays(omitEmptyLines: boolean, callback: (render: () => HTMLElement[], overlay: FakeOverlay) => void): void {
+function withOverlays(callback: (render: () => HTMLElement[], overlay: FakeOverlay) => void): void {
 	testViewModel(['a', 'b', 'c'], {}, (viewModel, _model, configuration) => {
 		const overlays = new ContentViewOverlays(new ViewContext(configuration, new TestColorTheme(), viewModel));
 		const overlay = new FakeOverlay();
 		overlays.addDynamicOverlay(overlay);
-		if (omitEmptyLines) {
-			overlays.omitLinesWhileEmpty();
-		}
 		const viewLines: IViewLines = { linesVisibleRangesForRange: () => null, visibleRangeForPosition: () => null };
 		try {
 			callback(() => {
@@ -66,26 +63,8 @@ function withOverlays(omitEmptyLines: boolean, callback: (render: () => HTMLElem
 suite('ViewOverlays', () => {
 	ensureNoDisposablesAreLeakedInTestSuite();
 
-	test('a layer that omits empty lines keeps no line nodes while its overlays render nothing', () => {
-		withOverlays(true, (render, overlay) => {
-			assert.strictEqual(render().length, 0);
-
-			overlay.content.set(2, '<i>x</i>');
-			assert.deepStrictEqual(render().map(line => [line.style.top, line.innerHTML]), [
-				['0px', ''],
-				[`${LINE_HEIGHT}px`, '<i>x</i>'],
-				[`${2 * LINE_HEIGHT}px`, ''],
-			]);
-
-			overlay.content.clear();
-			assert.strictEqual(render().length, 0);
-			overlay.content.set(3, '<b>y</b>');
-			assert.deepStrictEqual(render().map(line => line.innerHTML), ['', '', '<b>y</b>']);
-		});
-	});
-
-	test('other layers keep a node for every visible line', () => {
-		withOverlays(false, render => {
+	test('a layer keeps a node for every visible line', () => {
+		withOverlays(render => {
 			assert.deepStrictEqual(render().map(line => line.innerHTML), ['', '', '']);
 		});
 	});

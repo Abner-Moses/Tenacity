@@ -10,7 +10,7 @@ import * as platform from '../../../../base/common/platform.js';
 import { Constants } from '../../../../base/common/uint.js';
 import './viewLines.css';
 import { applyFontInfo } from '../../config/domFontInfo.js';
-import { HorizontalPosition, HorizontalRange, ILinesVisibleRangesRequest, IViewLines, LineVisibleRanges, VisibleRanges } from '../../view/renderingContext.js';
+import { HorizontalPosition, HorizontalRange, IViewLines, LineVisibleRanges, VisibleRanges } from '../../view/renderingContext.js';
 import { VisibleLinesCollection } from '../../view/viewLayer.js';
 import { PartFingerprint, PartFingerprints, ViewPart } from '../../view/viewPart.js';
 import { DomReadingContext } from './domReadingContext.js';
@@ -27,31 +27,6 @@ import { ViewContext } from '../../../common/viewModel/viewContext.js';
 import { ViewLineOptions } from './viewLineOptions.js';
 import type { ViewGpuContext } from '../../gpu/viewGpuContext.js';
 import { TextDirection } from '../../../common/model.js';
-
-/**
- * Supplies real, glyph-measured horizontal metrics for `editorView` GPU mode,
- * so `ViewLines` bookkeeping (scroll extent + horizontal reveal) can use the
- * widths the Rust renderer actually paints instead of a monospace
- * `columns × typicalCharWidth` approximation. All positions are in CSS px and
- * lines/columns are **1-based** (VS Code view coordinates). A method returns
- * `undefined` when the measurement is unavailable (e.g. the renderer has not
- * initialized yet), in which case the caller falls back to the approximation.
- */
-export interface IEditorViewLineWidthProvider {
-	/** Max full-line width across the inclusive 1-based line range, or `undefined`. */
-	getMaxLineWidth(startLineNumber: number, endLineNumber: number): number | undefined;
-	/** Horizontal offset of a 1-based `column` on a 1-based `lineNumber`, or `undefined`. */
-	getColumnOffset(lineNumber: number, column: number): number | undefined;
-}
-
-/**
- * A renderer that paints the text instead of `ViewLines`, such as the
- * `editorView` one. `ViewLines` then measures the text through it.
- */
-export interface IViewLinesTextRenderer extends IViewLines, IEditorViewLineWidthProvider {
-	/** The width of a 1-based `lineNumber`, or `undefined` while it can't measure it. */
-	getLineWidth(lineNumber: number): number | undefined;
-}
 
 class LastRenderedData {
 
@@ -130,7 +105,6 @@ export class ViewLines extends ViewPart implements IViewLines {
 	private readonly _visibleLines: VisibleLinesCollection<ViewLine>;
 	private readonly domNode: FastDomNode<HTMLElement>;
 	private _viewGpuContext: ViewGpuContext | undefined;
-	private _textRenderer: IViewLinesTextRenderer | undefined;
 
 	// --- config
 	private _lineHeight: number;
@@ -219,21 +193,6 @@ export class ViewLines extends ViewPart implements IViewLines {
 		this._viewGpuContext = viewGpuContext;
 		this._visibleLines.onFlushed(new viewEvents.ViewFlushedEvent(), true);
 		this.forceShouldRender();
-	}
-
-	/**
-	 * Let `textRenderer` paint the text, or the DOM again with `undefined`.
-	 * While it paints, no DOM lines are rendered: the scroll width and the
-	 * horizontal reveal use its measurements, and so does everything that
-	 * measures text through `ViewLines`. The lines rendered so far, and their
-	 * DOM nodes, are discarded.
-	 */
-	public setTextRenderer(textRenderer: IViewLinesTextRenderer | undefined): void {
-		if (this._textRenderer !== textRenderer) {
-			this._textRenderer = textRenderer;
-			this._visibleLines.onFlushed(new viewEvents.ViewFlushedEvent(), true);
-			this.forceShouldRender();
-		}
 	}
 
 	// ---- begin view event handlers
@@ -451,9 +410,6 @@ export class ViewLines extends ViewPart implements IViewLines {
 	}
 
 	public getLineWidth(lineNumber: number): number {
-		if (this._textRenderer) {
-			return this._textRenderer.getLineWidth(lineNumber) ?? -1;
-		}
 		const rendStartLineNumber = this._visibleLines.getStartLineNumber();
 		const rendEndLineNumber = this._visibleLines.getEndLineNumber();
 		if (lineNumber < rendStartLineNumber || lineNumber > rendEndLineNumber) {
@@ -477,9 +433,6 @@ export class ViewLines extends ViewPart implements IViewLines {
 	}
 
 	public linesVisibleRangesForRange(_range: Range, includeNewLines: boolean): LineVisibleRanges[] | null {
-		if (this._textRenderer) {
-			return this._textRenderer.linesVisibleRangesForRange(_range, includeNewLines);
-		}
 		const originalEndLineNumber = _range.endLineNumber;
 		const range = Range.intersectRanges(_range, this._lastRenderedData.getCurrentVisibleRange());
 		if (!range) {
@@ -559,25 +512,11 @@ export class ViewLines extends ViewPart implements IViewLines {
 	}
 
 	public visibleRangeForPosition(position: Position): HorizontalPosition | null {
-		if (this._textRenderer) {
-			return this._textRenderer.visibleRangeForPosition(position);
-		}
 		const visibleRanges = this._visibleRangesForLineRange(position.lineNumber, position.column, position.column);
 		if (!visibleRanges) {
 			return null;
 		}
 		return new HorizontalPosition(visibleRanges.outsideRenderedLine, visibleRanges.ranges[0].left);
-	}
-
-	/**
-	 * {@link linesVisibleRangesForRange} for each request: in one call to the
-	 * text renderer if it can, else one range at a time.
-	 */
-	public linesVisibleRangesForRanges(requests: readonly ILinesVisibleRangesRequest[]): (LineVisibleRanges[] | null)[] {
-		if (this._textRenderer?.linesVisibleRangesForRanges) {
-			return this._textRenderer.linesVisibleRangesForRanges(requests);
-		}
-		return requests.map(request => this.linesVisibleRangesForRange(request.range, request.includeNewLines));
 	}
 
 	// --- implementation
@@ -684,10 +623,6 @@ export class ViewLines extends ViewPart implements IViewLines {
 	}
 
 	public renderText(viewportData: ViewportData): void {
-		if (this._textRenderer) {
-			this._renderTextInEditorView(viewportData, this._textRenderer);
-			return;
-		}
 		// (1) render lines - ensures lines are in the DOM
 		this._visibleLines.renderLines(viewportData);
 		this._lastRenderedData.setCurrentVisibleRange(viewportData.visibleRange);
@@ -751,88 +686,6 @@ export class ViewLines extends ViewPart implements IViewLines {
 		const adjustedScrollTop = this._context.viewLayout.getCurrentScrollTop() - viewportData.bigNumbersDelta;
 		this._linesContent.setTop(-adjustedScrollTop);
 		this._linesContent.setLeft(-this._context.viewLayout.getCurrentScrollLeft());
-	}
-
-	private _renderTextInEditorView(viewportData: ViewportData, widthProvider?: IEditorViewLineWidthProvider): void {
-		// In `editorView` mode, text is painted by the GPU renderer. Keep only the
-		// non-DOM bookkeeping that ViewLines historically performed. Horizontal
-		// metrics come from the renderer (`widthProvider`), which measures the
-		// glyphs it actually paints — no monospace approximation. While the
-		// renderer is still initializing the provider returns `undefined`, in
-		// which case we simply skip the width/reveal bookkeeping and retry on a
-		// later frame (it self-corrects within a frame or two of startup).
-		this._lastRenderedData.setCurrentVisibleRange(viewportData.visibleRange);
-		this.domNode.setWidth(this._context.viewLayout.getScrollWidth());
-		this.domNode.setHeight(Math.min(this._context.viewLayout.getScrollHeight(), 1000000));
-		this._computeHorizontalScrollInEditorView(viewportData, widthProvider);
-		this._updateLineWidthsInEditorView(viewportData, widthProvider);
-		this._applyLinesContentScroll(viewportData);
-	}
-
-	private _applyLinesContentScroll(viewportData: ViewportData): void {
-		this._linesContent.setLayerHinting(this._canUseLayerHinting);
-		this._linesContent.setContain('strict');
-		const adjustedScrollTop = this._context.viewLayout.getCurrentScrollTop() - viewportData.bigNumbersDelta;
-		this._linesContent.setTop(-adjustedScrollTop);
-		this._linesContent.setLeft(-this._context.viewLayout.getCurrentScrollLeft());
-	}
-
-	private _updateLineWidthsInEditorView(viewportData: ViewportData, widthProvider?: IEditorViewLineWidthProvider): void {
-		const measured = widthProvider?.getMaxLineWidth(viewportData.startLineNumber, viewportData.endLineNumber);
-		if (measured === undefined) {
-			// Renderer not ready to measure; leave the extent unchanged this frame.
-			return;
-		}
-		// `_ensureMaxLineWidth` only ever grows the extent (it can't see off-screen
-		// lines). When the whole document is visible the measured max is exact, so
-		// reset first to let the extent shrink — mirroring the DOM `_updateLineWidths`.
-		if (viewportData.startLineNumber === 1 && viewportData.endLineNumber === this._context.viewModel.getLineCount()) {
-			this._maxLineWidth = 0;
-		}
-		this._ensureMaxLineWidth(Math.max(1, measured));
-	}
-
-	private _computeHorizontalScrollInEditorView(viewportData: ViewportData, widthProvider?: IEditorViewLineWidthProvider): void {
-		if (!this._horizontalRevealRequest) {
-			return;
-		}
-		const horizontalRevealRequest = this._horizontalRevealRequest;
-		if (viewportData.startLineNumber > horizontalRevealRequest.minLineNumber || horizontalRevealRequest.maxLineNumber > viewportData.endLineNumber) {
-			return;
-		}
-		const newScrollLeft = this._computeScrollLeftToRevealInEditorView(horizontalRevealRequest, widthProvider);
-		if (newScrollLeft === undefined) {
-			// Renderer not ready to measure; keep the request pending and retry next frame.
-			return;
-		}
-		// The request has now been resolved (whether or not it moves the scroll).
-		this._horizontalRevealRequest = null;
-		if (newScrollLeft === null) {
-			return;
-		}
-		if (!this._isViewportWrapping && !newScrollLeft.hasRTL) {
-			this._ensureMaxLineWidth(newScrollLeft.maxHorizontalOffset);
-		}
-		this._context.viewModel.viewLayout.setScrollPosition({ scrollLeft: newScrollLeft.scrollLeft }, horizontalRevealRequest.scrollType);
-	}
-
-	private _computeScrollLeftToRevealInEditorView(horizontalRevealRequest: HorizontalRevealRequest, widthProvider?: IEditorViewLineWidthProvider): { scrollLeft: number; maxHorizontalOffset: number; hasRTL: boolean } | null | undefined {
-		return this._computeScrollLeftToRevealCore(
-			horizontalRevealRequest,
-			(lineNumber, startColumn, endColumn) => {
-				const lineMaxColumn = this._context.viewModel.getLineMaxColumn(lineNumber);
-				const clampedStart = Math.min(Math.max(1, startColumn), lineMaxColumn);
-				const clampedEnd = Math.min(Math.max(1, endColumn), lineMaxColumn);
-				const a = widthProvider?.getColumnOffset(lineNumber, clampedStart);
-				const b = widthProvider?.getColumnOffset(lineNumber, clampedEnd);
-				if (a === undefined || b === undefined) {
-					// Renderer not ready to measure.
-					return undefined;
-				}
-				return { startX: Math.round(Math.min(a, b)), endX: Math.round(Math.max(a, b)) };
-			},
-			lineNumber => this._context.viewModel.getTextDirection(lineNumber) === TextDirection.RTL,
-		);
 	}
 
 	// --- width
@@ -943,19 +796,17 @@ export class ViewLines extends ViewPart implements IViewLines {
 	/**
 	 * Shared skeleton for horizontal reveal: turns a reveal request into a scroll
 	 * target, delegating only the per-line horizontal extent (`getExtent`) and RTL
-	 * test (`isRTL`) to the caller — the DOM path measures rendered line spans, the
-	 * `editorView` path asks the GPU renderer. Returns `null` when there is nothing
-	 * to reveal (e.g. a multi-line selection), or `undefined` when a measurement is
-	 * unavailable (renderer not ready — caller should keep the request and retry).
+	 * test (`isRTL`) to the caller. Returns `null` when there is nothing to reveal
+	 * (e.g. a multi-line selection).
 	 *
 	 * `getExtent` returns the `[startX, endX]` box (line-relative CSS px) for a
-	 * single-line sub-range, `null` to bail, or `undefined` if it cannot measure.
+	 * single-line sub-range, or `null` to bail.
 	 */
 	private _computeScrollLeftToRevealCore(
 		horizontalRevealRequest: HorizontalRevealRequest,
-		getExtent: (lineNumber: number, startColumn: number, endColumn: number) => { startX: number; endX: number } | null | undefined,
+		getExtent: (lineNumber: number, startColumn: number, endColumn: number) => { startX: number; endX: number } | null,
 		isRTL: (lineNumber: number) => boolean,
-	): { scrollLeft: number; maxHorizontalOffset: number; hasRTL: boolean } | null | undefined {
+	): { scrollLeft: number; maxHorizontalOffset: number; hasRTL: boolean } | null {
 		const viewport = this._context.viewLayout.getCurrentViewport();
 		const layoutInfo = this._context.configuration.options.get(EditorOption.layoutInfo);
 		const viewportStartX = viewport.left;
@@ -965,10 +816,10 @@ export class ViewLines extends ViewPart implements IViewLines {
 		let boxEndX = 0;
 		let hasRTL = false;
 
-		// 'ok' | null (bail) | undefined (renderer not ready).
-		const addRange = (lineNumber: number, startColumn: number, endColumn: number): 'ok' | null | undefined => {
+		// 'ok' | null (bail).
+		const addRange = (lineNumber: number, startColumn: number, endColumn: number): 'ok' | null => {
 			const extent = getExtent(lineNumber, startColumn, endColumn);
-			if (extent === undefined || extent === null) {
+			if (extent === null) {
 				return extent;
 			}
 			boxStartX = Math.min(boxStartX, extent.startX);
@@ -1008,8 +859,6 @@ export class ViewLines extends ViewPart implements IViewLines {
 	}
 
 	private _computeScrollLeftToReveal(horizontalRevealRequest: HorizontalRevealRequest): { scrollLeft: number; maxHorizontalOffset: number; hasRTL: boolean } | null {
-		// The DOM path always has rendered line spans to measure, so it never
-		// reports "not ready" (`undefined`); coalesce it to `null` for the caller.
 		return this._computeScrollLeftToRevealCore(
 			horizontalRevealRequest,
 			(lineNumber, startColumn, endColumn) => {
@@ -1026,7 +875,7 @@ export class ViewLines extends ViewPart implements IViewLines {
 				return { startX, endX };
 			},
 			lineNumber => this._lineIsRenderedRTL(lineNumber),
-		) ?? null;
+		);
 	}
 
 	private _computeMinimumScrolling(viewportStart: number, viewportEnd: number, boxStart: number, boxEnd: number, revealAtStart?: boolean, revealAtEnd?: boolean): number {

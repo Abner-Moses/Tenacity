@@ -22,20 +22,12 @@ interface INormalDecoration {
 export class DecorationsOverlay extends DynamicViewOverlay {
 
 	private readonly _context: ViewContext;
-	private readonly _shouldRenderDecoration: (decoration: ViewModelDecoration) => boolean;
-	/** Whether {@link _shouldRenderDecoration} can change with focus, as the editorView renderer's does. */
-	private readonly _filtersByFocus: boolean;
 	private _typicalHalfwidthCharacterWidth: number;
 	private _renderResult: string[] | null;
 
-	constructor(
-		context: ViewContext,
-		shouldRenderDecoration?: (decoration: ViewModelDecoration) => boolean,
-	) {
+	constructor(context: ViewContext) {
 		super();
 		this._context = context;
-		this._shouldRenderDecoration = shouldRenderDecoration ?? (() => true);
-		this._filtersByFocus = shouldRenderDecoration !== undefined;
 		const options = this._context.configuration.options;
 		this._typicalHalfwidthCharacterWidth = options.get(EditorOption.fontInfo).typicalHalfwidthCharacterWidth;
 		this._renderResult = null;
@@ -62,9 +54,6 @@ export class DecorationsOverlay extends DynamicViewOverlay {
 	public override onFlushed(e: viewEvents.ViewFlushedEvent): boolean {
 		return true;
 	}
-	public override onFocusChanged(e: viewEvents.ViewFocusChangedEvent): boolean {
-		return this._filtersByFocus;
-	}
 	public override onLinesChanged(e: viewEvents.ViewLinesChangedEvent): boolean {
 		return true;
 	}
@@ -90,7 +79,7 @@ export class DecorationsOverlay extends DynamicViewOverlay {
 		let decorationsLen = 0;
 		for (let i = 0, len = _decorations.length; i < len; i++) {
 			const d = _decorations[i];
-			if (d.options.className && this._shouldRenderDecoration(d)) {
+			if (d.options.className) {
 				decorations[decorationsLen++] = d;
 			}
 		}
@@ -211,15 +200,10 @@ export class DecorationsOverlay extends DynamicViewOverlay {
 			flush();
 		}
 
-		// Measured together: GPU lines that can measure several ranges at once do.
-		const linesVisibleRanges = ctx.linesVisibleRangesForRanges(normalDecorations.map(decoration => ({
-			range: decoration.range,
-			includeNewLines: /*TODO@Alex*/decoration.className === 'findMatch',
-		})));
 		for (let i = 0; i < normalDecorations.length; i++) {
 			const decoration = normalDecorations[i];
 			this._renderNormalDecoration(
-				linesVisibleRanges[i],
+				ctx.linesVisibleRangesForRange(decoration.range, /*TODO@Alex*/decoration.className === 'findMatch'),
 				decoration.className,
 				decoration.shouldFillLineOnLineBreak,
 				decoration.showIfCollapsed,
