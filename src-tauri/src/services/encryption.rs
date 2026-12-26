@@ -13,7 +13,7 @@ use futures::future::{BoxFuture, FutureExt};
 use security_framework::os::macos::keychain::SecKeychain;
 use security_framework::passwords::get_generic_password;
 use security_framework::random::SecRandom;
-use vscode_ipc::{CallError, EventStream, ServerChannel, Value};
+use vscode_ipc::{CallError, ServerChannel, Value};
 
 // Dev and release builds use separate items, like their separate user data folders.
 const SERVICE: &str = if cfg!(debug_assertions) { "Tenacity Dev Safe Storage" } else { "Tenacity Safe Storage" };
@@ -80,46 +80,38 @@ fn key_with(cache: &Mutex<Option<[u8; KEY_LEN]>>, load: impl FnOnce() -> Result<
 	Ok(key)
 }
 
-/// Blocking (the Keychain may prompt): call only from `spawn_blocking`.
+/// Blocking (the Keychain may prompt): call only from `blocking`.
 fn key() -> Result<[u8; KEY_LEN], String> {
 	key_with(&KEY, keychain_key)
 }
 
 pub struct Channel;
 
-fn string_arg(arg: &serde_json::Value) -> Result<String, CallError> {
-	arg[0].as_str().map(str::to_owned).ok_or_else(|| CallError::message("Expected a string argument"))
+fn string_arg(arg: &serde_json::Value) -> Result<&str, CallError> {
+	arg[0].as_str().ok_or_else(|| CallError::message("Expected a string argument"))
 }
 
 impl ServerChannel for Channel {
 	fn call(&self, _ctx: &str, command: &str, arg: Value) -> BoxFuture<'static, Result<Value, CallError>> {
-		let arg = arg.into_json();
-		let command = command.to_owned();
-		async move {
-			let blocking = |f: Box<dyn FnOnce() -> Result<String, String> + Send>| async move {
-				tauri::async_runtime::spawn_blocking(f).await.map_err(|e| CallError::message(e.to_string()))?.map_err(CallError::message)
-			};
+		let (arg, command) = (arg.into_json(), command.to_owned());
+		super::blocking(move || {
 			Ok(match command.as_str() {
 				"encrypt" => {
 					let value = string_arg(&arg)?;
-					Value::String(blocking(Box::new(move || encrypt(&key()?, &value))).await?)
+					Value::String(key().and_then(|key| encrypt(&key, value)).map_err(CallError::message)?)
 				}
 				"decrypt" => {
 					let value = string_arg(&arg)?;
-					Value::String(blocking(Box::new(move || decrypt(&key()?, &value))).await?)
+					Value::String(key().and_then(|key| decrypt(&key, value)).map_err(CallError::message)?)
 				}
-				"isEncryptionAvailable" => Value::Object(tauri::async_runtime::spawn_blocking(|| key().is_ok()).await.unwrap_or(false).into()),
+				"isEncryptionAvailable" => Value::Object(key().is_ok().into()),
 				"getKeyStorageProvider" => Value::String("keychain_access".into()),
 				// Upstream throws this on macOS too.
 				"setUsePlainTextEncryption" => return Err(CallError::message("Setting plain text encryption is not supported on macOS.")),
 				_ => return Err(CallError::message(format!("Call not found: {command}"))),
 			})
-		}
+		})
 		.boxed()
-	}
-
-	fn listen(&self, _ctx: &str, event: &str, _arg: Value) -> Result<EventStream, CallError> {
-		Err(CallError::message(format!("Event not found: {event}")))
 	}
 }
 

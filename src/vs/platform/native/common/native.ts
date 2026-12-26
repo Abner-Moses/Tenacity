@@ -373,8 +373,6 @@ export interface ICommonNativeHostService {
 
 	saveWindowSplash(splash: IPartsSplash): Promise<void>;
 
-	setBackgroundThrottling(allowed: boolean): Promise<void>;
-
 	/**
 	 * Make the window focused.
 	 * @param options specify the specific window to focus and the focus mode.
@@ -408,7 +406,6 @@ export interface ICommonNativeHostService {
 	 */
 	setApplicationBadge(badge: IApplicationBadge | undefined, options?: INativeHostOptions): Promise<void>;
 	openExternal(url: string, defaultApplication?: string): Promise<boolean>;
-	moveItemToTrash(fullPath: string): Promise<void>;
 
 	getMediaAccessStatus(mediaType: 'microphone' | 'camera' | 'screen'): Promise<'not-determined' | 'granted' | 'denied' | 'restricted' | 'unknown'>;
 
@@ -464,8 +461,6 @@ export interface ICommonNativeHostService {
 
 	getOSColorScheme(): Promise<IColorScheme>;
 
-	hasWSLFeatureInstalled(): Promise<boolean>;
-
 	// Screenshots
 	getScreenshot(rect?: IRectangle, options?: INativeHostOptions): Promise<VSBuffer | undefined>;
 
@@ -474,7 +469,6 @@ export interface ICommonNativeHostService {
 
 	// Process
 	getProcessId(): Promise<number | undefined>;
-	killProcess(pid: number, code: string): Promise<void>;
 
 	// Clipboard
 	triggerPaste(options?: INativeHostOptions): Promise<void>;

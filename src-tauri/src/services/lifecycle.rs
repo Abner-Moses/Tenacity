@@ -186,6 +186,24 @@ pub fn reload_window(app: &AppHandle, label: &str) {
 	}
 }
 
+/// Quits through the lifecycle veto (unsaved files can cancel it), then starts a new process, which reopens the windows.
+pub fn relaunch(app: &AppHandle) {
+	start(app, Reason::Quit, None, |app| {
+		// Before the new process reads the saved windows.
+		allow_exit(app);
+		// Not `app.restart()`: it reuses the startup argv (reopens the startup folder) and the new
+		// process can claim the socket before this one exits. Free the socket, then spawn.
+		let main = app.state::<crate::window_config::Main>();
+		let _ = std::fs::remove_file(main.user_data_dir.join("tenacity.sock"));
+		if let Ok(exe) = std::env::current_exe()
+			&& let Err(e) = std::process::Command::new(exe).spawn()
+		{
+			eprintln!("tenacity: relaunch failed: {e}");
+		}
+		app.exit(0)
+	});
+}
+
 /// From `on_window_event`: veto the close and ask that window's workbench, unless it already agreed.
 pub fn on_close_requested(app: &AppHandle, label: &str, api: &tauri::CloseRequestApi) {
 	if app.state::<Lifecycle>().allow_close.lock().unwrap().remove(label) {
