@@ -10,7 +10,7 @@ Unloaded files: [unreachable-files.md](unreachable-files.md).
 
 ### FEAT-1: Settings editor code for recommended extensions that are never configured
 
-`src/vs/workbench/contrib/preferences/browser/settingsEditor2.ts:1388-1489`, `src/vs/workbench/contrib/preferences/common/preferences.ts:128-180` · inherited · about -200 lines · risk: low
+`src/vs/workbench/contrib/preferences/browser/settingsEditor2.ts:1388-1493`, `src/vs/workbench/contrib/preferences/common/preferences.ts:128-180` · inherited · about -200 lines · risk: low
 
 - **Now:** each settings update runs a 90-line loop that mixes "install this extension" entries into the settings list.
   The data comes from `extensionRecommendations` in `product.json`, filtered by `onSettingsEditorOpen`. Our `product.json`
@@ -29,7 +29,7 @@ Unloaded files: [unreachable-files.md](unreachable-files.md).
 
 - **Now:** both cell models have a `chatHeight` that is added into every height calculation. Nothing sets it, so it is
   always 0. The two style files have 411 lines; 67 of their 69 rules match class names that no code creates.
-- **Simpler:** delete `chatHeight` everywhere (31 lines in five files), both style files except the two live rules, and
+- **Simpler:** delete `chatHeight` everywhere (32 lines in four files), both style files except the two live rules, and
   the chat style in the widget. `notebookChatEditController.css` is still used by the diff view: keep it.
 - **Check:** `pnpm run typecheck-client`; open a notebook, run a cell, resize it, scroll past long output.
 
@@ -59,9 +59,9 @@ Unloaded files: [unreachable-files.md](unreachable-files.md).
 - **Now:** the 19 lines that turn values into decorations are written twice in `updateInlineVariables`, word for word. In
   the fallback, `document.getValue().split('\n')` (`:267`) runs once per variable, although the text does not change.
 - **Simpler:** build `lineDecorations` in either branch and convert it once after them. Move the split above the loop.
-- **Possible bug here:** variable names go into a regular expression unescaped (`:262`). A name with `$` (legal in
-  JavaScript and R-like kernels) will not match; `escapeRegExpCharacters` in `src/vs/base/common/strings.ts` fixes it.
-- **Check:** set `notebook.inlineValues` to `on` and run a cell with three variables; notebook inline value tests.
+- **Possible bug here:** variable names go into a regular expression unescaped (`:262`). A name with `$`, legal
+  in JavaScript, never matches; `escapeRegExpCharacters` in `src/vs/base/common/strings.ts` fixes it.
+- **Check:** set `notebook.inlineValues` to `on` and run a cell with three variables. No test covers this file.
 
 ## Looks odd, leave alone
 
