@@ -4,8 +4,9 @@
  *--------------------------------------------------------------------------------------------*/
 
 import assert from 'assert';
-import { ChildProcess, spawn } from 'child_process';
+import { ChildProcess, fork, spawn } from 'child_process';
 import { once } from 'events';
+import { FileAccess } from '../../../common/network.js';
 import { killTree } from '../../../node/processes.js';
 import { ensureNoDisposablesAreLeakedInTestSuite } from '../../common/utils.js';
 
@@ -117,5 +118,20 @@ suite('killTree', () => {
 		await once(target, 'exit');
 		const error = new Error('Logging failed');
 		await assert.rejects(killTree(target.pid!, true, () => { throw error; }, () => spawnNode('process.exitCode = 255')), error);
+	});
+});
+
+suite('bootstrap-fork', () => {
+	ensureNoDisposablesAreLeakedInTestSuite();
+
+	// Extensions run programs with this variable set, and those programs can start the app
+	test('starts with ELECTRON_RUN_AS_NODE in the environment', async () => {
+		const env = { ...process.env, ELECTRON_RUN_AS_NODE: '1', VSCODE_ESM_ENTRYPOINT: 'vs/base/test/node/processes/fixtures/fork' };
+		const child = fork(FileAccess.asFileUri('bootstrap-fork.js').fsPath, { env, silent: true });
+		try {
+			assert.deepStrictEqual(await once(child, 'message'), ['ready', undefined]);
+		} finally {
+			child.kill();
+		}
 	});
 });
