@@ -125,7 +125,6 @@ export default [
 			'src/vs/amdX.ts',
 			// Core synchronous helpers and startup/shutdown infrastructure.
 			'src/vs/base/node/pfs.ts',
-			'src/vs/platform/environment/node/wait.ts',
 			'src/vs/workbench/api/node/extHostCLIServer.ts',
 			'src/vs/workbench/api/node/extHostExtensionService.ts',
 			'src/vs/workbench/api/node/extHostStoragePaths.ts',
@@ -137,8 +136,7 @@ export default [
 			'**/script/**',
 			'**/build/**',
 			'extensions/vscode-api-tests/**',
-			// These isolated CLI/askpass processes do not share the application's event loop.
-			'src/vs/code/node/cli.ts',
+			// The isolated askpass process does not share the application's event loop.
 			'extensions/git/src/askpass-main.ts',
 		],
 		rules: {
@@ -941,7 +939,6 @@ export default [
 	// that would be synchronously loaded on startup
 	{
 		files: [
-			'src/vs/code/node/**/*.ts',
 			'src/vs/platform/*/node/**/*.ts',
 		],
 		rules: {
@@ -1723,7 +1720,7 @@ export default [
 					]
 				},
 				{
-					'target': 'src/{bootstrap-cli.ts,bootstrap-esm.ts,bootstrap-fork.ts,bootstrap-import.ts,bootstrap-meta.ts,bootstrap-node.ts,bootstrap-server.ts,cli.ts,server-cli.ts,server-main.ts}',
+					'target': 'src/{bootstrap-esm.ts,bootstrap-fork.ts,bootstrap-import.ts,bootstrap-meta.ts,bootstrap-node.ts,bootstrap-server.ts,server-cli.ts,server-main.ts}',
 					'restrictions': [
 						'vs/**/common/*',
 						'vs/**/node/*',

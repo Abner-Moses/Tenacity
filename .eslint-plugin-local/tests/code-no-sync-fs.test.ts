@@ -96,7 +96,7 @@ suite('code-no-sync-fs production configuration', () => {
 	});
 
 	test('allows tests and development scripts', async () => {
-		const files = ['src/vs/base/test/node/example.test.ts', 'extensions/git/src/test/example.ts', 'extensions/copilot/src/platform/example.spec.ts', 'extensions/copilot/src/platform/example.spec.tsx', 'extensions/copilot/script/example.ts', 'scripts/example.ts', 'build/example.ts', 'src/vs/code/node/cli.ts'];
+		const files = ['src/vs/base/test/node/example.test.ts', 'extensions/git/src/test/example.ts', 'extensions/copilot/src/platform/example.spec.ts', 'extensions/copilot/src/platform/example.spec.tsx', 'extensions/copilot/script/example.ts', 'scripts/example.ts', 'build/example.ts'];
 		assert.deepStrictEqual(await severities(files), files.map(() => undefined));
 	});
 
@@ -113,7 +113,6 @@ suite('code-no-sync-fs production configuration', () => {
 	test('allows designated core startup/shutdown files without exempting their directories or helper callers', async () => {
 		const files = [
 			'src/vs/base/node/pfs.ts',
-			'src/vs/platform/environment/node/wait.ts',
 			'src/vs/workbench/api/node/extHostCLIServer.ts',
 			'src/vs/workbench/api/node/extHostExtensionService.ts',
 			'src/vs/workbench/api/node/extHostStoragePaths.ts',
@@ -121,6 +120,6 @@ suite('code-no-sync-fs production configuration', () => {
 			'src/vs/platform/environment/node/example.ts',
 			'src/vs/workbench/api/node/example.ts',
 		];
-		assert.deepStrictEqual(await severities(files), [undefined, undefined, undefined, undefined, undefined, ['error'], ['error'], ['error']]);
+		assert.deepStrictEqual(await severities(files), [undefined, undefined, undefined, undefined, ['error'], ['error'], ['error']]);
 	});
 });
