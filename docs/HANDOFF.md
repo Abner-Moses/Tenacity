@@ -7,8 +7,8 @@ each). The plan itself lives in `docs/ROADMAP.md`; don't duplicate it here.
 ## Now
 
 - Updated: 2026-12-26 (evening) by Claude (Opus 5.6 lead).
-- Where to work: the worktree `.claude/worktrees/final` (branch `claude/9-final`; it has a real `node_modules` and the last build in `target/release/bundle/macos/Tenacity.app`). Push it with `git push origin claude/9-final:claude/6.2-python`. The main line `claude/great-johnson-yfcc6q` gets it only after the checks pass and the owner agrees.
-- Active work: nobody. The next agent, Claude or Codex, claims the checks (CODEX-ROADMAP Part C). Codex: start from `docs/BRANCHES.md` "Current base", never on Claude's branch.
+- Where to work: the worktree `.claude/worktrees/final` (branch `claude/9-final`; it has a real `node_modules` and the last build in `target/release/bundle/macos/Tenacity.app`). Push it with `git push origin claude/9-final:claude/6.2-python`. The main line `claude/great-johnson-yfcc6q` gets it only when the owner agrees.
+- Active work: nobody, and no open item for an agent. Codex: start new items from `docs/BRANCHES.md` "Current base", never on Claude's branch.
 - Current item: none. The GUI checks in `docs/HAND-CHECKS.md` are done; only the `OWNER` lines are left. No code is left half-done.
 - Skills to load first: `ponytail:ponytail`; `computer-use` (the checks); `superpowers:systematic-debugging` for anything that fails; `superpowers:verification-before-completion` before calling anything done. Screen control needs the owner's approval in a new chat: ask for "Tenacity" (`com.continuum.tenacity`), the renamed app.
 - Done this round:

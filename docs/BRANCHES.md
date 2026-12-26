@@ -15,7 +15,7 @@ One rule set for every contributor and every agent. Two lines of work, never mix
 Hard rules:
 - **Codex never pushes to `claude/*`. Claude never pushes to `codex/*`.**
 - **Task ownership:** Codex takes items only from `docs/CODEX-ROADMAP.md`; Claude takes `docs/ROADMAP.md`
-  items **not** marked "→ Codex". The one shared part is CODEX-ROADMAP Part C: the first to claim it has all of it.
+  items **not** marked "→ Codex".
 - Never force-push, never delete someone else's branch, never rebase pushed commits.
 
 ## Current base (2026-12-26, until the main line catches up)

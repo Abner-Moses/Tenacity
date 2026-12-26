@@ -177,13 +177,13 @@ terminal opens the folder. Tick each line there when it passes.
 - [x] 3.1 (done 2026-12-05, W38) Finish `nativeHost` dialogs: `showMessageBox`, `showOpenDialog`, `showSaveDialog`, `pick*AndOpen`.
   Use `tauri-plugin-dialog` (decision 2026-12-05; it uses `rfd` underneath).
   Done when: opening a file from the File menu shows a native dialog and returns a path.
-- [x] 3.2 (code done 2026-12-05, W39; manual check pending: HAND-CHECKS A1) Native menu. Done when: each menu entry from the workbench appears, and one shortcut runs its command.
-- [x] 3.3 (code done 2026-12-05, W41; manual check pending: HAND-CHECKS A1) Recent folders. Done when: a folder opened once appears under File > Open Recent after restart.
-- [x] 3.4 (code done 2026-12-05, W40; manual check pending: HAND-CHECKS A1) Hot exit and backups (upstream `backupMainService.ts`). Done when: an unsaved edit survives a quit and restart.
-- [x] 3.5 (code done 2026-12-05, W42; manual check pending: HAND-CHECKS A1) Quit and close veto (upstream `lifecycleMainService.ts`). Done when: quitting with unsaved changes asks first.
+- [x] 3.2 (code done 2026-12-05, W39; hand check passed 2026-12-26) Native menu. Done when: each menu entry from the workbench appears, and one shortcut runs its command.
+- [x] 3.3 (code done 2026-12-05, W41; hand check passed 2026-12-26) Recent folders. Done when: a folder opened once appears under File > Open Recent after restart.
+- [x] 3.4 (code done 2026-12-05, W40; hand check passed 2026-12-26) Hot exit and backups (upstream `backupMainService.ts`). Done when: an unsaved edit survives a quit and restart.
+- [x] 3.5 (code done 2026-12-05, W42; hand check passed 2026-12-26) Quit and close veto (upstream `lifecycleMainService.ts`). Done when: quitting with unsaved changes asks first.
 - [x] 3.6 (done 2026-12-17 by Claude, W69; real Keychain: HAND-CHECKS B2) (→ Codex C8) Keychain: `encryption` channel with the `keyring` crate (`src-tauri/src/services/encryption.rs`).
   Done when: a stored secret reads back after restart.
-- [x] 3.7 (code done 2026-12-06, W43, W44; manual check pending) `tenacity` shell command (`launch` channel). Done when: `tenacity .` in a terminal opens this folder
+- [x] 3.7 (code done 2026-12-06, W43, W44; checked in the built app 2026-12-26, except the install command itself) `tenacity` shell command (`launch` channel). Done when: `tenacity .` in a terminal opens this folder
   in the running app.
 - [x] 3.8 (code done 2026-12-06, W46, W47; test after Level 8) `tenacity://` URLs (`url` channel). Done when: `open "tenacity://..."` in a terminal reaches the app. Test by hand after Level 8 packaging (decision 2026-12-05).
 - [x] 3.9 (code done 2026-12-06, W45; test after Level 8) Finder open-file events. Done when: a file dropped on the app icon opens in the app. Test by hand after Level 8 packaging (decision 2026-12-05).
@@ -208,7 +208,7 @@ terminal opens the folder. Tick each line there when it passes.
 - [x] 4.5 File watcher. Route the universal watcher to `src-tauri/src/services/files.rs` (`notify`), see W26. Done 2026-12-06.
 - [x] 4.6 (passed 2026-12-26) Gate: built-in git, TypeScript and JSON extensions activate; the terminal runs a shell; an extension Steps: `docs/HAND-CHECKS.md` A3.
   installs from Open VSX.
-  Progress 2026-12-16: checked through the app's logs: git, TypeScript (TS server starts), JSON activate in a trusted folder; CLI files open; Open VSX gallery reachable. Hand checks left for the project owner: the trust prompt, typing in a terminal, installing an extension from Open VSX.
+  Progress 2026-12-16: checked through the app's logs: git, TypeScript (TS server starts), JSON activate in a trusted folder; CLI files open; Open VSX gallery reachable. The hand checks passed on 2026-12-26.
 - [x] 4.7 (done 2026-12-16, senior-reviewed: Python = Ruff + ty clients and interpreter picker; Rust = rust-analyzer; C/C++ = clangd; servers run only in trusted workspaces, highlighting everywhere; vscode-languageclient 12) New built-in language extensions (decision 2026-12-05): Python (Ruff + ty, `docs/PYTHON.md`), Rust
   (rust-analyzer), C/C++ (clangd), more as requested. Start only after 4.6 passes (they run in the
   extension host). Confirm the list and order with the project lead first; write one brief per language.
