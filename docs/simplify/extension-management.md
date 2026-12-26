@@ -13,13 +13,13 @@ remote server, a browser. Here only the first exists. Unloaded files, among them
 
 `src/vs/workbench/services/extensionManagement/electron-browser/extensionManagementServerService.ts:25-26`, `:36-45`,
 `src/vs/workbench/services/extensionManagement/common/extensionManagementService.ts:122-127`, `:325-423`, `:698-742`,
-`src/vs/workbench/contrib/extensions/browser/extensionsActions.ts:879-929`, `:2831-2857`, `:2873-2905`, `:2932-2937`, `:3073-3290`,
-`src/vs/workbench/contrib/extensions/browser/extensionsViewlet.ts:219-261`,
+`src/vs/workbench/contrib/extensions/browser/extensionsActions.ts:879-929`, `:2828-2849`, `:2873-2905`, `:2932-2937`, `:3073-3290`,
+`src/vs/workbench/contrib/extensions/browser/extensionsViewlet.ts:220-257`,
 `src/vs/workbench/services/extensionManagement/electron-browser/remoteExtensionManagementService.ts:29` · inherited · about -800 lines · risk: medium
 
 - **Now:** `webExtensionManagementServer` is the constant `null`. `remoteExtensionManagementServer` is set only when the
-  window has a remote connection, which needs `remoteAuthority`; our window configuration never sets it. Still, about 120
-  lines in a dozen files ask for one of the two and then choose between servers: install here or there, install on both,
+  window has a remote connection, which needs `remoteAuthority`; our window configuration never sets it. Still, 144
+  lines in 28 files ask for one of the two and then choose between servers: install here or there, install on both,
   copy local extensions to remote, enabled there but not here.
 - **Simpler:** remove both fields and let the type checker show each branch. `getServersToInstall`, for example, becomes
   the local server. The actions "Install in Remote", "Install in Browser" and the two "Install Local/Remote Extensions"
