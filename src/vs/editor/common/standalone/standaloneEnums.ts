@@ -3,9 +3,6 @@
  *  Licensed under the MIT License. See License.txt in the project root for license information.
  *--------------------------------------------------------------------------------------------*/
 
-// THIS IS A GENERATED FILE. DO NOT EDIT DIRECTLY.
-
-
 export enum AccessibilitySupport {
 	/**
 	 * This should be the browser case where it is not known if a screen reader is attached or no.
