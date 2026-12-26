@@ -269,7 +269,6 @@ export default [
 			'src/vs/workbench/api/common/extHostRequireInterceptor.ts',
 			'src/vs/workbench/api/common/extHostTypeConverters.ts',
 			'src/vs/workbench/api/common/extHostTypes.ts',
-			'src/vs/workbench/api/node/loopbackServer.ts',
 			'src/vs/workbench/api/node/proxyResolver.ts',
 			'src/vs/workbench/api/test/common/extHostTypeConverters.test.ts',
 			'src/vs/workbench/api/test/common/testRPCProtocol.ts',
