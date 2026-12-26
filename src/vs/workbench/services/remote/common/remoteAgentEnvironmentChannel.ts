@@ -8,7 +8,6 @@ import * as performance from '../../../../base/common/performance.js';
 import { URI, UriComponents, UriDto } from '../../../../base/common/uri.js';
 import { IChannel } from '../../../../base/parts/ipc/common/ipc.js';
 import { IRemoteAgentEnvironment } from '../../../../platform/remote/common/remoteAgentEnvironment.js';
-import { IDiagnosticInfoOptions, IDiagnosticInfo } from '../../../../platform/diagnostics/common/diagnostics.js';
 import { ITelemetryData, TelemetryLevel } from '../../../../platform/telemetry/common/telemetry.js';
 import { IExtensionHostExitInfo } from './remoteAgentService.js';
 import { revive } from '../../../../base/common/marshalling.js';
@@ -94,10 +93,6 @@ export class RemoteExtensionEnvironmentChannelClient {
 			reconnectionToken
 		};
 		return channel.call<IExtensionHostExitInfo | null>('getExtensionHostExitInfo', args);
-	}
-
-	static getDiagnosticInfo(channel: IChannel, options: IDiagnosticInfoOptions): Promise<IDiagnosticInfo> {
-		return channel.call<IDiagnosticInfo>('getDiagnosticInfo', options);
 	}
 
 	static updateTelemetryLevel(channel: IChannel, telemetryLevel: TelemetryLevel): Promise<void> {

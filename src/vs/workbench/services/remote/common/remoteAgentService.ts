@@ -6,7 +6,6 @@
 import { createDecorator } from '../../../../platform/instantiation/common/instantiation.js';
 import { RemoteAgentConnectionContext, IRemoteAgentEnvironment } from '../../../../platform/remote/common/remoteAgentEnvironment.js';
 import { IChannel, IServerChannel } from '../../../../base/parts/ipc/common/ipc.js';
-import { IDiagnosticInfoOptions, IDiagnosticInfo } from '../../../../platform/diagnostics/common/diagnostics.js';
 import { Event } from '../../../../base/common/event.js';
 import { PersistentConnectionEvent } from '../../../../platform/remote/common/remoteAgentConnection.js';
 import { ITelemetryData, TelemetryLevel } from '../../../../platform/telemetry/common/telemetry.js';
@@ -41,7 +40,6 @@ export interface IRemoteAgentService {
 	 */
 	endConnection(): Promise<void>;
 
-	getDiagnosticInfo(options: IDiagnosticInfoOptions): Promise<IDiagnosticInfo | undefined>;
 	updateTelemetryLevel(telemetryLevel: TelemetryLevel): Promise<void>;
 	logTelemetry(eventName: string, data?: ITelemetryData): Promise<void>;
 	flushTelemetry(): Promise<void>;
