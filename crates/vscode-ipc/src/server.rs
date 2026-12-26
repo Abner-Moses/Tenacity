@@ -136,13 +136,9 @@ impl ChannelServer {
 			_ => return Err(DecodeError::Header("header is not an array")),
 		};
 		let body = Value::decode(&mut reader)?;
-		match header.first().and_then(Value::as_int) {
-			Some(200) => return Ok(()),
-			Some(201..=204) => {
-				self.on_response(Response::from_parts(header, body)?);
-				return Ok(());
-			}
-			_ => {}
+		if let Some(200..=204) = header.first().and_then(Value::as_int) {
+			self.on_response(Response::from_parts(header, body)?);
+			return Ok(());
 		}
 		match Request::from_parts(header, body)? {
 			Request::Promise { id, channel, name, arg } => self.on_promise(id, &channel, &name, arg),
