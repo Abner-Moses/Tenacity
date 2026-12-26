@@ -17,8 +17,6 @@ component:
     - "InputBox.value"
     - "InputBox.onDidChange"
     - "IInputOptions.flexibleHeight"
-  fixtures:
-    - "baseUI/InputBoxes"
 ---
 
 # InputBox

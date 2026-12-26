@@ -6,4 +6,3 @@ This folder contains the various test runners for VS Code. Please refer to the d
 
 * `unit`: our suite of unit tests ([README](unit/README.md))
 * `integration/electron/testrunner.js`: the Mocha runner that the extension tests use
-* `componentFixtures`: the component explorer, which renders single widgets

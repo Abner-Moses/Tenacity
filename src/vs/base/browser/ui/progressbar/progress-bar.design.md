@@ -14,8 +14,6 @@ component:
     - "ProgressBar.worked"
     - "ProgressBar.done"
     - "ProgressBar.stop"
-  fixtures:
-    - "baseUI/ProgressBars"
 ---
 
 # ProgressBar

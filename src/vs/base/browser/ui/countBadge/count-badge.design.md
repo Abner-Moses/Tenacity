@@ -12,8 +12,6 @@ component:
     - "ICountBadgeOptions.countFormat"
     - "ICountBadgeOptions.titleFormat"
     - "CountBadge.setCount"
-  fixtures:
-    - "baseUI/CountBadges"
 ---
 
 # CountBadge
@@ -35,8 +33,6 @@ An illustrative results header reads "Search results" beside a badge showing `12
 At zero matches, show `0` with an explanation of how to broaden the search. If zero should hide the badge instead, make that an explicit caller decision.
 
 The component does not automatically hide zero or abbreviate large counts. Check the owning layout with realistic counts rather than assuming a fixed-width indicator.
-
-For runnable component examples, use the existing [Count badge fixtures](../../../../workbench/test/browser/componentFixtures/baseUI.fixture.ts).
 
 ## Accessibility
 

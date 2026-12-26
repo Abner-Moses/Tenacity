@@ -11,8 +11,6 @@ component:
     - "Checkbox.checked"
     - "Checkbox.onChange"
     - "Checkbox.disable"
-  fixtures:
-    - "baseUI/Toggles"
 ---
 
 # Checkbox

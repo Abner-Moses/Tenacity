@@ -10,9 +10,6 @@ component:
     - "IToggleOpts.notFocusable"
     - "Toggle.checked"
     - "Toggle.onChange"
-  fixtures:
-    - "baseUI/Toggles"
-    - "baseUI/KeyboardFocusedToggle"
 ---
 
 # Toggle
