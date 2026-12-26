@@ -7,14 +7,14 @@ each). The plan itself lives in `docs/ROADMAP.md`; don't duplicate it here.
 ## Now
 
 - Updated: 2026-12-27 by Claude (Opus 5.6 lead).
-- Where to work: the main line `claude/great-johnson-yfcc6q`. ROADMAP Level 10 is done and merged into it.
-- Active work: nobody. Codex: merge the main line into `codex/main` first (`docs/BRANCHES.md` "Keeping Codex current"); it is far behind.
+- Where to work: `main` (renamed from `claude/great-johnson-yfcc6q` on 2026-12-27). ROADMAP Level 10 is done and merged into it.
+- Active work: nobody. Codex: `codex/main` was fully merged and is deleted; recreate it from `main` (`docs/BRANCHES.md`).
 - Current item: none open in ROADMAP Level 10. Nothing is half-done.
 - Skills to load first: `ponytail:ponytail`; `computer-use` (the checks); `superpowers:systematic-debugging` for anything that fails; `superpowers:verification-before-completion` before calling anything done. Screen control needs the owner's approval in a new chat: ask for "Tenacity" (`com.continuum.tenacity`).
 - Done this round (about 35,000 lines fewer): Microsoft's usage reporting and experiment client out of six built-in extensions; git's calls to missing chat commands; the diagnostics service reduced to one method; the unused OAuth client; Monaco as a product; the editor renderer that needs a private package; the small bugs of the audit; a dead "Manage Trusted MCP Servers" menu entry.
 - Next task, in this order:
   1. The `NOT RUN` checks in HAND-CHECKS "Second round" and "Third round" 2 (opening a link).
-  2. Owner: the `OWNER` lines in HAND-CHECKS, private vulnerability reporting (repository Settings > Security; `SECURITY.md` sends people there), then the release list in `docs/PLAN.md` "Before a release".
+  2. Owner: the `OWNER` lines in HAND-CHECKS, then the release list in `docs/PLAN.md` "Before a signed release".
 - Small things seen, not looked into: the Extensions view says "Marketplace"; `vscode:disconnect` is logged as an unported channel on reload; the hygiene check fails (1,369 lines, mostly fonts read as text and headers on our own files); some browser tests fail in Chrome (settings editor, tabs, account menu, startup page, and others; the same ones before and after this round; no gate runs them).
 - Gate results (2026-12-27, after 10.8 and 10.10): typecheck 0; layers OK; compile OK; test-node 8,484 / 0 (1,300 fewer: tests of deleted code went with it); build tests 834 / 0; `cargo test` 137 / 0; the .app and .dmg build. Browser tests in Chrome: 7 failures, all older than Level 10. ESLint and clippy were not run.
 - Known and accepted:
@@ -57,6 +57,7 @@ Older notes are in git: `git show 17830e93:docs/HANDOFF.md`.
 
 One line per round, newest first.
 
+- 2026-12-27, Claude: repository made ready for visitors (README, images, templates, `main`, old branches removed), the app gets a valid ad-hoc signature, v0.1.0 pre-release.
 - 2026-12-27, Claude: third simplify round (10.8, about 65,000 lines fewer) and working language detection (10.10), checked on screen and merged.
 - 2026-12-27, Claude: second simplify round (ROADMAP 10.2-10.7) checked on screen and merged; found an old bug in language detection (10.10).
 - 2026-12-26, Claude: whole-program audit and first simplify round, three older bugs fixed, feature map written.

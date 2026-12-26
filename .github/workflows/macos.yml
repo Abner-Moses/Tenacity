@@ -13,6 +13,14 @@ on:
       - "Cargo.toml"
       - "Cargo.lock"
       - ".github/workflows/macos.yml"
+  pull_request:
+    paths:
+      - "src-tauri/**"
+      - "crates/**"
+      - "preload/**"
+      - "Cargo.toml"
+      - "Cargo.lock"
+      - ".github/workflows/macos.yml"
   workflow_dispatch:
 
 concurrency:

@@ -13,7 +13,7 @@ state is tagged; every agent commit is labelled; nothing is ever force-pushed.
 | Gates per commit | A commit is only made after all four gates pass, so every commit is a usable restore point. |
 | Never rewrite history | No `push --force`, no `reset --hard` on the shared branch, no rebase of pushed commits. Fixes are new commits or `git revert`. |
 | WIP on branches | Unfinished work lives on `wip/<item>` branches, never on the main branch. |
-| Branch protection (recommended) | On GitHub, protect `claude/great-johnson-yfcc6q`: block force-pushes and deletion (Settings → Branches). |
+| Branch protection (recommended) | On GitHub, protect `main`: block force-pushes and deletion (Settings → Branches). |
 
 ## Level 1: one bad commit
 
@@ -39,7 +39,7 @@ Don't untangle it on the shared branch. Rebuild next to it:
 ```bash
 git fetch origin --tags
 git switch -c recovery/<date> safe/<latest-good-tag>     # start from the last reviewed state
-git log --oneline --reverse safe/<latest-good-tag>..origin/claude/great-johnson-yfcc6q   # candidates
+git log --oneline --reverse safe/<latest-good-tag>..origin/main   # candidates
 git cherry-pick <sha>          # one at a time, oldest first; run the gates after each
                                # skip any commit that fails the gates or that review rejects
 git push origin recovery/<date>

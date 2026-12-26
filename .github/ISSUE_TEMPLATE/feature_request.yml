@@ -1,0 +1,23 @@
+name: Idea
+description: Suggest a change
+labels: [enhancement]
+body:
+  - type: markdown
+    attributes:
+      value: Tenacity stays small on purpose. AI features, cloud services and telemetry are out of scope.
+  - type: textarea
+    id: problem
+    attributes:
+      label: What problem would this solve?
+    validations:
+      required: true
+  - type: textarea
+    id: idea
+    attributes:
+      label: What would you like to happen?
+    validations:
+      required: true
+  - type: textarea
+    id: extension
+    attributes:
+      label: Could an extension do this?

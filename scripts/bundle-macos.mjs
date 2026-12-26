@@ -30,11 +30,15 @@ const env = { ...process.env, CARGO_ENCODED_RUSTFLAGS: rustflags.filter(Boolean)
 run('cargo', ['tauri', 'build', '--bundles', 'app', '--', '--locked'], { cwd: root, env });
 const out = join(root, 'target/release/bundle');
 const appDir = join(out, 'macos/Tenacity.app');
-// shortcut: Tauri's bundler drops symlinks, so resources are copied after the build; signing must run after this copy (codesign the whole .app last) once signing is added (8.3).
+// shortcut: Tauri's bundler drops symlinks, so resources are copied after the build; signing must run after this copy.
 for (const d of ['app', 'node', 'tools']) {
 	await rm(join(appDir, 'Contents/Resources', d), { recursive: true, force: true });
 	run('ditto', [join(stage, d), join(appDir, 'Contents/Resources', d)]);
 }
+// Without a valid seal over the copied resources macOS calls a downloaded app "damaged" and offers no Open Anyway.
+// shortcut: ad-hoc signature, replace `-` with a Developer ID and notarize (8.3).
+run('codesign', ['--force', '--sign', '-', appDir]);
+run('codesign', ['--verify', '--strict', appDir]);
 // The dmg holds the app and an /Applications link to drag it onto.
 const tmp = await mkdtemp(join(root, '.build/.tmp-dmg-'));
 try {
