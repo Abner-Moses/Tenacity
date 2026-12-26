@@ -12,7 +12,7 @@ Run this protocol to the end. Do not stop to ask whether to proceed.
    **`docs/CODEX-ROADMAP.md`** (Codex's own task list; never take items from `docs/ROADMAP.md`
    that aren't in it). That item is your task: it names the exact files, the models and the "Done when".
    **Branches (`docs/BRANCHES.md`, mandatory):** check the item
-   isn't claimed, claim it as `codex/<item-id>-<slug>`, and work only there. Codex never pushes to `claude/*`.
+   isn't claimed, claim it as `codex/<item-id>-<slug>`, and work only there. Codex never pushes to `main` or `claude/*`.
    Then tag the start: `git tag codex/start/$(date +%Y-%m-%d-%H%M) && git push origin --tags`.
 2. Read `CLAUDE.md` sections "Strip conventions", "How to work here" and "Finishing the strip".
 3. `git status`, `git log --oneline -5`, `git stash list`. If the tree is dirty and HANDOFF doesn't
@@ -66,7 +66,7 @@ Delegation rules:
   each; juniors and writers get exact step-by-step tasks; a tester runs the gates on the merged tree.
   Up to 5-10 subagents run at once, each in its own git worktree. Only `package.json` is edited in
   worktrees, and the lead runs `pnpm install` after merging. Worktree agents start from
-  `claude/great-johnson-yfcc6q`, not from the lead's branch: the lead merges and pushes the item
+  `main`, not from the lead's branch: the lead merges and pushes the item
   branch first, and agents never use the shared git stash (WIP commits instead). Full text:
   CLAUDE.md "Team workflow".
 - **Self-contained task briefs.** Work only from your brief and the files it names; don't read the
@@ -119,7 +119,7 @@ Answer each line in HANDOFF.md under the item. "Probably" is not an answer.
 
 ## Safety rails
 
-- **Never push to `claude/*`.** The Codex integration branch is `codex/main`; never merge a failing
+- **Never push to `main` or `claude/*`.** The Codex integration branch is `codex/main`; never merge a failing
   gate into it. Unfinished work goes to a branch:
   `git stash push -m "wip: <item>"; git push origin "stash@{0}:refs/heads/wip/<item>"`.
 - **Loop breaker:** if the same error survives 3 fix attempts, stop that item: stash and push it as

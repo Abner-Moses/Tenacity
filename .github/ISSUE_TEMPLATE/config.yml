@@ -1,0 +1,8 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Security problem
+    url: https://github.com/Abner-Moses/Tenacity/security/advisories/new
+    about: Report it privately, not as an issue.
+  - name: User guide
+    url: https://github.com/Abner-Moses/Tenacity/blob/main/docs/USING.md
+    about: How to install and use Tenacity, and its known limits.

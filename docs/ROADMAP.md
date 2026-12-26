@@ -19,7 +19,7 @@ Follow "Set up a Mac" in [`DEVELOPING.md`](DEVELOPING.md#set-up-a-mac-once).
 
 ## Level 1: Finish the strip (PLAN step 3)
 
-Current state (2026-12-05): **Level 1 is done.** The strip is merged into `claude/great-johnson-yfcc6q` (from
+Current state (2026-12-05): **Level 1 is done.** The strip is merged into `main` (from
 `claude/L1-strip-finish`) and all four gates pass (`wip/strip` is obsolete). Next: Level 2, item 2.1.
 
 **Warning: do not run `pnpm run compile` until typecheck shows 0 errors.** A compile of half-deleted
@@ -102,9 +102,9 @@ sources leaves `out/` with broken imports. The app then shows an empty window.
 - [x] 1.12 (done 2026-12-05) Tick every finished item in `docs/STRIPPED.md` and add the final log line. Update
   `docs/PLAN.md` step 3 to done, and the "Finishing the strip" section of `CLAUDE.md`.
   Commit with `strip: tick checklist`.
-- [x] 1.13 Merge `wip/strip` into `claude/great-johnson-yfcc6q`. Run `git checkout claude/great-johnson-yfcc6q`,
+- [x] 1.13 Merge `wip/strip` into `main`. Run `git checkout main`,
   then `git merge wip/strip`. Run the gates 1.7 to 1.10 again on the merged tree. Then `git push`.
-  Done when: all four gates pass on `claude/great-johnson-yfcc6q` and the push succeeds.
+  Done when: all four gates pass on `main` and the push succeeds.
 
 ## Level 2: Make the workbench appear (PLAN step 5, tracer bullet)
 
@@ -263,7 +263,7 @@ packaged app for anything marked medium risk.
 - Strip means delete. Do not hide features behind flags. Do not leave stubs with fake logic.
 - Keep the same IPC channel name, method names, argument shapes and error names as upstream.
 - Never install or download Electron. Use `ELECTRON_SKIP_BINARY_DOWNLOAD=1`.
-- Never commit a failing tree to `claude/great-johnson-yfcc6q`. Use a `wip/...` branch for unfinished work.
+- Never commit a failing tree to `main`. Use a `wip/...` branch for unfinished work.
 - Update the docs (`docs/PLAN.md`, `docs/WORKAROUNDS.md`, CLAUDE.md status) in the same commit as the change.
 - Never edit `LICENSE.txt` or `ThirdPartyNotices.txt`.
 - If `docs/DECISIONS.md` does not cover a choice, ask the project lead. Do not decide.

@@ -1,0 +1,45 @@
+name: Bug report
+description: Something doesn't work as it should
+labels: [bug]
+body:
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened?
+      description: Include what you expected instead. Screenshots help.
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      placeholder: |
+        1. Open a folder
+        2. …
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: Tenacity version
+      description: The release you downloaded, or the commit you built.
+      placeholder: v0.1.0
+    validations:
+      required: true
+  - type: input
+    id: mac
+    attributes:
+      label: Mac and macOS version
+      placeholder: MacBook Air M2, macOS 15.2
+    validations:
+      required: true
+  - type: dropdown
+    id: vscode
+    attributes:
+      label: Does it also happen in VS Code?
+      options: ["No", "Yes", "I haven't tried"]
+  - type: textarea
+    id: extra
+    attributes:
+      label: Extensions and logs
+      description: "Installed extensions, and anything from **Developer: Show Logs…**. Remove private details first."

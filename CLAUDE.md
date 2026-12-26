@@ -30,7 +30,7 @@ When there is no specific task, pick up the next unfinished item without asking.
 
 Codex/GPT agents work from `AGENTS.md` and their own task list `docs/CODEX-ROADMAP.md` (don't
 take an unticked item from that list unless HANDOFF "Active work" says nobody has it).
-Branches: Claude pushes only to `claude/*`, Codex only to `codex/*`; claim an item by pushing
+Branches: Claude pushes only to `claude/*` and, by merge, `main`; Codex only to `codex/*`; claim an item by pushing
 `claude/<item-id>-<slug>` first, and merge `codex/main` into the main line only after review
 (`docs/BRANCHES.md`, mandatory). For bad agent work at any scale see `docs/RECOVERY.md`. Only Claude
 Opus or the project owner creates `safe/` tags. Codex commits are prefixed `[codex]`. Use Codex
@@ -72,7 +72,7 @@ Steps 5 and 7 of the plan carry the most risk.
 - Run 5–10 agents at once. Each gets its own git worktree (`isolation: "worktree"`) so no two
   agents edit the same tree; each commits on its worktree branch and never pushes. The lead merges
   the branches one at a time into the item branch, then a tester checks the merged tree.
-- Agent worktrees start from the default branch `claude/great-johnson-yfcc6q`, not from the lead's
+- Agent worktrees start from the default branch `main`, not from the lead's
   current branch. Before assigning worktree agents, merge the item branch into the main line and
   push, or tell each agent to first reset its worktree to `<item-branch>` (an auto-mode classifier
   may block that; then the lead applies the agent's diff as a patch). Agents never use the shared
@@ -288,7 +288,7 @@ in `docs/HANDOFF.md` "Now"; the status per step is in `docs/PLAN.md`.
 `docs/DEVELOPING.md` "Set up a Mac".
 
 ### Finishing the strip (step 3): DONE 2026-12-05, kept as reference
-1. Work on `claude/great-johnson-yfcc6q`. Read the progress log at the end of `docs/STRIPPED.md`.
+1. Work on `main`. Read the progress log at the end of `docs/STRIPPED.md`.
    Delete one unchecked STRIPPED.md item at a time.
 2. Loop: `pnpm run typecheck-client` (≈15 s), then fix the errors **by deleting** the code that
    used removed features (rule 3). Don't re-create deleted types, constants or services
@@ -310,7 +310,7 @@ Start the app in the background, stop it after about 15 s, and `grep -v "^vscode
 
 ### Rules for AI agents working here
 - Read `docs/PLAN.md`, `docs/DECISIONS.md` and `docs/WORKAROUNDS.md` before changing anything.
-- Never commit a tree that fails its gate to `claude/great-johnson-yfcc6q`; use a `wip/...`
+- Never commit a tree that fails its gate to `main`; use a `wip/...`
   branch for unfinished work.
 - Never install or download Electron. Never edit `LICENSE.txt` / `ThirdPartyNotices.txt`.
 - Update `docs/PLAN.md` (status), `docs/WORKAROUNDS.md` and this section in the **same commit**

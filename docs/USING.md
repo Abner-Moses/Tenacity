@@ -4,10 +4,11 @@ For people who run the app. To build it, see [Developing](DEVELOPING.md).
 
 ## Install
 
-Tenacity needs a Mac with macOS 12 or newer. There is no release yet: build the `.dmg`, or take the
-`tenacity-dmg` artifact from a run of the repository's **macOS** workflow (Apple silicon only).
+Tenacity needs a Mac with macOS 12 or newer. Downloads are for Apple silicon; on an Intel Mac,
+[build it](DEVELOPING.md#build-the-app).
 
-1. Open the `.dmg` and drag Tenacity into Applications.
+1. Download `Tenacity.dmg` from the [releases page](https://github.com/Abner-Moses/Tenacity/releases),
+   open it and drag Tenacity into Applications.
 2. Open it. The app isn't signed by Apple yet, so macOS blocks a downloaded copy the first time. If you
    trust where it came from, go to **System Settings > Privacy & Security** and choose **Open Anyway**.
 

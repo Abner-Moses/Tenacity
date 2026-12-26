@@ -25,13 +25,15 @@ each feature depends on is in [FEATURES](FEATURES.md).
 
 How each step was checked is in [HAND-CHECKS](HAND-CHECKS.md); the individual tasks are in [ROADMAP](ROADMAP.md).
 
-## Before a release
+## Before a signed release
+
+v0.1.0 (2026-12-27) is an unsigned pre-release for early testers.
 
 1. The checks marked `OWNER` in [HAND-CHECKS](HAND-CHECKS.md): Escape in a save prompt, a sign-in that survives a
    restart, and a second Mac without Node or Homebrew.
 2. An Apple Developer ID, then signing and notarization. Signing has to come after `scripts/bundle-macos.mjs` copies the
    resources in.
-3. Private vulnerability reporting switched on in the GitHub settings; [SECURITY.md](../SECURITY.md) relies on it.
+3. (done 2026-12-27) Private vulnerability reporting switched on in the GitHub settings.
 4. A check that the name Tenacity is free to use.
 5. A last full review and a scan for secrets and personal data ("Finish line" in [CLAUDE.md](../CLAUDE.md)).
 

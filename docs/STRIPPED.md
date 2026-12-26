@@ -136,7 +136,7 @@ then fix `pnpm run typecheck-client` errors by deleting the dependent code.
 - 2026-12-02: deleted Settings Sync + Cloud Changes (9411f9e6), dataChannel/share/meteredConnection/emergencyAlert and the
   Electron update services (6d30077b), process explorer (ba5a7edc); each commit passed all four gates. Telemetry/experiments
   is half done on branch `wip/telemetry-strip` (~10 typecheck errors).
-- 2026-12-05: Level 1 finished on `claude/L1-strip-finish`, merged into `claude/great-johnson-yfcc6q`: telemetry/experiments/surveys/workspace tags
+- 2026-12-05: Level 1 finished on `claude/L1-strip-finish`, merged into `main`: telemetry/experiments/surveys/workspace tags
   (9b1cab4b), default account + managed-settings UI (0c55ab98), policy implementations + `@vscode/policy-watcher` (fce79080), 1DS deps
   (90254167, c8ee972c), remote UI (3e63c6aa), update UI reduced (0f69af51, e906c0f2). Groups 1-3 are done except the open boxes above
   (extension API inert namespaces, `chat.*` settings, `@microsoft/copilot-sdk`, which need a check); group 4 is per-channel work.
