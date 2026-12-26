@@ -365,22 +365,6 @@ export interface IConfigurationNode {
 
 export type ConfigurationDefaultSource = IExtensionInfo | string;
 
-/**
- * The treatment through which an experiment assigns the default value of an
- * experiment-controlled setting, see {@link IConfigurationPropertySchema.experiment}.
- */
-export function getConfigurationExperimentName(key: string, experiment: { readonly name?: string } | undefined): string {
-	return experiment?.name ?? `config.${key}`;
-}
-
-/**
- * The treatment through which an experiment assigns the default value of one key of a keyed
- * experiment-controlled object setting, see {@link IConfigurationPropertySchema.experiment}.
- */
-export function getConfigurationKeyExperimentName(key: string, experiment: { readonly name?: string } | undefined, objectKey: string): string {
-	return `${getConfigurationExperimentName(key, experiment)}.${objectKey}`;
-}
-
 export function isConfigurationDefaultSourceEquals(a: ConfigurationDefaultSource | undefined, b: ConfigurationDefaultSource | undefined): boolean {
 	if (a === b) {
 		return true;

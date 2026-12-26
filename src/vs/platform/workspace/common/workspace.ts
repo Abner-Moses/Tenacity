@@ -103,10 +103,6 @@ export interface IWorkspaceContextService {
 	hasWorkspaceData(): boolean;
 }
 
-export interface IResolvedWorkspace extends IWorkspaceIdentifier, IBaseWorkspace {
-	readonly folders: IWorkspaceFolder[];
-}
-
 export interface IBaseWorkspace {
 
 	/**

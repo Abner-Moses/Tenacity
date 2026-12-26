@@ -9,7 +9,6 @@ import { Emitter, Event } from '../../../base/common/event.js';
 import { hash } from '../../../base/common/hash.js';
 import { Disposable, IDisposable, toDisposable } from '../../../base/common/lifecycle.js';
 import { ResourceMap } from '../../../base/common/map.js';
-import { isWindows } from '../../../base/common/platform.js';
 import { joinPath } from '../../../base/common/resources.js';
 import { Mutable, isNumber, isString } from '../../../base/common/types.js';
 import { URI } from '../../../base/common/uri.js';
@@ -20,10 +19,6 @@ import { createDecorator } from '../../instantiation/common/instantiation.js';
 
 export const ILogService = createDecorator<ILogService>('logService');
 export const ILoggerService = createDecorator<ILoggerService>('loggerService');
-
-function now(): string {
-	return new Date().toISOString();
-}
 
 export function isLogLevel(thing: unknown): thing is LogLevel {
 	return isNumber(thing);
@@ -470,72 +465,6 @@ export abstract class AbstractMessageLogger extends AbstractLogger implements IL
 	protected abstract log(level: LogLevel, message: string): void;
 }
 
-
-export class ConsoleMainLogger extends AbstractLogger implements ILogger {
-
-	private useColors: boolean;
-
-	constructor(logLevel: LogLevel = DEFAULT_LOG_LEVEL) {
-		super();
-		this.setLevel(logLevel);
-		this.useColors = !isWindows;
-	}
-
-	trace(message: string, ...args: unknown[]): void {
-		if (this.canLog(LogLevel.Trace)) {
-			if (this.useColors) {
-				logToConsole('log', `\x1b[90m[main ${now()}]\x1b[0m`, message, ...args);
-			} else {
-				logToConsole('log', `[main ${now()}]`, message, ...args);
-			}
-		}
-	}
-
-	debug(message: string, ...args: unknown[]): void {
-		if (this.canLog(LogLevel.Debug)) {
-			if (this.useColors) {
-				logToConsole('log', `\x1b[90m[main ${now()}]\x1b[0m`, message, ...args);
-			} else {
-				logToConsole('log', `[main ${now()}]`, message, ...args);
-			}
-		}
-	}
-
-	info(message: string, ...args: unknown[]): void {
-		if (this.canLog(LogLevel.Info)) {
-			if (this.useColors) {
-				logToConsole('log', `\x1b[90m[main ${now()}]\x1b[0m`, message, ...args);
-			} else {
-				logToConsole('log', `[main ${now()}]`, message, ...args);
-			}
-		}
-	}
-
-	warn(message: string | Error, ...args: unknown[]): void {
-		if (this.canLog(LogLevel.Warning)) {
-			if (this.useColors) {
-				logToConsole('warn', `\x1b[93m[main ${now()}]\x1b[0m`, message, ...args);
-			} else {
-				logToConsole('warn', `[main ${now()}]`, message, ...args);
-			}
-		}
-	}
-
-	error(message: string | Error, ...args: unknown[]): void {
-		if (this.canLog(LogLevel.Error)) {
-			if (this.useColors) {
-				logToConsole('error', `\x1b[91m[main ${now()}]\x1b[0m`, message, ...args);
-			} else {
-				logToConsole('error', `[main ${now()}]`, message, ...args);
-			}
-		}
-	}
-
-	flush(): void {
-		// noop
-	}
-
-}
 
 export class ConsoleLogger extends AbstractLogger implements ILogger {
 

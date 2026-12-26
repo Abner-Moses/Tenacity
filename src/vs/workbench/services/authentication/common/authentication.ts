@@ -258,35 +258,6 @@ export interface IAuthenticationService {
 
 }
 
-export function isAuthenticationSession(thing: unknown): thing is AuthenticationSession {
-	if (typeof thing !== 'object' || !thing) {
-		return false;
-	}
-	const maybe = thing as AuthenticationSession;
-	if (typeof maybe.id !== 'string') {
-		return false;
-	}
-	if (typeof maybe.accessToken !== 'string') {
-		return false;
-	}
-	if (typeof maybe.account !== 'object' || !maybe.account) {
-		return false;
-	}
-	if (typeof maybe.account.label !== 'string') {
-		return false;
-	}
-	if (typeof maybe.account.id !== 'string') {
-		return false;
-	}
-	if (!Array.isArray(maybe.scopes)) {
-		return false;
-	}
-	if (maybe.idToken && typeof maybe.idToken !== 'string') {
-		return false;
-	}
-	return true;
-}
-
 // TODO: Move this into MainThreadAuthentication
 export const IAuthenticationExtensionsService = createDecorator<IAuthenticationExtensionsService>('IAuthenticationExtensionsService');
 export interface IAuthenticationExtensionsService {

@@ -59,10 +59,6 @@ export interface ITelemetryService {
 	setCommonProperty(name: string, value: string | boolean | undefined): void;
 }
 
-export function telemetryLevelEnabled(service: ITelemetryService, level: TelemetryLevel): boolean {
-	return service.telemetryLevel >= level;
-}
-
 /** What every model router reports as in telemetry: router names are written by users. */
 export const MODEL_ROUTER_TELEMETRY_ID = 'modelRouter';
 
@@ -83,15 +79,8 @@ export function escapeModelIdForTelemetry(modelId: string | undefined): string |
 }
 
 // Keys
-export const currentSessionDateStorageKey = 'telemetry.currentSessionDate';
 export const firstSessionDateStorageKey = 'telemetry.firstSessionDate';
-export const lastSessionDateStorageKey = 'telemetry.lastSessionDate';
-export const machineIdKey = 'telemetry.machineId';
-export const sqmIdKey = 'telemetry.sqmId';
-export const devDeviceIdKey = 'telemetry.devDeviceId';
-
 // Configuration Keys
-export const TELEMETRY_SECTION_ID = 'telemetry';
 export const TELEMETRY_SETTING_ID = 'telemetry.telemetryLevel';
 export const TELEMETRY_CRASH_REPORTER_SETTING_ID = 'telemetry.enableCrashReporter';
 export const TELEMETRY_OLD_SETTING_ID = 'telemetry.enableTelemetry';

@@ -309,7 +309,6 @@ src/vs/workbench/services/keybinding/common/keybindingEditing.ts
 src/vs/platform/otel/test/node/otlp/otlpJsonDecode.test.ts
 src/vs/platform/otel/test/node/otlp/outboundForwarder.test.ts
 src/vs/platform/telemetry/common/1dsAppender.ts
-src/vs/platform/telemetry/common/commonProperties.ts
 src/vs/platform/telemetry/common/telemetryService.ts
 src/vs/platform/telemetry/test/browser/1dsAppender.test.ts
 src/vs/platform/telemetry/test/browser/telemetryService.test.ts
@@ -324,8 +323,6 @@ src/vs/workbench/services/telemetry/test/node/commonProperties.test.ts
 # Remote, tunnels, networking, and authentication (11 files)
 src/vs/platform/github/common/githubTransport.ts
 src/vs/platform/request/node/requestService.ts
-src/vs/platform/tunnel/node/tunnelProxy.ts
-src/vs/platform/tunnel/test/node/tunnelProxy.test.ts
 src/vs/platform/webContentExtractor/electron-main/webPageLoader.ts
 src/vs/platform/webContentExtractor/test/electron-main/webPageLoader.test.ts
 src/vs/workbench/contrib/remote/browser/remoteStartEntry.ts

@@ -5,7 +5,6 @@
 
 import { CancellationToken } from '../../../base/common/cancellation.js';
 import { Event } from '../../../base/common/event.js';
-import { OperatingSystem } from '../../../base/common/platform.js';
 import { upcast } from '../../../base/common/types.js';
 import { createDecorator } from '../../instantiation/common/instantiation.js';
 
@@ -100,31 +99,9 @@ export const State = {
 	Restarting: (update: IUpdate): Restarting => ({ type: StateType.Restarting, update }),
 };
 
-export interface IAutoUpdater extends Event.NodeEventEmitter {
-	setFeedURL(url: string): void;
-	checkForUpdates(): void;
-	applyUpdate?(): Promise<void>;
-	quitAndInstall(): void;
-}
-
 export const IUpdateService = createDecorator<IUpdateService>('updateService');
 
 export const RESTART_WHEN_IDLE_SETTING = 'update.restartWhenIdle';
-export const ENABLE_EARLY_STAGING_SETTING = 'update.enableEarlyStaging';
-
-/**
- * Whether a downloaded update can be applied by restarting while the screen is locked. Windows
- * is not verified yet: restored windows might show on top of the application the user was in.
- * Linux reports no screen locks and does not install updates on restart.
- */
-export function isUnattendedRestartSupported(os: OperatingSystem): boolean {
-	return os === OperatingSystem.Macintosh;
-}
-
-export function isEarlyStagingSupported(os: OperatingSystem): boolean {
-	return os === OperatingSystem.Macintosh;
-}
-
 export interface IQuitAndInstallOptions {
 
 	/**

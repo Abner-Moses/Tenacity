@@ -3,7 +3,7 @@
  *  Licensed under the MIT License. See License.txt in the project root for license information.
  *--------------------------------------------------------------------------------------------*/
 
-// DO NOT EDIT DIRECTLY: copied from src/vs/base/node/nodeStreams.ts
+// DO NOT EDIT DIRECTLY: originally copied from VS Code (src/vs/base/node/nodeStreams.ts)
 
 import { Transform } from 'stream';
 
