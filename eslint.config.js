@@ -85,11 +85,9 @@ export default [
 			'@stylistic/semi': 'warn',
 			'local/code-no-declare-const-enum': 'warn',
 			'local/code-parameter-properties-must-have-explicit-accessibility': 'warn',
-			'local/code-no-nls-in-standalone-editor': 'warn',
 			'local/code-no-potentially-unsafe-disposables': 'warn',
 			'local/code-no-dangerous-type-assertions': 'warn',
 			'local/code-no-any-casts': 'warn',
-			'local/code-no-standalone-editor': 'warn',
 			'local/code-no-unexternalized-strings': 'warn',
 			'local/code-must-use-super-dispose': 'warn',
 			'local/code-declare-service-brand': 'warn',
@@ -336,7 +334,6 @@ export default [
 			'extensions/git-base/src/decorators.ts',
 			// vscode d.ts
 			'src/vs/amdX.ts',
-			'src/vs/monaco.d.ts',
 			'src/vscode-dts/**',
 			// Base
 			'src/vs/base/browser/dom.ts',
@@ -448,9 +445,6 @@ export default [
 			'src/vs/platform/instantiation/test/common/instantiationServiceMock.ts',
 			'src/vs/platform/keybinding/test/common/mockKeybindingService.ts',
 			// Editor
-			'src/vs/editor/standalone/browser/standaloneEditor.ts',
-			'src/vs/editor/standalone/browser/standaloneLanguages.ts',
-			'src/vs/editor/standalone/browser/standaloneServices.ts',
 			'src/vs/editor/test/browser/testCodeEditor.ts',
 			'src/vs/editor/test/common/testTextModel.ts',
 			'src/vs/editor/contrib/bracketMatching/browser/bracketMatching.ts',
@@ -471,10 +465,6 @@ export default [
 			'src/vs/editor/contrib/stickyScroll/browser/stickyScrollModelProvider.ts',
 			'src/vs/editor/contrib/unicodeHighlighter/browser/unicodeHighlighter.ts',
 			'src/vs/editor/contrib/wordHighlighter/browser/wordHighlighter.ts',
-			'src/vs/editor/standalone/common/monarch/monarchCommon.ts',
-			'src/vs/editor/standalone/common/monarch/monarchCompile.ts',
-			'src/vs/editor/standalone/common/monarch/monarchLexer.ts',
-			'src/vs/editor/standalone/common/monarch/monarchTypes.ts',
 			'src/vs/editor/contrib/inlineCompletions/browser/controller/commands.ts',
 			'src/vs/editor/contrib/inlineCompletions/browser/model/inlineCompletionsModel.ts',
 			'src/vs/editor/contrib/inlineCompletions/browser/model/typingSpeed.ts',
@@ -1523,18 +1513,6 @@ export default [
 					]
 				},
 				{
-					'target': 'src/vs/editor/standalone/~',
-					'restrictions': [
-						'vs/base/~',
-						'vs/base/parts/*/~',
-						'vs/platform/*/~',
-						'vs/editor/~',
-						'vs/editor/contrib/*/~',
-						'vs/editor/standalone/~',
-						'@vscode/tree-sitter-wasm' // type import
-					]
-				},
-				{
 					'target': 'src/vs/editor/editor.all.ts',
 					'layer': 'browser',
 					'restrictions': [
@@ -1543,28 +1521,6 @@ export default [
 						'vs/platform/*/~',
 						'vs/editor/~',
 						'vs/editor/contrib/*/~'
-					]
-				},
-				{
-					'target': 'src/vs/editor/editor.worker.start.ts',
-					'layer': 'worker',
-					'restrictions': [
-						'vs/base/~',
-						'vs/base/parts/*/~',
-						'vs/platform/*/~',
-						'vs/editor/~'
-					]
-				},
-				{
-					'target': 'src/vs/editor/{editor.api.ts,editor.main.ts}',
-					'layer': 'browser',
-					'restrictions': [
-						'vs/base/~',
-						'vs/base/parts/*/~',
-						'vs/editor/~',
-						'vs/editor/contrib/*/~',
-						'vs/editor/standalone/~',
-						'vs/editor/*'
 					]
 				},
 				{
@@ -1778,7 +1734,7 @@ export default [
 					]
 				},
 				{
-					'target': 'src/vs/{monaco.d.ts,nls.ts}',
+					'target': 'src/vs/nls.ts',
 					'restrictions': []
 				},
 				{

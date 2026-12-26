@@ -5,7 +5,6 @@
 		"../../src/**/browser/**/*.ts",
 		"../../src/**/electron-browser/**/*.ts",
 		"../../src/typings/*.d.ts",
-		"../../src/vs/monaco.d.ts",
 		"../../src/vscode-dts/vscode.proposed.*.d.ts",
 		"../../src/vscode-dts/vscode.d.ts",
 		"../../node_modules/@webgpu/types/dist/index.d.ts",

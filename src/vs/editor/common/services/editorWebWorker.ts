@@ -16,7 +16,6 @@ import { IColorInformation, IInplaceReplaceSupportResult, ILink, TextEdit } from
 import { computeLinks } from '../languages/linkComputer.js';
 import { BasicInplaceReplace } from '../languages/supports/inplaceReplaceSupport.js';
 import { DiffAlgorithmName, IDiffComputationResult, ILineChange, IStringDiffOptions, IStringEditFromDiff, IUnicodeHighlightsResult } from './editorWorker.js';
-import { createMonacoBaseAPI } from './editorBaseApi.js';
 import { StopWatch } from '../../../base/common/stopwatch.js';
 import { UnicodeTextModelHighlighter, UnicodeHighlighterOptions } from './unicodeTextModelHighlighter.js';
 import { DiffComputer, IChange } from '../diff/legacyLinesDiffComputer.js';
@@ -74,10 +73,6 @@ export class EditorWorker implements IDisposable, IWorkerTextModelSyncChannelSer
 	_requestHandlerBrand: void = undefined;
 
 	private readonly _workerTextModelSyncServer = new WorkerTextModelSyncServer();
-
-	constructor(
-		private readonly _foreignModule: unknown | null = null
-	) { }
 
 	dispose(): void {
 	}
@@ -535,31 +530,6 @@ export class EditorWorker implements IDisposable, IWorkerTextModelSyncChannelSer
 		const result = BasicInplaceReplace.INSTANCE.navigateValueSet(range, selectionText, wordRange, word, up);
 		return result;
 	}
-
-	// ---- BEGIN foreign module support --------------------------------------------------------------------------
-
-	// foreign method request
-	public $fmr(method: string, args: unknown[]): Promise<unknown> {
-		if (!this._foreignModule || typeof (this._foreignModule as Record<string, unknown>)[method] !== 'function') {
-			return Promise.reject(new Error('Missing requestHandler or method: ' + method));
-		}
-
-		try {
-			return Promise.resolve((this._foreignModule as Record<string, Function>)[method].apply(this._foreignModule, args));
-		} catch (e) {
-			return Promise.reject(e);
-		}
-	}
-
-	// ---- END foreign module support --------------------------------------------------------------------------
-}
-
-// This is only available in a Web Worker
-declare function importScripts(...urls: string[]): void;
-
-if (typeof importScripts === 'function') {
-	// Running in a web worker
-	globalThis.monaco = createMonacoBaseAPI();
 }
 
 function resolveLinesDiffComputer(algorithm: DiffAlgorithmName): ILinesDiffComputer | Promise<ILinesDiffComputer> {

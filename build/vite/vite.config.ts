@@ -4,7 +4,7 @@
  *--------------------------------------------------------------------------------------------*/
 
 import { createLogger, defineConfig, Plugin } from 'vite';
-import path, { join } from 'path';
+import { join } from 'path';
 import { componentExplorer } from '@vscode/component-explorer-vite-plugin';
 import { rollupEsmUrlPlugin } from '@vscode/rollup-plugin-esm-url';
 
@@ -99,18 +99,13 @@ export default defineConfig({
 	root: '../..', // To support /out/... paths
 	build: {
 		outDir: join(__dirname, 'dist'),
-		rollupOptions: {
-			input: {
-				index: path.resolve(__dirname, 'index.html'),
-			}
-		}
 	},
 	server: {
 		cors: true,
 		port: 5199,
 		fs: {
 			allow: [
-				// To allow loading from sources, not needed when loading monaco-editor from npm package
+				// To allow loading from sources
 				join(import.meta.dirname, '../../../')
 			]
 		}
