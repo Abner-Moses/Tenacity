@@ -39,7 +39,18 @@ const stripSourceURL = async dir => {
 	}
 };
 await stripSourceURL(join(app, 'out'));
-for (const f of ['product.json', 'package.json']) await copy(f);
+// The licenses require their text in every copy we hand out.
+for (const f of ['product.json', 'package.json', 'LICENSE.txt', 'ThirdPartyNotices.txt', 'resources/licenses']) await copy(f);
+// The same for the Rust crates compiled into the app; a crate that ships no license file is listed with its license name.
+const metadata = await run('cargo', ['metadata', '--format-version=1', '--locked', '--filter-platform', `${process.arch === 'arm64' ? 'aarch64' : 'x86_64'}-apple-darwin`], { cwd: root, maxBuffer: 1 << 28 });
+const crates = [];
+for (const c of JSON.parse(metadata.stdout).packages.filter(c => c.source)) {
+	const dir = dirname(c.manifest_path);
+	const files = (await readdir(dir)).filter(f => /^(licen[cs]e|copying|notice|unlicense)/i.test(f) && !f.endsWith('.rs'));
+	const texts = await Promise.all(files.map(f => readFile(join(dir, f), 'utf8').catch(e => { if (e.code === 'EISDIR') return ''; throw e; })));
+	crates.push(`${c.name} ${c.version} (${c.license ?? 'see below'})\n${c.repository ?? ''}\n\n${texts.join('\n')}`);
+}
+await writeFile(join(app, 'resources/licenses/rust-crates.txt'), crates.join(`\n${'='.repeat(80)}\n`));
 
 // Built-in extensions: runtime files only (no sources, tests, build config). Dependencies come from `pnpm deploy` below.
 const skipDir = new Set(['src', 'test', 'node_modules', 'build', '.vscode', 'extension-browser.webpack.config.js']);
