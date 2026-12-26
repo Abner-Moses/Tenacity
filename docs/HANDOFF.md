@@ -7,18 +7,18 @@ each). The plan itself lives in `docs/ROADMAP.md`; don't duplicate it here.
 ## Now
 
 - Updated: 2026-12-27 by Claude (Opus 5.6 lead).
-- Where to work: `claude/10-integration`. It holds ROADMAP 10.2-10.7, reviewed, all gates green, **not merged into the main line yet**.
+- Where to work: the main line `claude/great-johnson-yfcc6q`. ROADMAP 10.2-10.7 and 10.9 are merged into it.
 - Active work: nobody. Codex: merge the main line into `codex/main` first (`docs/BRANCHES.md` "Keeping Codex current"); it is far behind.
-- Current item: 10.9, the on-screen checks. No code is left half-done.
+- Current item: 10.10, language detection. Nothing is half-done.
 - Skills to load first: `ponytail:ponytail`; `computer-use` (the checks); `superpowers:systematic-debugging` for anything that fails; `superpowers:verification-before-completion` before calling anything done. Screen control needs the owner's approval in a new chat: ask for "Tenacity" (`com.continuum.tenacity`).
 - Done this round (about 35,000 lines fewer): Microsoft's usage reporting and experiment client out of six built-in extensions; git's calls to missing chat commands; the diagnostics service reduced to one method; the unused OAuth client; Monaco as a product; the editor renderer that needs a private package; the small bugs of the audit; a dead "Manage Trusted MCP Servers" menu entry.
 - Next task, in this order:
-  1. HAND-CHECKS "Third round" 1-6 on the built app (rebuild it: compile, stage, bundle). The last request for screen control got no answer: the owner was away.
-  2. If they pass: merge `claude/10-integration` into the main line, push, then remove the merged `claude/10.*` branches.
+  1. ROADMAP 10.10. It downloads another version of one package: the owner's OK was asked for on 2026-12-27.
+  2. Remove the merged `claude/10.*` branches, local and remote.
   3. The `NOT RUN` checks in HAND-CHECKS "Second round".
   4. Owner: the `OWNER` lines in HAND-CHECKS, private vulnerability reporting (repository Settings > Security; `SECURITY.md` sends people there), then the release list in `docs/PLAN.md` "Before a release".
 - Small things seen, not looked into: `out/cli.js` can't find `cliProcessMain.js` in the unbundled app, so CLI commands such as `--install-extension` fail; the Extensions view says "Marketplace"; `vscode:disconnect` is logged as an unported channel on reload; the hygiene check fails (1,369 lines, mostly fonts read as text and headers on our own files); some browser tests fail in Chrome (settings editor, tabs, account menu, startup page, and others; the same ones before and after this round; no gate runs them).
-- Gate results (2026-12-26, `claude/10-integration`): typecheck 0; layers OK; compile OK; test-node 9,784 / 0 (fewer than before: tests of removed code went with it); build tests 834 / 0; the .app and .dmg build. Browser tests in Chrome: no failure that the old tree doesn't have. Rust is unchanged, so `cargo test` and clippy were not run again.
+- Gate results (2026-12-26, `claude/10-integration`): typecheck 0; layers OK; compile OK; test-node 9,784 / 0 (fewer than before: tests of removed code went with it); build tests 834 / 0; the .app and .dmg build. Browser tests in Chrome: no failure that the old tree doesn't have. `cargo test` 137 / 0. Clippy was not run again (Rust is unchanged).
 - Known and accepted:
   - `pnpm audit`: 2 high in `domutils` (through `node-html-parser`). Not reachable: it passes its own adapter to `css-select`, and the fixed version is an ES-module major.
   - `capabilities/workbench.json` still grants `core:default`; try dropping it with a check of the app.
@@ -62,7 +62,7 @@ Older notes are in git: `git show 17830e93:docs/HANDOFF.md`.
 
 One line per round, newest first.
 
-- 2026-12-27, Claude: second simplify round (ROADMAP 10.2-10.7) on `claude/10-integration`, waiting for the on-screen checks.
+- 2026-12-27, Claude: second simplify round (ROADMAP 10.2-10.7) checked on screen and merged; found an old bug in language detection (10.10).
 - 2026-12-26, Claude: whole-program audit and first simplify round, three older bugs fixed, feature map written.
 - 2026-12-26, Claude: Electron removed, product renamed, all checks on the running app done, docs rewritten.
 - 2026-12-17, Claude: updater, keychain, Python support, webviews.

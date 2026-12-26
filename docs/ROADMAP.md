@@ -252,7 +252,12 @@ packaged app for anything marked medium risk.
 - [x] 10.5 (done 2026-12-26) Delete Monaco as a product (row 8, EDIT-2 and BUILD-7).
 - [x] 10.6 (done 2026-12-26) Delete the graphics-card renderer that needs a private package (row 10, EDIT-1). The other one (`on`) stays until the owner decides.
 - [x] 10.7 (done 2026-12-26) Fix the small bugs under "Bugs found on the way" that are still open.
-- [ ] 10.9 Gate: the third round in `docs/HAND-CHECKS.md` on the built app, then merge `claude/10-integration` into the main line.
+- [x] 10.9 (done 2026-12-27) Gate: the third round in `docs/HAND-CHECKS.md` on the built app, then merge `claude/10-integration` into the main line.
+- [ ] 10.10 Bug: the language of an untitled file is never detected. `@vscode/vscode-languagedetection` 1.0.23 (used since the first
+  commit) loads a second file, `dist/lib/979.js`, through Node's `require`, which a web worker doesn't have. The error only reaches the
+  worker's console. Try 1.0.22 (two files fewer, so probably not split): change `package.json`, `pnpm install`, check that
+  `dist/lib` has no numbered `.js` file, compile, stage, bundle, then type JavaScript into an untitled file: the status bar must
+  change from Plain Text to JavaScript.
 - [ ] 10.8 Waits for the owner: the command line program, the component explorer, the GitHub client, the `on` renderer (HANDOFF "Open questions").
 
 ## Rules that are never optional
