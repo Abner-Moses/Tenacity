@@ -526,7 +526,6 @@ export default [
 			'src/vs/platform/remote/electron-browser/remoteAuthorityResolverService.ts',
 			'src/vs/platform/remoteTunnel/node/remoteTunnelService.ts',
 			'src/vs/platform/request/common/request.ts',
-			'src/vs/platform/request/common/requestIpc.ts',
 			'src/vs/platform/request/node/proxy.ts',
 			'src/vs/platform/telemetry/browser/errorTelemetry.ts',
 			'src/vs/platform/telemetry/common/errorTelemetry.ts',
@@ -777,7 +776,6 @@ export default [
 			'src/vs/workbench/services/extensions/common/rpcProtocol.ts',
 			'src/vs/workbench/services/extensions/worker/polyfillNestedWorker.ts',
 			'src/vs/workbench/services/keybinding/browser/keybindingService.ts',
-			'src/vs/workbench/services/keybinding/browser/keyboardLayoutService.ts',
 			'src/vs/workbench/services/keybinding/common/keybindingEditing.ts',
 			'src/vs/workbench/services/keybinding/common/keymapInfo.ts',
 			'src/vs/workbench/services/language/common/languageService.ts',
@@ -1898,14 +1896,6 @@ export default [
 						'vs/code/~',
 						{
 							'when': 'hasBrowser',
-							'pattern': 'vs/workbench/workbench.web.main.js'
-						},
-						{
-							'when': 'hasBrowser',
-							'pattern': 'vs/workbench/workbench.web.main.internal.js'
-						},
-						{
-							'when': 'hasBrowser',
 							'pattern': 'vs/workbench/~'
 						},
 						{
@@ -1977,40 +1967,6 @@ export default [
 						'vs/workbench/contrib/sessions/providers/*/~', // the sessions providers of editor windows (see IEditorWindowSessionsRuntime)
 						'vs/workbench/contrib/terminal/terminal.all.js',
 						'vs/sessions/sessions.core.main.js',
-					]
-				},
-				{
-					'target': 'src/vs/workbench/workbench.web.main.ts',
-					'layer': 'browser',
-					'restrictions': [
-						'vs/base/~',
-						'vs/base/parts/*/~',
-						'vs/platform/*/~',
-						'vs/editor/~',
-						'vs/editor/contrib/*/~',
-						'vs/editor/editor.all.js',
-						'vs/workbench/~',
-						'vs/workbench/api/~',
-						'vs/workbench/services/*/~',
-						'vs/workbench/contrib/*/~',
-						'vs/workbench/workbench.common.main.js'
-					]
-				},
-				{
-					'target': 'src/vs/workbench/workbench.web.main.internal.ts',
-					'layer': 'browser',
-					'restrictions': [
-						'vs/base/~',
-						'vs/base/parts/*/~',
-						'vs/platform/*/~',
-						'vs/editor/~',
-						'vs/editor/contrib/*/~',
-						'vs/editor/editor.all.js',
-						'vs/workbench/~',
-						'vs/workbench/api/~',
-						'vs/workbench/services/*/~',
-						'vs/workbench/contrib/*/~',
-						'vs/workbench/workbench.web.main.js'
 					]
 				},
 				{
