@@ -200,42 +200,19 @@ fn wait_exit(pid: u32) {
 	}
 }
 
-fn signal_name(s: i32) -> &'static str {
+/// Node's name for a signal.
+fn signal_name(signal: i32) -> &'static str {
 	// shortcut: macOS signal numbers only (libc constants); Windows has no signals anyway.
-	match s {
-		libc::SIGHUP => "SIGHUP",
-		libc::SIGINT => "SIGINT",
-		libc::SIGQUIT => "SIGQUIT",
-		libc::SIGILL => "SIGILL",
-		libc::SIGTRAP => "SIGTRAP",
-		libc::SIGABRT => "SIGABRT",
-		libc::SIGEMT => "SIGEMT",
-		libc::SIGFPE => "SIGFPE",
-		libc::SIGKILL => "SIGKILL",
-		libc::SIGBUS => "SIGBUS",
-		libc::SIGSEGV => "SIGSEGV",
-		libc::SIGSYS => "SIGSYS",
-		libc::SIGPIPE => "SIGPIPE",
-		libc::SIGALRM => "SIGALRM",
-		libc::SIGTERM => "SIGTERM",
-		libc::SIGURG => "SIGURG",
-		libc::SIGSTOP => "SIGSTOP",
-		libc::SIGTSTP => "SIGTSTP",
-		libc::SIGCONT => "SIGCONT",
-		libc::SIGCHLD => "SIGCHLD",
-		libc::SIGTTIN => "SIGTTIN",
-		libc::SIGTTOU => "SIGTTOU",
-		libc::SIGIO => "SIGIO",
-		libc::SIGXCPU => "SIGXCPU",
-		libc::SIGXFSZ => "SIGXFSZ",
-		libc::SIGVTALRM => "SIGVTALRM",
-		libc::SIGPROF => "SIGPROF",
-		libc::SIGWINCH => "SIGWINCH",
-		libc::SIGINFO => "SIGINFO",
-		libc::SIGUSR1 => "SIGUSR1",
-		libc::SIGUSR2 => "SIGUSR2",
-		_ => "SIGUNKNOWN",
+	macro_rules! names {
+		($($name:ident)*) => {
+			match signal {
+				$(libc::$name => stringify!($name),)*
+				_ => "SIGUNKNOWN",
+			}
+		};
 	}
+	names!(SIGHUP SIGINT SIGQUIT SIGILL SIGTRAP SIGABRT SIGEMT SIGFPE SIGKILL SIGBUS SIGSEGV SIGSYS SIGPIPE SIGALRM SIGTERM SIGURG
+		SIGSTOP SIGTSTP SIGCONT SIGCHLD SIGTTIN SIGTTOU SIGIO SIGXCPU SIGXFSZ SIGVTALRM SIGPROF SIGWINCH SIGINFO SIGUSR1 SIGUSR2)
 }
 
 // Upstream `dispose` does not kill hosts, but quitting the app must not orphan them.

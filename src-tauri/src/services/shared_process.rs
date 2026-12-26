@@ -194,7 +194,6 @@ fn start(app: &AppHandle) -> std::io::Result<Arc<Running>> {
 		for frame in from_child {
 			match stage_of(&frame) {
 				Some(Stage::IpcReady) => {
-					let _ = stage_tx.send(Stage::IpcReady);
 					if let Some(r) = weak.upgrade()
 						&& let Err(e) = serve_main(&app, &r)
 					{
@@ -276,7 +275,7 @@ mod tests {
 
 	#[tokio::test]
 	async fn wait_ready_times_out_when_never_ready() {
-		let (tx, rx) = watch::channel(Stage::IpcReady);
+		let (tx, rx) = watch::channel(Stage::Starting);
 		let timeout = Duration::from_millis(50);
 		assert!(wait_ready(rx.clone(), timeout).await.unwrap_err().contains("not ready"));
 		tx.send(Stage::Ready).unwrap();
