@@ -35,7 +35,7 @@ Scratch folders: `mkdir -p ~/tc/a ~/tc/b && printf 'one\ntwo\nthree\n' > ~/tc/a/
 1. Every menu (File, Edit, Selection, View, Go, Run, Terminal, Window, Help) shows in the macOS menu bar; Cmd+P opens Quick Open. **PARTLY: all 9 menus show and Go > Go to File… opens Quick Open; the Cmd+P key not pressed**
 2. File > Open File…, Open Folder… and Save As… show native macOS dialogs. **PARTLY: Open Folder… and Save As… are native; Open File… not opened**
 3. File > Open Recent lists folders opened before, also after quitting and starting again. **PARTLY: folders listed; not checked right after a restart**
-4. Edit x.txt without saving, Cmd+Q: the app asks to save. **PARTLY: the prompt appears when closing a tab or switching folders; quit not tested. OPEN: Cancel saved the file (HANDOFF "Now", item 1)**
+4. Edit x.txt without saving, Cmd+Q: the app asks to save. **PARTLY: the prompt appears when closing a tab or switching folders; Cancel keeps the edit and the file, Don't Save discards it. Quit and the Escape key not tested**
 5. With `~/tc/a` open and x.txt edited but unsaved, quit (if it asks, that's A1.4; hot exit may keep the edit instead), then start `T` with no folder: the folder, the editor and the unsaved edit come back. **NOT RUN**
 6. While the app runs, `./target/debug/tenacity ~/tc/b` in a terminal opens that folder in the running app. **NOT RUN**
 
@@ -64,8 +64,8 @@ Scratch folders: `mkdir -p ~/tc/a ~/tc/b && printf 'one\ntwo\nthree\n' > ~/tc/a/
 7. With trust on, `T ~/tc/a/x.txt` (a file, no folder) opens the file. **PASS (with `open -a <app> <file>`, after the "untrusted files" prompt)**
 
 ### A4. Webviews (ROADMAP 5.2)
-1. Open a `.md` file, Cmd+Shift+V: the Markdown preview renders (headings, a code block, an image). **FAIL: blank. Two causes fixed, a third is open (HANDOFF "Now", item 2)**
-2. Extensions view: click an installed extension: its details page renders the README. **FAIL: README area blank; not retested since the localhost fix, probably the same cause as A4.1**
+1. Open a `.md` file, Cmd+Shift+V: the Markdown preview renders (headings, a code block, an image). **PASS (opened with the toolbar button; W78)**
+2. Extensions view: click an installed extension: its details page renders the README. **PASS (with an Open VSX extension that is not installed)**
 3. Command Palette > "Show Release Notes": the page renders, or shows a clear "not available" message (no blank editor). **PASS: the command does not exist, so there is no blank editor**
 
 ## Part B: Python, updates and keychain

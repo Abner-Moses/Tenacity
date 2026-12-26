@@ -5,7 +5,7 @@
 	<meta charset="UTF-8">
 
 	<meta http-equiv="Content-Security-Policy"
-		content="default-src 'none'; script-src 'sha256-97WXP4i2DCe9NvOvmdswZ6mW9H6FFmvxaldj0ljQcrs=' 'self'; frame-src 'self'; style-src 'unsafe-inline';">
+		content="default-src 'none'; script-src 'sha256-1SxTns8xKHr4yrNo2mzFvG3yLfRIksEqwzkATHyXCtw=' 'self'; frame-src 'self'; style-src 'unsafe-inline';">
 
 	<!-- Disable pinch zooming -->
 	<meta name="viewport"
@@ -274,6 +274,17 @@
 			const swPath = encodeURI(`service-worker.js?v=${expectedWorkerVersion}&vscode-resource-base-authority=${searchParams.get('vscode-resource-base-authority')}&remoteAuthority=${searchParams.get('remoteAuthority') ?? ''}&platform=${searchParams.get('platform')}`);
 			navigator.serviceWorker.register(swPath, { type: 'module', updateViaCache: 'none' })
 				.then(async registration => {
+					if (isSafari && !navigator.serviceWorker.controller) {
+						// In WKWebView the worker's `clients.claim()` sees no clients (W78), so it never takes over
+						// the first load. A page loaded after activation is controlled: reload once.
+						if (/** @type {PerformanceNavigationTiming} */ (performance.getEntriesByType('navigation')[0])?.type === 'reload') {
+							throw new Error('the worker does not control the page');
+						}
+						await navigator.serviceWorker.ready;
+						location.reload();
+						return; // stays pending: the page goes away
+					}
+
 					if (navigator.serviceWorker.controller) {
 						// A previous SW is already controlling. Force an update
 						// check so we don't serve stale resources after a VS Code
@@ -484,7 +495,11 @@
 				assertIsDefined(navigator.serviceWorker.controller).postMessage({ channel: 'did-load-resource-chunk', data }, data.data?.buffer ? [data.data.buffer] : []);
 			});
 
-			navigator.serviceWorker.addEventListener('message', event => {
+			// See `outerFrames` in service-worker.js
+			new BroadcastChannel('vscode-webview-outer-frames').addEventListener('message', event => {
+				if (event.data.webviewId !== ID) {
+					return;
+				}
 				switch (event.data.channel) {
 					case 'load-resource':
 					case 'load-localhost':
@@ -1435,7 +1450,9 @@
 				}
 			};
 
-			hostMessaging.signalReady();
+			// The host accepts one handshake, so it must not come from a page that is about to reload.
+			// A failed worker is reported when content arrives.
+			workerReady.catch(() => { }).then(() => hostMessaging.signalReady());
 		});
 	</script>
 </body>

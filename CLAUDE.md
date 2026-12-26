@@ -288,8 +288,7 @@ How to add a Rust channel in detail: `src-tauri/src/services/README.md`.
 
 Status as of 2026-12-26: all planned code is written (ROADMAP Levels 1-8) and Electron is out of the tree.
 What is left: finish the checks in `docs/HAND-CHECKS.md` (agents run them with screen control; a few need the
-owner) and fix what fails, then the merge into the main line. Known broken in the built app: webviews are blank,
-and Cancel in 3-button dialogs is suspect. The current branch, gate results and next task are
+owner) and fix what fails, then the merge into the main line. The current branch, gate results and next task are
 in `docs/HANDOFF.md` "Now"; the status per step is in `docs/PLAN.md`.
 - Kept on purpose: `IEditSessionIdentityService` (the git extension uses it); `IRemoteAgentService`,
   `platform/remote`, `services/remote`; `platform/github` (the extension API's GitHub bridge uses it).
