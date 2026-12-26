@@ -3,16 +3,13 @@
  *  Licensed under the MIT License. See License.txt in the project root for license information.
  *--------------------------------------------------------------------------------------------*/
 
-import { cloneAndChange, safeStringify } from '../../../base/common/objects.js';
-import { isObject } from '../../../base/common/types.js';
-import { URI } from '../../../base/common/uri.js';
+import { cloneAndChange } from '../../../base/common/objects.js';
 import { localize } from '../../../nls.js';
 import { IConfigurationService } from '../../configuration/common/configuration.js';
 import { IEnvironmentService } from '../../environment/common/environment.js';
 import { LoggerGroup } from '../../log/common/log.js';
 import { IProductService } from '../../product/common/productService.js';
 import { getRemoteName } from '../../remote/common/remoteHosts.js';
-import { verifyMicrosoftInternalDomain } from './commonProperties.js';
 import { ITelemetryData, ITelemetryService, TelemetryConfiguration, TelemetryLevel, TELEMETRY_CRASH_REPORTER_SETTING_ID, TELEMETRY_OLD_SETTING_ID, TELEMETRY_SETTING_ID } from './telemetry.js';
 
 /**
@@ -47,29 +44,6 @@ export const NullTelemetryService = new NullTelemetryServiceShape();
 
 export const telemetryLogId = 'telemetry';
 export const TelemetryLogGroup: LoggerGroup = { id: telemetryLogId, name: localize('telemetryLogName', "Telemetry") };
-
-export interface ITelemetryAppender {
-	log(eventName: string, data: ITelemetryData): void;
-	flush(): Promise<void>;
-}
-
-export const NullAppender: ITelemetryAppender = { log: () => null, flush: () => Promise.resolve(undefined) };
-
-
-/* __GDPR__FRAGMENT__
-	"URIDescriptor" : {
-		"mimeType" : { "classification": "SystemMetaData", "purpose": "FeatureInsight" },
-		"scheme": { "classification": "SystemMetaData", "purpose": "FeatureInsight" },
-		"ext": { "classification": "SystemMetaData", "purpose": "FeatureInsight" },
-		"path": { "classification": "SystemMetaData", "purpose": "FeatureInsight" }
-	}
-*/
-export interface URIDescriptor {
-	mimeType?: string;
-	scheme?: string;
-	ext?: string;
-	path?: string;
-}
 
 /**
  * Determines whether or not we support logging telemetry.
@@ -152,48 +126,6 @@ export interface Properties {
 	[key: string]: string;
 }
 
-export interface Measurements {
-	[key: string]: number;
-}
-
-export function validateTelemetryData(data?: unknown): { properties: Properties; measurements: Measurements } {
-
-	const properties: Properties = {};
-	const measurements: Measurements = {};
-
-	const flat: Record<string, unknown> = {};
-	flatten(data, flat);
-
-	for (let prop in flat) {
-		// enforce property names less than 150 char, take the last 150 char
-		prop = prop.length > 150 ? prop.substr(prop.length - 149) : prop;
-		const value = flat[prop];
-
-		if (typeof value === 'number') {
-			measurements[prop] = value;
-
-		} else if (typeof value === 'boolean') {
-			measurements[prop] = value ? 1 : 0;
-
-		} else if (typeof value === 'string') {
-			if (value.length > 8192) {
-				console.warn(`Telemetry property: ${prop} has been trimmed to 8192, the original length is ${value.length}`);
-			}
-			//enforce property value to be less than 8192 char, take the first 8192 char
-			// https://docs.microsoft.com/en-us/azure/azure-monitor/app/api-custom-events-metrics#limits
-			properties[prop] = value.substring(0, 8191);
-
-		} else if (typeof value !== 'undefined' && value !== null) {
-			properties[prop] = String(value);
-		}
-	}
-
-	return {
-		properties,
-		measurements
-	};
-}
-
 interface IRemoteAuthoringConfig {
 	remoteExtensionTips?: { readonly [remoteName: string]: unknown };
 	virtualWorkspaceExtensionTips?: { readonly [remoteName: string]: unknown };
@@ -217,67 +149,6 @@ export function cleanRemoteAuthority(remoteAuthority: string | undefined, config
 	}
 
 	return 'other';
-}
-
-function flatten(obj: unknown, result: Record<string, unknown>, order: number = 0, prefix?: string): void {
-	if (!obj || (typeof obj !== 'object' && typeof obj !== 'function')) {
-		return;
-	}
-
-	const source = obj as Record<string, unknown>;
-	for (const item of Object.getOwnPropertyNames(source)) {
-		const value = source[item];
-		const index = prefix ? prefix + item : item;
-
-		if (Array.isArray(value)) {
-			result[index] = safeStringify(value);
-
-		} else if (value instanceof Date) {
-			// TODO unsure why this is here and not in _getData
-			result[index] = value.toISOString();
-
-		} else if (isObject(value)) {
-			if (order < 2) {
-				flatten(value, result, order + 1, index + '.');
-			} else {
-				result[index] = safeStringify(value);
-			}
-		} else {
-			result[index] = value;
-		}
-	}
-}
-
-/**
- * Whether or not this is an internal user
- * @param productService The product service
- * @param configService The config servivce
- * @returns true if internal, false otherwise
- */
-export function isInternalTelemetry(productService: IProductService, configService: IConfigurationService) {
-	const msftInternalDomains = productService.msftInternalDomains || [];
-	const internalTesting = configService.getValue<boolean>('telemetry.internalTesting');
-	return verifyMicrosoftInternalDomain(msftInternalDomains) || internalTesting;
-}
-
-interface IPathEnvironment {
-	appRoot: string;
-	extensionsPath: string;
-	userDataPath: string;
-	userHome: URI;
-	tmpDir: URI;
-}
-
-export function getPiiPathsFromEnvironment(paths: IPathEnvironment): string[] {
-	return [paths.appRoot, paths.extensionsPath, paths.userHome.fsPath, paths.tmpDir.fsPath, paths.userDataPath];
-}
-
-/**
- * Returns the paths that contain user content rather than VS Code owned files.
- * File paths beneath them are fully redacted instead of being kept relative to them.
- */
-export function getUserContentPathsFromEnvironment(paths: Pick<IPathEnvironment, 'userHome' | 'tmpDir'>): string[] {
-	return [paths.userHome.fsPath, paths.tmpDir.fsPath];
 }
 
 //#region Telemetry Cleaning

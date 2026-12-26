@@ -6,9 +6,9 @@
 import { CancellationToken } from '../../../base/common/cancellation.js';
 import { Event } from '../../../base/common/event.js';
 import { URI } from '../../../base/common/uri.js';
-import { Client, IChannel, IClientRouter, IConnectionHub, IServerChannel } from '../../../base/parts/ipc/common/ipc.js';
+import { Client, IClientRouter, IConnectionHub, IServerChannel } from '../../../base/parts/ipc/common/ipc.js';
 import { ILogService } from '../../log/common/log.js';
-import { IOpenURLOptions, IURLHandler } from './url.js';
+import { IURLHandler } from './url.js';
 
 export class URLHandlerChannel implements IServerChannel {
 
@@ -24,15 +24,6 @@ export class URLHandlerChannel implements IServerChannel {
 		}
 
 		throw new Error(`Call not found: ${command}`);
-	}
-}
-
-export class URLHandlerChannelClient implements IURLHandler {
-
-	constructor(private channel: IChannel) { }
-
-	handleURL(uri: URI, options?: IOpenURLOptions): Promise<boolean> {
-		return this.channel.call('handleURL', [uri.toJSON(), options]);
 	}
 }
 

@@ -467,39 +467,14 @@ function setDataAsJSON(e: DragEvent, kind: string, data: unknown) {
 	e.dataTransfer?.setData(kind, JSON.stringify(data));
 }
 
-function getDataAsJSON<T>(e: DragEvent, kind: string, defaultValue: T): T {
-	const rawSymbolsData = e.dataTransfer?.getData(kind);
-	if (rawSymbolsData) {
-		try {
-			return JSON.parse(rawSymbolsData);
-		} catch (error) {
-			// Invalid transfer
-		}
-	}
-
-	return defaultValue;
-}
-
-export function extractSymbolDropData(e: DragEvent): DocumentSymbolTransferData[] {
-	return getDataAsJSON(e, CodeDataTransfers.SYMBOLS, []);
-}
-
 export function fillInSymbolsDragData(symbolsData: readonly DocumentSymbolTransferData[], e: DragEvent): void {
 	setDataAsJSON(e, CodeDataTransfers.SYMBOLS, symbolsData);
 }
 
 export type MarkerTransferData = IMarker | { uri: UriComponents };
 
-export function extractMarkerDropData(e: DragEvent): MarkerTransferData[] | undefined {
-	return getDataAsJSON(e, CodeDataTransfers.MARKERS, undefined);
-}
-
 export function fillInMarkersDragData(markerData: MarkerTransferData[], e: DragEvent): void {
 	setDataAsJSON(e, CodeDataTransfers.MARKERS, markerData);
-}
-
-export function extractNotebookCellOutputDropData(e: DragEvent): NotebookCellOutputTransferData | undefined {
-	return getDataAsJSON(e, CodeDataTransfers.NOTEBOOK_CELL_OUTPUT, undefined);
 }
 
 /**
@@ -529,37 +504,6 @@ export interface ChatReferenceTransferData {
 	readonly clientResource: string;
 	/** The reference's display title, used for the inline `#chat:<title>` token. */
 	readonly title: string;
-}
-
-/**
- * The chat reference of the drag in progress in this window. Unlike the {@link ChatReferenceTransferData} `dataTransfer`
- * payload, it is readable during `dragover`, so that a drop target can decide whether it takes the reference, such as
- * suppress its overlay for a self-reference or a cross-agent-host drag, before the drop lands. It is kept apart from
- * {@link LocalSelectionTransfer}, which holds one payload at a time, so that the drag can also carry what the chat stands
- * for there, such as a dragged session to open.
- */
-let draggedChatReference: ChatReferenceTransferData | undefined;
-
-/**
- * The chat reference a drag carries: from its `dataTransfer` payload, where readable (on `drop`), else, such as during
- * `dragover`, from the drag in progress in this window.
- */
-export function extractChatReferenceDropData(e: DragEvent): ChatReferenceTransferData | undefined {
-	if (!containsDragType(e, CodeDataTransfers.CHAT_REFERENCE)) {
-		return undefined;
-	}
-	return getDataAsJSON<ChatReferenceTransferData | undefined>(e, CodeDataTransfers.CHAT_REFERENCE, undefined) ?? draggedChatReference;
-}
-
-/** Attaches a chat reference to a drag; pair it with {@link clearChatReferenceDragData} on `dragend`. */
-export function fillInChatReferenceDragData(data: ChatReferenceTransferData, e: DragEvent): void {
-	setDataAsJSON(e, CodeDataTransfers.CHAT_REFERENCE, data);
-	draggedChatReference = data;
-}
-
-/** Clears the chat reference of the drag in progress, so that it does not leak into a later, unrelated drag. */
-export function clearChatReferenceDragData(): void {
-	draggedChatReference = undefined;
 }
 
 interface IElectronWebUtils {

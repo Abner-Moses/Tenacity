@@ -959,12 +959,6 @@ export interface IEditorGroupsService extends IEditorGroupsContainer {
 	registerContextKeyProvider<T extends ContextKeyValue>(provider: IEditorGroupContextKeyProvider<T>): IDisposable;
 }
 
-export const enum OpenEditorContext {
-	NEW_EDITOR = 1,
-	MOVE_EDITOR = 2,
-	COPY_EDITOR = 3
-}
-
 export interface IActiveEditorActions {
 	readonly actions: IToolbarActions;
 	readonly onDidChange: Event<IMenuChangeEvent | void>;

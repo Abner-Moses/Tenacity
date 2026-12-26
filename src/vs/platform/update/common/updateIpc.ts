@@ -5,37 +5,8 @@
 
 import { Emitter, Event } from '../../../base/common/event.js';
 import { DisposableStore } from '../../../base/common/lifecycle.js';
-import { IChannel, IServerChannel } from '../../../base/parts/ipc/common/ipc.js';
+import { IChannel } from '../../../base/parts/ipc/common/ipc.js';
 import { IUpdateService, State } from './update.js';
-
-export class UpdateChannel implements IServerChannel {
-
-	constructor(private service: IUpdateService) { }
-
-	listen(_: unknown, event: string): Event<any> {
-		switch (event) {
-			case 'onStateChange': return this.service.onStateChange;
-		}
-
-		throw new Error(`Event not found: ${event}`);
-	}
-
-	call(_: unknown, command: string, arg?: any): Promise<any> {
-		switch (command) {
-			case 'checkForUpdates': return this.service.checkForUpdates(arg);
-			case 'downloadUpdate': return this.service.downloadUpdate(arg);
-			case 'applyUpdate': return this.service.applyUpdate();
-			case 'quitAndInstall': return this.service.quitAndInstall();
-			case '_getInitialState': return Promise.resolve(this.service.state);
-			case 'isLatestVersion': return this.service.isLatestVersion();
-			case '_applySpecificUpdate': return this.service._applySpecificUpdate(arg);
-			case 'setInternalOrg': return this.service.setInternalOrg(arg);
-			case 'setEarlyStagingDefault': return this.service.setEarlyStagingDefault(arg);
-		}
-
-		throw new Error(`Call not found: ${command}`);
-	}
-}
 
 export class UpdateChannelClient implements IUpdateService {
 

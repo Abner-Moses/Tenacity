@@ -6,7 +6,7 @@
 import { Emitter, Event } from '../../../base/common/event.js';
 import { IServerChannel } from '../../../base/parts/ipc/common/ipc.js';
 import { DiskFileSystemProvider } from './diskFileSystemProvider.js';
-import { Disposable, dispose, IDisposable, toDisposable } from '../../../base/common/lifecycle.js';
+import { Disposable, dispose, IDisposable } from '../../../base/common/lifecycle.js';
 import { ILogService } from '../../log/common/log.js';
 import { IURITransformer } from '../../../base/common/uriIpc.js';
 import { URI, UriComponents } from '../../../base/common/uri.js';
@@ -15,8 +15,6 @@ import { ReadableStreamEventPayload, listenStream } from '../../../base/common/s
 import { IStat, IFileReadStreamOptions, IFileWriteOptions, IFileOpenOptions, IFileDeleteOptions, IFileOverwriteOptions, IFileChange, IWatchOptions, FileType, IFileAtomicReadOptions, IFileRealpathOptions } from '../common/files.js';
 import { CancellationToken, CancellationTokenSource } from '../../../base/common/cancellation.js';
 import { transformErrorForSerialization } from '../../../base/common/errors.js';
-import { IEnvironmentService } from '../../environment/common/environment.js';
-import { IRecursiveWatcherOptions } from '../common/watcher.js';
 
 export interface ISessionFileWatcher extends IDisposable {
 	watch(req: number, resource: URI, opts: IWatchOptions): IDisposable;
@@ -276,81 +274,5 @@ export abstract class AbstractDiskFileSystemProviderChannel<T> extends Disposabl
 			disposable.dispose();
 		}
 		this.sessionToWatcher.clear();
-	}
-}
-
-export abstract class AbstractSessionFileWatcher extends Disposable implements ISessionFileWatcher {
-
-	private readonly watcherRequests = new Map<number, IDisposable>();
-
-	// To ensure we use one file watcher per session, we keep a
-	// disk file system provider instantiated for this session.
-	// The provider is cheap and only stateful when file watching
-	// starts.
-	//
-	// This is important because we want to ensure that we only
-	// forward events from the watched paths for this session and
-	// not other clients that asked to watch other paths.
-	private readonly fileWatcher: DiskFileSystemProvider;
-
-	constructor(
-		private readonly uriTransformer: IURITransformer,
-		sessionEmitter: Emitter<IFileChange[] | string>,
-		logService: ILogService,
-		private readonly environmentService: IEnvironmentService
-	) {
-		super();
-
-		this.fileWatcher = this._register(new DiskFileSystemProvider(logService));
-
-		this.registerListeners(sessionEmitter);
-	}
-
-	private registerListeners(sessionEmitter: Emitter<IFileChange[] | string>): void {
-		const localChangeEmitter = this._register(new Emitter<readonly IFileChange[]>());
-
-		this._register(localChangeEmitter.event((events) => {
-			sessionEmitter.fire(
-				events.map(e => ({
-					resource: this.uriTransformer.transformOutgoingURI(e.resource),
-					type: e.type,
-					cId: e.cId
-				}))
-			);
-		}));
-
-		this._register(this.fileWatcher.onDidChangeFile(events => localChangeEmitter.fire(events)));
-		this._register(this.fileWatcher.onDidWatchError(error => sessionEmitter.fire(error)));
-	}
-
-	protected getRecursiveWatcherOptions(environmentService: IEnvironmentService): IRecursiveWatcherOptions | undefined {
-		return undefined; // subclasses can override
-	}
-
-	protected getExtraExcludes(environmentService: IEnvironmentService): string[] | undefined {
-		return undefined; // subclasses can override
-	}
-
-	watch(req: number, resource: URI, opts: IWatchOptions): IDisposable {
-		const extraExcludes = this.getExtraExcludes(this.environmentService);
-		if (Array.isArray(extraExcludes)) {
-			opts.excludes = [...opts.excludes, ...extraExcludes];
-		}
-
-		this.watcherRequests.set(req, this.fileWatcher.watch(resource, opts));
-
-		return toDisposable(() => {
-			dispose(this.watcherRequests.get(req));
-			this.watcherRequests.delete(req);
-		});
-	}
-
-	override dispose(): void {
-		for (const [, disposable] of this.watcherRequests) {
-			disposable.dispose();
-		}
-		this.watcherRequests.clear();
-
-		super.dispose();
 	}
 }

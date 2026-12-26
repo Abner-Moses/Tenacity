@@ -9,7 +9,7 @@ import { Schemas } from '../../../base/common/network.js';
 import { isLinux, isMacintosh, isWindows } from '../../../base/common/platform.js';
 import { originalFSPath } from '../../../base/common/resources.js';
 import { URI } from '../../../base/common/uri.js';
-import { IEmptyWorkspaceIdentifier, ISingleFolderWorkspaceIdentifier, IWorkspaceIdentifier } from '../../workspace/common/workspace.js';
+import { ISingleFolderWorkspaceIdentifier, IWorkspaceIdentifier } from '../../workspace/common/workspace.js';
 
 /**
  * Length of workspace identifiers that are not empty. Those are
@@ -94,9 +94,3 @@ export function getSingleFolderWorkspaceIdentifier(folderUri: URI, folderStat?: 
 // !!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!
 // NOTE: DO NOT CHANGE. IDENTIFIERS HAVE TO REMAIN STABLE
 // !!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!
-
-export function createEmptyWorkspaceIdentifier(): IEmptyWorkspaceIdentifier {
-	return {
-		id: (Date.now() + Math.round(Math.random() * 1000)).toString()
-	};
-}
