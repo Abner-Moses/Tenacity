@@ -5,7 +5,7 @@
 import * as fs from 'node:fs';
 import * as path from 'node:path';
 
-export function isExecutable(file: string): boolean {
+function isExecutable(file: string): boolean {
 	try {
 		fs.accessSync(file, fs.constants.X_OK);
 		return fs.statSync(file).isFile();
@@ -15,10 +15,10 @@ export function isExecutable(file: string): boolean {
 }
 
 /** The server binary: the setting, then the known locations, then PATH. Returns undefined if none is executable. */
-export function findServer(setting: string, known: readonly string[], pathEnv: string | undefined, check = isExecutable, name = 'clangd'): string | undefined {
+export function findServer(setting: string, known: readonly string[], pathEnv: string | undefined, check = isExecutable): string | undefined {
 	if (setting) {
 		return check(setting) ? setting : undefined;
 	}
-	const onPath = (pathEnv ?? '').split(path.delimiter).filter(Boolean).map(dir => path.join(dir, name));
+	const onPath = (pathEnv ?? '').split(path.delimiter).filter(Boolean).map(dir => path.join(dir, 'clangd'));
 	return [...known, ...onPath].find(check);
 }

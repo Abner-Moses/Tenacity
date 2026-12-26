@@ -5,10 +5,8 @@
 
 import assert from 'assert';
 import { bufferToStream, VSBuffer } from '../../../../base/common/buffer.js';
-import { Event } from '../../../../base/common/event.js';
 import { isWeb } from '../../../../base/common/platform.js';
 import * as resources from '../../../../base/common/resources.js';
-import { URI } from '../../../../base/common/uri.js';
 import { IRequestOptions } from '../../../../base/parts/request/common/request.js';
 import { mock } from '../../../../base/test/common/mock.js';
 import { ensureNoDisposablesAreLeakedInTestSuite } from '../../../../base/test/common/utils.js';
@@ -27,19 +25,16 @@ suite('ExtensionResourceLoaderService', () => {
 
 	const disposables = ensureNoDisposablesAreLeakedInTestSuite();
 
-	test('authorizes marketplace theme resources on the private origin', async () => {
+	test('reads marketplace resources with the client headers', async () => {
 		const resourceUrlTemplate = 'https://marketplace.example.com/{publisher}/{name}/{version}/{path}';
 		const manifestService: IExtensionGalleryManifestService = {
 			_serviceBrand: undefined,
 			extensionGalleryManifestStatus: ExtensionGalleryManifestStatus.Available,
-			onDidChangeExtensionGalleryManifestStatus: Event.None,
-			onDidChangeExtensionGalleryManifest: Event.None,
 			getExtensionGalleryManifest: async () => ({
 				version: '1.0',
 				resources: [{ id: resourceUrlTemplate, type: ExtensionGalleryResourceType.ExtensionResourceUri }],
 				capabilities: { extensionQuery: {} },
 			}),
-			getAccessToken: async targetUrl => URI.parse(targetUrl).authority === 'marketplace.example.com' ? 'resource-token' : undefined,
 		};
 		let requestOptions: IRequestOptions | undefined;
 		const requestService = new class extends mock<IRequestService>() {
@@ -71,12 +66,10 @@ suite('ExtensionResourceLoaderService', () => {
 
 		assert.deepStrictEqual({
 			url: requestOptions?.url,
-			authorization: requestOptions?.headers?.Authorization,
 			clientName: requestOptions?.headers?.['X-Client-Name'],
 			clientVersion: requestOptions?.headers?.['X-Client-Version'],
 		}, {
 			url: packageJson.toString(),
-			authorization: 'Bearer resource-token',
 			clientName,
 			clientVersion: productService.version,
 		});

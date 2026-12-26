@@ -39,28 +39,36 @@ function venvsIn(root: string): string[] {
 	}
 }
 
-/** Interpreters worth offering: workspace venvs, `uv python find`, Homebrew, system. */
+/** Interpreters worth offering, best first: workspace venvs, `uv python find`, Homebrew, system. */
 // shortcut: no conda/pyenv discovery, add when asked (docs/PYTHON.md lists them).
-export async function discoverInterpreters(workspaceRoot: string | undefined): Promise<Interpreter[]> {
-	const found: Interpreter[] = [];
-	const add = (label: string, p: string | undefined) => {
-		if (p && isExecutable(p) && !found.some(f => f.path === p)) {
-			found.push({ label, path: p });
-		}
-	};
+export async function* findInterpreters(workspaceRoot: string | undefined): AsyncGenerator<Interpreter> {
+	const seen = new Set<string>();
+	const isNew = (p: string | undefined): p is string => !!p && isExecutable(p) && !seen.has(p) && !!seen.add(p);
 	if (workspaceRoot) {
 		for (const venv of new Set(['.venv', 'venv', ...venvsIn(workspaceRoot)])) {
-			add(`${venv} (workspace)`, path.join(workspaceRoot, venv, 'bin', 'python'));
+			const python = path.join(workspaceRoot, venv, 'bin', 'python');
+			if (isNew(python)) {
+				yield { label: `${venv} (workspace)`, path: python };
+			}
 		}
 	}
-	add('uv', await uvPythonFind(workspaceRoot));
-	add('Homebrew', '/opt/homebrew/bin/python3');
-	add('System', '/usr/bin/python3');
-	return found;
+	const uv = await uvPythonFind(workspaceRoot);
+	for (const [label, python] of [['uv', uv], ['Homebrew', '/opt/homebrew/bin/python3'], ['System', '/usr/bin/python3']] as const) {
+		if (isNew(python)) {
+			yield { label, path: python };
+		}
+	}
 }
 
 export async function resolveInterpreter(selected: string | undefined, folder?: string): Promise<string> {
-	return selected || (await discoverInterpreters(folder))[0]?.path || 'python3';
+	if (selected) {
+		return selected;
+	}
+	// Stops at the first one, so uv only runs when the folder has no venv.
+	for await (const interpreter of findInterpreters(folder)) {
+		return interpreter.path;
+	}
+	return 'python3';
 }
 
 /** Env that "activates" the venv containing `interpreter` (`<venv>/bin/python`): VIRTUAL_ENV plus `<venv>/bin` first on PATH. */
@@ -80,9 +88,9 @@ export function shellQuote(s: string): string {
 	return `'${s.replace(/'/g, `'\\''`)}'`;
 }
 
-/** F5 with no launch.json gives an empty config: make it "Current File". Pure, so it is unit-tested. */
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 type DebugConfig = { type: string; name: string; request: string; [key: string]: any };
+/** F5 with no launch.json gives an empty config: make it "Current File". */
 export function fillConfig(config: DebugConfig, activeLanguage: string | undefined, python: string): DebugConfig | undefined {
 	const filled = { ...config };
 	if (!filled.type && !filled.request && !filled.name) {

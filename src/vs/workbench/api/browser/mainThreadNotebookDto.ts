@@ -115,17 +115,4 @@ export namespace NotebookDto {
 	export function fromCellExecuteCompleteDto(data: extHostProtocol.ICellExecutionCompleteDto): ICellExecutionComplete {
 		return data;
 	}
-
-	export function fromCellEditOperationDto(edit: extHostProtocol.ICellEditOperationDto): notebookCommon.ICellEditOperation {
-		if (edit.editType === notebookCommon.CellEditType.Replace) {
-			return {
-				editType: edit.editType,
-				index: edit.index,
-				count: edit.count,
-				cells: edit.cells.map(fromNotebookCellDataDto)
-			};
-		} else {
-			return edit;
-		}
-	}
 }

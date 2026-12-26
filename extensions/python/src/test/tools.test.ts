@@ -7,7 +7,7 @@ import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
 import { test } from 'node:test';
-import { discoverInterpreters, findBinary, shellQuote, venvEnv } from '../tools';
+import { findBinary, findInterpreters, resolveInterpreter, shellQuote, venvEnv } from '../tools';
 
 function exe(dir: string, name: string): string {
 	fs.mkdirSync(dir, { recursive: true });
@@ -30,15 +30,45 @@ test('findBinary: setting > tools dir > PATH > not found', () => {
 	fs.rmSync(root, { recursive: true });
 });
 
-test('discoverInterpreters finds .venv first, then other venvs of the workspace', async () => {
+async function allInterpreters(root: string): Promise<string[]> {
+	const paths: string[] = [];
+	for await (const i of findInterpreters(root)) {
+		paths.push(i.path);
+	}
+	return paths;
+}
+
+test('findInterpreters: .venv first, then other venvs of the workspace', async () => {
 	const root = fs.mkdtempSync(path.join(os.tmpdir(), 'pyws-'));
 	const py = exe(path.join(root, '.venv', 'bin'), 'python');
-	assert.strictEqual((await discoverInterpreters(root))[0].path, py);
+	assert.strictEqual((await allInterpreters(root))[0], py);
 	const other = exe(path.join(root, '.a', 'bin'), 'python');
 	fs.writeFileSync(path.join(root, '.a', 'pyvenv.cfg'), '');
 	exe(path.join(root, 'notvenv', 'bin'), 'python');
-	assert.deepStrictEqual((await discoverInterpreters(root)).map(i => i.path).filter(p => p.startsWith(root)), [py, other]);
+	assert.deepStrictEqual((await allInterpreters(root)).filter(p => p.startsWith(root)), [py, other]);
 	fs.rmSync(root, { recursive: true });
+});
+
+test('resolveInterpreter runs uv only without a venv; the full list always asks it', async () => {
+	const root = fs.mkdtempSync(path.join(os.tmpdir(), 'pyuv-'));
+	const uvPython = exe(path.join(root, 'uv-python'), 'python');
+	const uvRan = path.join(root, 'uv-ran');
+	fs.writeFileSync(exe(path.join(root, 'bin'), 'uv'), `#!/bin/sh\necho x >> '${uvRan}'\necho '${uvPython}'\n`);
+	const oldPath = process.env.PATH;
+	process.env.PATH = path.join(root, 'bin');
+	try {
+		assert.strictEqual(await resolveInterpreter('', root), uvPython);
+		assert.ok(fs.existsSync(uvRan));
+		fs.rmSync(uvRan);
+		const py = exe(path.join(root, '.venv', 'bin'), 'python');
+		assert.strictEqual(await resolveInterpreter('', root), py);
+		assert.ok(!fs.existsSync(uvRan), 'uv ran although .venv exists');
+		assert.deepStrictEqual((await allInterpreters(root)).slice(0, 2), [py, uvPython]);
+		assert.strictEqual(await resolveInterpreter('/picked', root), '/picked');
+	} finally {
+		process.env.PATH = oldPath;
+		fs.rmSync(root, { recursive: true });
+	}
 });
 
 test('venvEnv: activates a venv, ignores a plain interpreter', () => {

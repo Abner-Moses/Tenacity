@@ -99,8 +99,6 @@ suite('ExtensionsViews Tests', () => {
 
 		instantiationService.stub(IExtensionGalleryService, ExtensionGalleryService);
 		instantiationService.stub(IExtensionGalleryManifestService, {
-			onDidChangeExtensionGalleryManifest: Event.None,
-			onDidChangeExtensionGalleryManifestStatus: Event.None,
 			extensionGalleryManifestStatus: ExtensionGalleryManifestStatus.Unavailable,
 			async getExtensionGalleryManifest() { return null; }
 		});
@@ -257,10 +255,6 @@ suite('ExtensionsViews Tests', () => {
 		assert.strictEqual(ExtensionsListView.isLocalExtensionsQuery('@disabled searchText'), true);
 		assert.strictEqual(ExtensionsListView.isLocalExtensionsQuery('@outdated searchText'), true);
 		assert.strictEqual(ExtensionsListView.isLocalExtensionsQuery('@updates searchText'), true);
-		assert.strictEqual(ExtensionsListView.isLocalExtensionsQuery('@agentPlugins @installed'), false);
-		assert.strictEqual(ExtensionsListView.isLocalExtensionsQuery('@agentPlugins @installed searchText'), false);
-		assert.strictEqual(ExtensionsListView.isLocalExtensionsQuery('@mcp @installed'), false);
-		assert.strictEqual(ExtensionsListView.isLocalExtensionsQuery('@mcp @installed searchText'), false);
 	});
 
 	test('Test empty query equates to sort by install count', async () => {
