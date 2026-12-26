@@ -1,8 +1,6 @@
 packages:
   - .eslint-plugin-local
   - .vscode/extensions/vscode-selfhost-import-aid
-  - .vscode/extensions/vscode-selfhost-test-provider
-  - .vscode/extensions/vscode-pr-pinger
   - extensions
   - extensions/configuration-editing
   - extensions/cpp
@@ -36,10 +34,7 @@ packages:
   - extensions/vscode-api-tests
   - extensions/vscode-colorize-perf-tests
   - extensions/vscode-colorize-tests
-  - scripts
   - test/componentFixtures/playwright
-  - test/integration/browser
-  - test/monaco
   - test/unit
 pnpmfile: .pnpmfile.mjs
 nodeLinker: isolated
@@ -69,9 +64,8 @@ verifyDepsBeforeRun: false
 # Every pnpm command in the repository runs with the pnpm version that `packageManager` in
 # package.json pins: another pnpm downloads it (once, into $PNPM_HOME) and runs the command with
 # it. The first YAML document of each pnpm-lock.yaml locks that version. To update pnpm, change
-# `packageManager` in package.json, build/package.json and remote/package.json, run `pnpm install`
-# in the root, build and remote, and commit the three pnpm-lock.yaml files. build and remote use
-# the same setting.
+# `packageManager` in package.json and build/package.json, run `pnpm install` in the root and
+# build, and commit both pnpm-lock.yaml files. build uses the same setting.
 pmOnFail: download
 skills:
   dirs: []
@@ -80,15 +74,12 @@ ignoredOptionalDependencies:
   - '@parcel/watcher-*'
 allowBuilds:
   '@parcel/watcher@2.5.6': true
-  '@playwright/browser-chromium@1.61.1': true
   '@vscode/fs-copyfile@2.0.0': true
   '@vscode/native-watchdog@1.4.6': true
   '@vscode/spdlog@0.15.8': true
   '@vscode/windows-ca-certs@0.3.4': true
   '@vscode/windows-process-tree@0.8.0': true
   '@vscode/windows-registry@1.3.0': true
-  bufferutil@4.1.0: true
-  cpu-features: false
   es5-ext: false
   esbuild@0.27.2: true
   esbuild@0.28.1: true
@@ -96,16 +87,11 @@ allowBuilds:
   fsevents@2.3.2: true
   fsevents@2.3.3: true
   kerberos@2.1.1: true
-  koffi@3.2.1: false
   node-pty@1.2.0-beta.18: true
-  protobufjs@7.6.5: false
-  ssh2: false
-  utf-8-validate@5.0.10: true
   windows-foreground-love@0.6.1: true
 overrides:
   node-gyp-build: 4.8.1
   kerberos@2.1.1>node-addon-api: 7.1.0
-  koffi: 3.2.1
   serialize-javascript: ^7.0.3
   yauzl: ^3.3.1
   vscode-css-languageservice>vscode-languageserver-types: 3.18.3
@@ -144,7 +130,6 @@ overrides:
   glob@>=9.0.0 <14.0.6: ^14.0.6
   axios>follow-redirects: ^1.16.2
   chrome-remote-interface>ws: ^7.5.14
-  '@vscode/sandbox-runtime>zod': ^4.6.6
   '@vscode/web-editors@0.0.2-150>@vscode/hubrpc': 0.0.2-54
   '@vscode/web-editors@0.0.2-104>@vscode/hubrpc': 0.0.2-54
   '@vscode/web-editors@0.0.2-41>@vscode/hubrpc': 0.0.2-15

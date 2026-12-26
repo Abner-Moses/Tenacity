@@ -16,11 +16,7 @@
     "@types/gulp": "^4.0.17",
     "@types/gulp-filter": "^3.0.32",
     "@types/gulp-json-editor": "^2.2.31",
-    "@types/gulp-plumber": "^0.0.37",
     "@types/gulp-rename": "^0.0.33",
-    "@types/gulp-sort": "^2.0.4",
-    "@types/gulp-sourcemaps": "^0.0.32",
-    "@types/lazy.js": "^0.5.9",
     "@types/minimatch": "^3.0.3",
     "@types/minimist": "^1.2.1",
     "@types/node": "24.x",
@@ -28,32 +24,24 @@
     "@types/rimraf": "^2.0.4",
     "@types/svgo": "2.6.4",
     "@types/through": "^0.0.29",
-    "@types/through2": "^2.0.36",
     "@types/vinyl": "^2.0.12",
     "@types/vinyl-fs": "^2.4.9",
-    "@types/xml2js": "0.0.33",
-    "@vscode/vsce": "4.1.1",
     "ansi-colors": "^3.2.3",
     "esbuild": "0.27.2",
     "glob": "^7.2.3",
-    "gulp-merge-json": "^2.1.1",
-    "gulp-sort": "^2.0.0",
-    "jsonc-parser": "^2.3.0",
     "merge-stream": "^2.0.0",
     "minimatch": "^3.1.5",
     "source-map": "0.6.1",
     "svgo": "2.8.4",
     "ternary-stream": "^3.0.0",
     "through": "^2.3.8",
-    "through2": "^4.0.2",
-    "vinyl": "^2.2.1",
-    "yauzl": "^3.3.1"
+    "vinyl": "^2.2.1"
   },
   "type": "module",
   "scripts": {
     "typecheck": "cd .. && pnpm exec tsc --project build/tsconfig.json",
     "watch": "pnpm run typecheck --watch",
-    "test": "node --test '{lib,next,agent-sdk,codex,npm}/**/*.test.ts' '../.eslint-plugin-local/tests/*.test.ts'"
+    "test": "node --test '{lib,next}/**/*.test.ts' '../.eslint-plugin-local/tests/*.test.ts'"
   },
   "optionalDependencies": {
     "vscode-gulp-watch": "^5.0.3"

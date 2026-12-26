@@ -4,7 +4,6 @@
  *--------------------------------------------------------------------------------------------*/
 
 import path from 'path';
-import fs from 'fs';
 import { execSync } from 'child_process';
 
 const root = path.join(import.meta.dirname, '..', '..');
@@ -19,37 +18,5 @@ export function getGitCommitDate(): string {
 		return execSync('git log -1 --format=%cI HEAD', { cwd: root, encoding: 'utf8' }).trim();
 	} catch {
 		return new Date().toISOString();
-	}
-}
-
-/**
- * Writes a `outDir/date` file with the contents of the build
- * so that other tasks during the build process can use it and
- * all use the same date.
- */
-export function writeISODate(outDir: string) {
-	const result = () => new Promise<void>((resolve, _) => {
-		const outDirectory = path.join(root, outDir);
-		fs.mkdirSync(outDirectory, { recursive: true });
-
-		const date = getGitCommitDate();
-		fs.writeFileSync(path.join(outDirectory, 'date'), date, 'utf8');
-
-		resolve();
-	});
-	result.taskName = 'build-date-file';
-	return result;
-}
-
-export function readISODate(outDir: string): string {
-	const outDirectory = path.join(root, outDir);
-	try {
-		return fs.readFileSync(path.join(outDirectory, 'date'), 'utf8');
-	} catch {
-		// Packaging can also use the shared date recorded by the build orchestration.
-		if (outDir !== 'out-build') {
-			return fs.readFileSync(path.join(root, 'out-build', 'date'), 'utf8');
-		}
-		throw new Error(`Could not find date file in ${outDir}`);
 	}
 }

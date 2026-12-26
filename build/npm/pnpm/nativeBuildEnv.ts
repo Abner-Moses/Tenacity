@@ -24,10 +24,8 @@ import path from 'path';
  * variables, and fails on unknown settings in `pnpm-workspace.yaml`, so the `.pnpmfile.mjs` of
  * the root passes them to every install script instead (see {@link createNativeBuildHooks}).
  *
- * The root `package.json` has the version of the bundled Node.js (same as `.nvmrc`), `remote/package.json` the Node.js version of the server (read
- * with `getServerNodeVersion()` of `build/lib/node.ts`), and `build/package.json` has no `target`:
- * its native modules are built for the Node.js that runs the install. An Electron or Node.js
- * update changes `target`, `msBuildId` and the checksums in `build/checksums/`.
+ * The root `package.json` has the version of the bundled Node.js (same as `.nvmrc`), and `build/package.json` has no `target`:
+ * its native modules are built for the Node.js that runs the install.
  */
 export interface NativeBuildConfig {
 	/** The runtime that the native modules run in (`npm_config_runtime`). */

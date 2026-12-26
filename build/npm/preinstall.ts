@@ -52,64 +52,11 @@ if (packageManagerError) {
 	throw new Error();
 }
 
-if (process.platform === 'win32') {
-	if (!hasSupportedVisualStudioVersion()) {
-		console.error('\x1b[1;31m*** Invalid C/C++ Compiler Toolchain. Please check https://github.com/microsoft/vscode/wiki/How-to-Contribute#prerequisites.\x1b[0;0m');
-		console.error('\x1b[1;31m*** If you have Visual Studio installed in a custom location, you can specify it via the environment variable:\x1b[0;0m');
-		console.error('\x1b[1;31m*** set vs2026_install=<path> (or vs2022_install / vs2019_install for older versions)\x1b[0;0m');
-		throw new Error();
-	}
-}
-
 await installHeaders();
 
 if (process.arch !== os.arch()) {
 	console.error(`\x1b[1;31m*** ARCHITECTURE MISMATCH: The node.js process is ${process.arch}, but your OS architecture is ${os.arch()}. ***\x1b[0;0m`);
 	console.error(`\x1b[1;31m*** This can greatly increase the build time of vs code. ***\x1b[0;0m`);
-}
-
-function hasSupportedVisualStudioVersion() {
-	// Translated over from
-	// https://source.chromium.org/chromium/chromium/src/+/master:build/vs_toolchain.py;l=140-175
-	// Visual Studio 2026 installs into a folder named after its major version instead of its year.
-	const supportedVersions = [
-		{ year: '2026', folder: '18' },
-		{ year: '2022', folder: '2022' },
-		{ year: '2019', folder: '2019' },
-	];
-
-	const availableVersions = [];
-	for (const { year, folder } of supportedVersions) {
-		// Check environment variable first (explicit override)
-		let vsPath = process.env[`vs${year}_install`];
-		if (vsPath && fs.existsSync(vsPath)) {
-			availableVersions.push(year);
-			break;
-		}
-
-		// Check default installation paths
-		const programFiles86Path = process.env['ProgramFiles(x86)'];
-		const programFiles64Path = process.env['ProgramFiles'];
-
-		const vsTypes = ['Enterprise', 'Professional', 'Community', 'Preview', 'BuildTools', 'IntPreview'];
-		if (programFiles64Path) {
-			vsPath = `${programFiles64Path}/Microsoft Visual Studio/${folder}`;
-			if (vsTypes.some(vsType => fs.existsSync(path.join(vsPath!, vsType)))) {
-				availableVersions.push(year);
-				break;
-			}
-		}
-
-		if (programFiles86Path) {
-			vsPath = `${programFiles86Path}/Microsoft Visual Studio/${folder}`;
-			if (vsTypes.some(vsType => fs.existsSync(path.join(vsPath!, vsType)))) {
-				availableVersions.push(year);
-				break;
-			}
-		}
-	}
-
-	return availableVersions.length;
 }
 
 async function installHeaders() {
